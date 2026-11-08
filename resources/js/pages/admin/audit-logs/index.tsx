@@ -9,6 +9,7 @@ import Pagination from '@/components/shared/pagination';
 import SortableHeader, { nextSort } from '@/components/shared/sortable-header';
 import { Button } from '@/components/ui/button';
 import { useListFilters } from '@/hooks/use-list-filters';
+import { formatDateTime } from '@/lib/utils';
 import { index } from '@/routes/admin/audit-logs';
 import type {
     ListFilters,
@@ -177,9 +178,7 @@ export default function AuditLogsIndex({
                                 <tr key={audit.id}>
                                     <td className="text-xs whitespace-nowrap">
                                         {audit.created_at
-                                            ? new Date(
-                                                  audit.created_at,
-                                              ).toLocaleString()
+                                            ? formatDateTime(audit.created_at)
                                             : '—'}
                                     </td>
 

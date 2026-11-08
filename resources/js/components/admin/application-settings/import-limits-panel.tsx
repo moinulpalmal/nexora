@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useCan } from '@/hooks/use-can';
+import { formatDateTime } from '@/lib/utils';
 
 type Props = {
     limits: {
@@ -141,7 +142,7 @@ export default function ImportLimitsPanel({
                     {updatedBy !== null && updatedAt !== null && (
                         <p className="text-xs text-base-content/60">
                             Last changed by {updatedBy} on{' '}
-                            {new Date(updatedAt).toLocaleString()}.
+                            {formatDateTime(updatedAt)}.
                         </p>
                     )}
 

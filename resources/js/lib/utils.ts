@@ -20,6 +20,22 @@ export function toUrl(url: NonNullable<InertiaLinkProps['href']>): string {
 }
 
 /**
+ * One fixed date-time format for the whole app ("08/11/2026, 10:16:48").
+ *
+ * The locale is pinned so the server-rendered (SSR) text and the browser's
+ * text match; a bare `toLocaleString()` follows each runtime's own locale and
+ * breaks React hydration.
+ */
+const dateTimeFormatter = new Intl.DateTimeFormat('en-GB', {
+    dateStyle: 'short',
+    timeStyle: 'medium',
+});
+
+export function formatDateTime(value: string | number | Date): string {
+    return dateTimeFormatter.format(new Date(value));
+}
+
+/**
  * How many rows a block of `rowCount` rows claims inside a `field-grid`.
  *
  * Bucketed rather than exact, because Tailwind cannot generate a class from a

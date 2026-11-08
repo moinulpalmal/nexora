@@ -11,6 +11,7 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/components/ui/dialog';
+import { formatDateTime } from '@/lib/utils';
 import { history } from '@/routes/admin/audit-logs';
 import type { AuditLogItem } from '@/types';
 
@@ -146,7 +147,7 @@ function HistoryBody({ type, id }: { type: string; id: number }) {
                         </span>
                         <span className="text-xs text-base-content/60">
                             {audit.created_at
-                                ? new Date(audit.created_at).toLocaleString()
+                                ? formatDateTime(audit.created_at)
                                 : ''}
                         </span>
                     </header>

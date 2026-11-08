@@ -9,6 +9,7 @@ import {
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useUserNotifications } from '@/lib/echo';
+import { formatDateTime } from '@/lib/utils';
 import {
     index as notificationsIndex,
     read,
@@ -220,9 +221,9 @@ export function NotificationBell() {
                                         )}
                                         <span className="text-[11px] text-base-content/50">
                                             {item.created_at
-                                                ? new Date(
+                                                ? formatDateTime(
                                                       item.created_at,
-                                                  ).toLocaleString()
+                                                  )
                                                 : ''}
                                         </span>
                                     </span>

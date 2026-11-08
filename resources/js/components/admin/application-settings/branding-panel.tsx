@@ -6,6 +6,7 @@ import InputError from '@/components/input-error';
 import ConfirmActionDialog from '@/components/shared/confirm-action-dialog';
 import { Button } from '@/components/ui/button';
 import { useCan } from '@/hooks/use-can';
+import { formatDateTime } from '@/lib/utils';
 
 type Props = {
     /** The uploaded logo, or `null` while the default mark shows. */
@@ -81,8 +82,7 @@ export default function BrandingPanel({
 
             {updatedBy !== null && updatedAt !== null && (
                 <p className="text-xs text-base-content/60">
-                    Last changed by {updatedBy} on{' '}
-                    {new Date(updatedAt).toLocaleString()}.
+                    Last changed by {updatedBy} on {formatDateTime(updatedAt)}.
                 </p>
             )}
         </div>

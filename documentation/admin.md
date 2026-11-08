@@ -5,6 +5,11 @@
 > restating it, so a decision never has two copies that can disagree.
 >
 > Update this file in the same change as any Admin surface it describes.
+>
+> **Dates and times** on every Admin screen (Audit Logs, Sent Mails, Users, the audit dialogs, the
+> Application Settings "last updated" lines, the notification bell) render through `formatDateTime()`
+> as `08/11/2026, 10:16:48` — day first, 24-hour, the same on the server and in the browser
+> ([frontend.md §1](frontend.md)).
 
 ---
 

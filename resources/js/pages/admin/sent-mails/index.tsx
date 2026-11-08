@@ -15,6 +15,7 @@ import {
     DialogTrigger,
 } from '@/components/ui/dialog';
 import { useListFilters } from '@/hooks/use-list-filters';
+import { formatDateTime } from '@/lib/utils';
 import { index } from '@/routes/admin/sent-mails';
 import type { Filterable, ListFilters, Paginated, StatusOption } from '@/types';
 
@@ -152,9 +153,7 @@ export default function SentMailsIndex({
                             {mails.data.map((mail) => (
                                 <tr key={mail.id}>
                                     <td className="text-xs whitespace-nowrap text-base-content/70">
-                                        {new Date(
-                                            mail.sent_at,
-                                        ).toLocaleString()}
+                                        {formatDateTime(mail.sent_at)}
                                     </td>
                                     <td>{mail.to_address}</td>
                                     <td>{mail.subject ?? '—'}</td>

@@ -12,6 +12,9 @@
   must work.
 - `cn()` (`lib/utils.ts`) merges classes with a daisyUI-aware `tailwind-merge`
   (`lib/daisy-class-groups.ts`), so `cn('btn-primary', 'btn-ghost')` keeps only the last variant.
+- **Dates and times render through `formatDateTime()`** (`lib/utils.ts`), one fixed `en-GB` format
+  (`08/11/2026, 10:16:48`, day first, 24-hour). Never call a bare `toLocaleString()`: the SSR server
+  and the browser pick different locales and React's hydration fails (owner, 2026-11-08).
 - Tables are `table table-sm` inside `overflow-x-auto rounded-box border border-base-300/70`; column
   dividers are global (`app.css`).
 - Form layouts in dialogs use `field-grid` (+ `field-wide`, `field-span-2..4`).

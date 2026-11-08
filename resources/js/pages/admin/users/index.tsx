@@ -25,6 +25,7 @@ import { useCan } from '@/hooks/use-can';
 import { useInitials } from '@/hooks/use-initials';
 import { useListFilters } from '@/hooks/use-list-filters';
 import { RECORD_STATUS } from '@/lib/enums';
+import { formatDateTime } from '@/lib/utils';
 import { index } from '@/routes/admin/users';
 import type {
     CompanyGrantOption,
@@ -365,9 +366,7 @@ export default function UsersIndex({
 
                                     <td className="hidden text-xs text-base-content/60 xl:table-cell">
                                         {user.last_login_at
-                                            ? new Date(
-                                                  user.last_login_at,
-                                              ).toLocaleString()
+                                            ? formatDateTime(user.last_login_at)
                                             : 'never'}
                                     </td>
 

@@ -69,6 +69,10 @@ export default function ApplicationSettingsGuide() {
                         </>
                     }
                 />
+                <Para
+                    en="Under each tab's form, a line says when it was last saved, written day first on a 24-hour clock (08/11/2026, 14:05:30)."
+                    bn="প্রতিটি ট্যাবের ফর্মের নিচে একটি লাইনে লেখা থাকে শেষবার কখন সংরক্ষণ করা হয়েছে — দিন-আগে, ২৪-ঘণ্টার ঘড়িতে (08/11/2026, 14:05:30)।"
+                />
             </GuideSection>
 
             <GuideSection kind="before">

@@ -62,6 +62,10 @@ export function ListBasics({ deletedTab = false }: { deletedTab?: boolean }) {
                     en="The list also reads itself again when you come back to the browser tab and when you open a dialog on it, so it picks up what others have changed in the meantime."
                     bn="ব্রাউজারের এই ট্যাবে ফিরে এলে এবং তালিকার কোনো ডায়ালগ খুললেও তালিকাটি নিজে থেকেই আবার পড়া হয়, তাই এর মধ্যে অন্যরা যা বদলেছেন তা-ও দেখা যায়।"
                 />
+                <Bullet
+                    en="Dates and times are written day first, on a 24-hour clock: 08/11/2026, 14:05:30 is 8 November 2026, five past two in the afternoon."
+                    bn="তারিখ ও সময় দিন-আগে, ২৪-ঘণ্টার ঘড়িতে লেখা হয়: 08/11/2026, 14:05:30 মানে ৮ নভেম্বর ২০২৬, দুপুর ২টা ৫ মিনিট।"
+                />
                 {deletedTab ? (
                     <Bullet
                         en={
