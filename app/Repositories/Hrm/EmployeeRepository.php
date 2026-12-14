@@ -4,6 +4,11 @@ namespace App\Repositories\Hrm;
 
 use App\Commands\Hrm\DeleteDepartmentCommand;
 use App\Commands\Hrm\DeleteDesignationCommand;
+use App\Data\Hrm\EmployeeData;
+use App\Models\Hrm\Employee;
+use App\Models\User;
+use Illuminate\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Collection;
 
 /**
  * Every employees table read and write (ARCHITECTURE.md §7).
@@ -13,9 +18,66 @@ use App\Commands\Hrm\DeleteDesignationCommand;
  * included, because whether a row is in use is a question about the database,
  * not about what the actor can see, and a deleted employee still points at its
  * department and designation.
+ *
+ * The write methods take an attribute array rather than a DTO, because an
+ * employee is written from two places with different columns: the form sends a
+ * whole record (minus the salary, when the actor may not see it) and the sheet
+ * importer a partial row. {@see EmployeeData} shapes the form's.
  */
 interface EmployeeRepository
 {
+    /**
+     * One page of the list, with each employee's department, designation and
+     * linked account.
+     *
+     * @param  array{sort: string, direction: string, per_page: int, filter: array<string, string|list<string>>}  $filters
+     * @return LengthAwarePaginator<int, Employee>
+     */
+    public function paginateForList(array $filters, bool $trashed): LengthAwarePaginator;
+
+    /**
+     * @return array{active: int, trashed: int}
+     */
+    public function tabCounts(): array;
+
+    /**
+     * The ticked rows of the Active tab, with their accounts — the bulk
+     * commands guard each one, and the guard asks about the account.
+     *
+     * @param  list<int>  $ids
+     * @return Collection<int, Employee>
+     */
+    public function activeByIds(array $ids): Collection;
+
+    /**
+     * @param  list<int>  $ids
+     * @return Collection<int, Employee>
+     */
+    public function trashedByIds(array $ids): Collection;
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    public function create(int $companyId, array $attributes): Employee;
+
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    public function update(Employee $employee, array $attributes): void;
+
+    public function delete(Employee $employee): void;
+
+    public function restore(Employee $employee): void;
+
+    public function forceDelete(Employee $employee): void;
+
+    /**
+     * Point the employee at the account just opened for them. Written quietly:
+     * the link is bookkeeping, and the account's own creation is already
+     * recorded.
+     */
+    public function linkUser(Employee $employee, User $user): void;
+
     /**
      * How many employees are in the department, for
      * {@see DeleteDepartmentCommand}.

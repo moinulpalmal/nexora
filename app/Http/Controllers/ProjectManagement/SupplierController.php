@@ -2,15 +2,24 @@
 
 namespace App\Http\Controllers\ProjectManagement;
 
+use App\Commands\ProjectManagement\BulkDeleteSuppliersCommand;
+use App\Commands\ProjectManagement\BulkForceDeleteSuppliersCommand;
+use App\Commands\ProjectManagement\CreateSupplierCommand;
+use App\Commands\ProjectManagement\DeleteSupplierCommand;
+use App\Commands\ProjectManagement\ForceDeleteSupplierCommand;
+use App\Commands\ProjectManagement\RestoreSupplierCommand;
+use App\Commands\ProjectManagement\UpdateSupplierCommand;
+use App\Concerns\RespondsWithCommandResult;
 use App\Enums\RecordStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\BulkRequest;
 use App\Http\Requests\ProjectManagement\SupplierIndexRequest;
 use App\Http\Requests\ProjectManagement\SupplierRequest;
 use App\Models\ProjectManagement\Supplier;
-use App\Models\ProjectManagement\SupplierCategory;
+use App\Queries\ProjectManagement\SupplierCategoryOptionsQuery;
+use App\Queries\ProjectManagement\SupplierListQuery;
+use App\Repositories\ProjectManagement\SupplierRepository;
 use App\Services\Admin\SelectedCompany;
-use App\Services\ProjectManagement\SupplierService;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -29,68 +38,39 @@ use Inertia\Response;
  */
 class SupplierController extends Controller
 {
+    use RespondsWithCommandResult;
+
     public function __construct(
-        protected SupplierService $suppliers,
         protected SelectedCompany $selectedCompany,
     ) {}
 
-    public function index(SupplierIndexRequest $request): Response
-    {
+    public function index(
+        SupplierIndexRequest $request,
+        SupplierListQuery $list,
+        SupplierRepository $suppliers,
+        SupplierCategoryOptionsQuery $supplierCategoryOptions,
+    ): Response {
         $filters = $request->filters();
         $company = $this->selectedCompany->current();
 
-        $suppliers = Supplier::query()
-            ->with('category:id,code,name')
-            ->when($request->view() === 'trashed', fn ($query) => $query->onlyTrashed())
-            ->filterColumns($filters['filter'])
-            ->sortBy($filters['sort'], $filters['direction'])
-            ->paginate($filters['per_page'])
-            ->withQueryString()
-            ->through(fn (Supplier $supplier): array => [
-                'id' => $supplier->id,
-                'supplier_category_id' => $supplier->supplier_category_id,
-                'category_name' => $supplier->category->name,
-                'code' => $supplier->code,
-                'name' => $supplier->name,
-                'address' => $supplier->address,
-                'description' => $supplier->description,
-                'contact_person' => $supplier->contact_person,
-                'phone' => $supplier->phone,
-                'email' => $supplier->email,
-                'tin' => $supplier->tin,
-                'bin' => $supplier->bin,
-                'trade_license_no' => $supplier->trade_license_no,
-                'bank_name' => $supplier->bank_name,
-                'bank_branch' => $supplier->bank_branch,
-                'bank_account_name' => $supplier->bank_account_name,
-                'bank_account_number' => $supplier->bank_account_number,
-                'bank_routing_number' => $supplier->bank_routing_number,
-                'status' => $supplier->status->value,
-                'created_at' => $supplier->created_at?->toDateString(),
-                'deleted_at' => $supplier->deleted_at?->toDateString(),
-            ]);
-
         return Inertia::render('projects/settings/suppliers/index', [
-            'suppliers' => $suppliers,
+            'suppliers' => $list->handle($filters, $request->view() === 'trashed'),
             'company' => $company === null ? null : [
                 'id' => $company->id,
                 'name' => $company->name,
                 'short_code' => $company->short_code,
             ],
             'statuses' => RecordStatus::options(),
-            'categories' => $company === null ? [] : $this->categoryOptions(),
+            'categories' => $company === null ? [] : $supplierCategoryOptions->handle(),
             'sortable' => Supplier::SORTABLE,
             'filterable' => Supplier::FILTERABLE,
             'perPageOptions' => SupplierIndexRequest::PER_PAGE_OPTIONS,
             'filters' => $filters,
-            'counts' => [
-                'active' => Supplier::query()->count(),
-                'trashed' => Supplier::onlyTrashed()->count(),
-            ],
+            'counts' => $suppliers->tabCounts(),
         ]);
     }
 
-    public function store(SupplierRequest $request): RedirectResponse
+    public function store(SupplierRequest $request, CreateSupplierCommand $create): RedirectResponse
     {
         $companyId = $this->selectedCompany->id();
 
@@ -98,47 +78,27 @@ class SupplierController extends Controller
             return $this->refuse(__('Select a company in the header before adding a supplier.'));
         }
 
-        $this->suppliers->create($companyId, $request->supplierAttributes());
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Supplier created.')]);
-
-        return back();
+        return $this->respond($create->handle($companyId, $request->toData()), __('Supplier created.'));
     }
 
-    public function update(SupplierRequest $request, Supplier $supplier): RedirectResponse
+    public function update(SupplierRequest $request, Supplier $supplier, UpdateSupplierCommand $update): RedirectResponse
     {
-        $this->suppliers->update($supplier, $request->supplierAttributes());
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Supplier updated.')]);
-
-        return back();
+        return $this->respond($update->handle($supplier, $request->toData()), __('Supplier updated.'));
     }
 
-    public function destroy(Supplier $supplier): RedirectResponse
+    public function destroy(Supplier $supplier, DeleteSupplierCommand $delete): RedirectResponse
     {
-        $this->suppliers->delete($supplier);
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Supplier moved to Deleted.')]);
-
-        return back();
+        return $this->respond($delete->handle($supplier), __('Supplier moved to Deleted.'));
     }
 
-    public function restore(Supplier $supplier): RedirectResponse
+    public function restore(Supplier $supplier, RestoreSupplierCommand $restore): RedirectResponse
     {
-        $this->suppliers->restore($supplier);
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Supplier restored.')]);
-
-        return back();
+        return $this->respond($restore->handle($supplier), __('Supplier restored.'));
     }
 
-    public function forceDelete(Supplier $supplier): RedirectResponse
+    public function forceDelete(Supplier $supplier, ForceDeleteSupplierCommand $forceDelete): RedirectResponse
     {
-        $this->suppliers->forceDelete($supplier);
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Supplier permanently deleted.')]);
-
-        return back();
+        return $this->respond($forceDelete->handle($supplier), __('Supplier permanently deleted.'));
     }
 
     /**
@@ -146,57 +106,16 @@ class SupplierController extends Controller
      * query to the selected company, so an id of another company's supplier is
      * not found and not counted (ARCHITECTURE.md §9.10).
      */
-    public function bulkDestroy(BulkRequest $request): RedirectResponse
+    public function bulkDestroy(BulkRequest $request, BulkDeleteSuppliersCommand $bulk): RedirectResponse
     {
-        $done = $this->suppliers->bulkDelete(Supplier::query()->whereKey($request->ids())->get());
-
-        Inertia::flash('toast', [
-            'type' => 'success',
-            'message' => trans_choice(':count supplier moved to Deleted.|:count suppliers moved to Deleted.', $done, ['count' => $done]),
-        ]);
-
-        return back();
+        return $this->respondToBulk($bulk->handle($request->ids()), ':count supplier moved to Deleted.|:count suppliers moved to Deleted.');
     }
 
     /**
      * Permanently delete the ticked suppliers (Deleted tab).
      */
-    public function bulkForceDelete(BulkRequest $request): RedirectResponse
+    public function bulkForceDelete(BulkRequest $request, BulkForceDeleteSuppliersCommand $bulk): RedirectResponse
     {
-        $done = $this->suppliers->bulkForceDelete(Supplier::onlyTrashed()->whereKey($request->ids())->get());
-
-        Inertia::flash('toast', [
-            'type' => 'success',
-            'message' => trans_choice(':count supplier permanently deleted.|:count suppliers permanently deleted.', $done, ['count' => $done]),
-        ]);
-
-        return back();
-    }
-
-    /**
-     * Every live category, inactive ones marked: the form offers the active
-     * ones plus the supplier's own, the list filter all of them.
-     *
-     * @return list<array{value: int, label: string, hint: string, status: string}>
-     */
-    private function categoryOptions(): array
-    {
-        return array_values(SupplierCategory::query()
-            ->orderBy('name')
-            ->get(['id', 'code', 'name', 'status'])
-            ->map(fn (SupplierCategory $category): array => [
-                'value' => $category->id,
-                'label' => $category->name,
-                'hint' => $category->code,
-                'status' => $category->status->value,
-            ])
-            ->all());
-    }
-
-    protected function refuse(string $message): RedirectResponse
-    {
-        Inertia::flash('toast', ['type' => 'warning', 'message' => $message]);
-
-        return back();
+        return $this->respondToBulk($bulk->handle($request->ids()), ':count supplier permanently deleted.|:count suppliers permanently deleted.');
     }
 }

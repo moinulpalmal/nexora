@@ -3,6 +3,7 @@
 namespace App\Http\Requests\ProjectManagement;
 
 use App\Concerns\MasterDataValidationRules;
+use App\Data\ProjectManagement\SupplierData;
 use App\Enums\RecordStatus;
 use App\Models\ProjectManagement\Supplier;
 use App\Services\Admin\SelectedCompany;
@@ -138,33 +139,32 @@ class SupplierRequest extends FormRequest
     }
 
     /**
-     * The validated values, an empty optional field saved as null rather than
-     * as an empty string.
-     *
-     * @return array{supplier_category_id: int, code: string, name: string, address: string|null, description: string|null, contact_person: string|null, phone: string|null, email: string|null, tin: string|null, bin: string|null, trade_license_no: string|null, bank_name: string|null, bank_branch: string|null, bank_account_name: string|null, bank_account_number: string|null, bank_routing_number: string|null, status: string}
+     * The validated input, as the one object every supplier write takes
+     * (ARCHITECTURE.md §7). The console, a job or a later API builds the same
+     * object without a request.
      */
-    public function supplierAttributes(): array
+    public function toData(): SupplierData
     {
         $optional = fn (string $key): ?string => $this->filled($key) ? $this->string($key)->trim()->value() : null;
 
-        return [
-            'supplier_category_id' => $this->integer('supplier_category_id'),
-            'code' => $this->string('code')->value(),
-            'name' => $this->string('name')->value(),
-            'address' => $optional('address'),
-            'description' => $optional('description'),
-            'contact_person' => $optional('contact_person'),
-            'phone' => $optional('phone'),
-            'email' => $optional('email'),
-            'tin' => $optional('tin'),
-            'bin' => $optional('bin'),
-            'trade_license_no' => $optional('trade_license_no'),
-            'bank_name' => $optional('bank_name'),
-            'bank_branch' => $optional('bank_branch'),
-            'bank_account_name' => $optional('bank_account_name'),
-            'bank_account_number' => $optional('bank_account_number'),
-            'bank_routing_number' => $optional('bank_routing_number'),
-            'status' => $this->string('status')->value(),
-        ];
+        return new SupplierData(
+            supplier_category_id: $this->integer('supplier_category_id'),
+            code: $this->string('code')->value(),
+            name: $this->string('name')->value(),
+            address: $optional('address'),
+            description: $optional('description'),
+            contact_person: $optional('contact_person'),
+            phone: $optional('phone'),
+            email: $optional('email'),
+            tin: $optional('tin'),
+            bin: $optional('bin'),
+            trade_license_no: $optional('trade_license_no'),
+            bank_name: $optional('bank_name'),
+            bank_branch: $optional('bank_branch'),
+            bank_account_name: $optional('bank_account_name'),
+            bank_account_number: $optional('bank_account_number'),
+            bank_routing_number: $optional('bank_routing_number'),
+            status: RecordStatus::from($this->string('status')->value()),
+        );
     }
 }

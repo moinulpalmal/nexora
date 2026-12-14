@@ -3,6 +3,7 @@
 namespace App\Http\Requests\ProjectManagement;
 
 use App\Concerns\MasterDataValidationRules;
+use App\Data\ProjectManagement\TenderTypeData;
 use App\Enums\RecordStatus;
 use App\Models\ProjectManagement\TenderType;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -80,14 +81,16 @@ class TenderTypeRequest extends FormRequest
     }
 
     /**
-     * @return array{code: string, name: string, status: string}
+     * The validated input, as the one object every tendertype write takes
+     * (ARCHITECTURE.md §7). The console, a job or a later API builds the same
+     * object without a request.
      */
-    public function tenderTypeAttributes(): array
+    public function toData(): TenderTypeData
     {
-        return [
-            'code' => $this->string('code')->value(),
-            'name' => $this->string('name')->value(),
-            'status' => $this->string('status')->value(),
-        ];
+        return new TenderTypeData(
+            code: $this->string('code')->value(),
+            name: $this->string('name')->value(),
+            status: RecordStatus::from($this->string('status')->value()),
+        );
     }
 }

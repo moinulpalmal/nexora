@@ -1,5 +1,6 @@
 <?php
 
+use App\Commands\ProjectManagement\AddProductCategoryStarterSetCommand;
 use App\Enums\Admin\MailEncryption;
 use App\Enums\Admin\MailTransport;
 use App\Listeners\Admin\RecordSentMail;
@@ -25,7 +26,6 @@ use App\Models\ProjectManagement\TenderType;
 use App\Models\ProjectManagement\VerificationItem;
 use App\Models\User;
 use App\Notifications\Admin\AccountChanged;
-use App\Services\ProjectManagement\ProductCategoryService;
 use App\Services\Training\TrainingRegistry;
 use Database\Seeders\Admin\CountrySeeder;
 use Database\Seeders\Admin\DemoUserSeeder;
@@ -301,7 +301,7 @@ test('projects.settings.product-categories', function () {
     $companies = trainingCompanies();
     $actor->forceFill(['selected_company_id' => $companies['atl']->id])->saveQuietly();
 
-    app(ProductCategoryService::class)->addStarterSet($companies['atl']);
+    app(AddProductCategoryStarterSetCommand::class)->handle($companies['atl']);
 
     $page = visitForTraining(route('projects.settings.product-categories.index', absolute: false))->assertSee('Raw Materials');
     captureTrainingShot($page, $key, 'overview');

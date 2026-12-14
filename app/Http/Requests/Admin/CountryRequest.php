@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Admin;
 
 use App\Concerns\MasterDataValidationRules;
+use App\Data\Admin\CountryData;
 use App\Enums\RecordStatus;
 use App\Models\Admin\Country;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -105,20 +106,23 @@ class CountryRequest extends FormRequest
     }
 
     /**
-     * @return array{name: string, iso2: string, iso3: string, numeric_code: string|null, dial_code: string|null, currency_code: string|null, nationality: string|null, status: string}
+     * The validated input, as the one object every country write takes
+     * (ARCHITECTURE.md §7).
      */
-    public function countryAttributes(): array
+    public function toData(): CountryData
     {
-        return [
-            'name' => $this->string('name')->value(),
-            'iso2' => $this->string('iso2')->value(),
-            'iso3' => $this->string('iso3')->value(),
-            'numeric_code' => $this->input('numeric_code'),
-            'dial_code' => $this->input('dial_code'),
-            'currency_code' => $this->input('currency_code'),
-            'nationality' => $this->input('nationality'),
-            'status' => $this->string('status')->value(),
-        ];
+        $optional = fn (string $key): ?string => $this->filled($key) ? $this->string($key)->trim()->value() : null;
+
+        return new CountryData(
+            name: $this->string('name')->value(),
+            iso2: $this->string('iso2')->value(),
+            iso3: $this->string('iso3')->value(),
+            numeric_code: $optional('numeric_code'),
+            dial_code: $optional('dial_code'),
+            currency_code: $optional('currency_code'),
+            nationality: $optional('nationality'),
+            status: RecordStatus::from($this->string('status')->value()),
+        );
     }
 
     /**

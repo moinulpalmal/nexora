@@ -50,7 +50,7 @@ class EmployeeFactory extends Factory
 
     /**
      * Linked to a sign-in account carrying the employee's code and email, as
-     * `EmployeeService` would create it.
+     * `Commands\Hrm\EmployeeAccount` would open it.
      */
     public function withAccount(): static
     {

@@ -2,14 +2,23 @@
 
 namespace App\Http\Controllers\ProjectManagement;
 
+use App\Commands\ProjectManagement\BulkDeleteClientsCommand;
+use App\Commands\ProjectManagement\BulkForceDeleteClientsCommand;
+use App\Commands\ProjectManagement\CreateClientCommand;
+use App\Commands\ProjectManagement\DeleteClientCommand;
+use App\Commands\ProjectManagement\ForceDeleteClientCommand;
+use App\Commands\ProjectManagement\RestoreClientCommand;
+use App\Commands\ProjectManagement\UpdateClientCommand;
+use App\Concerns\RespondsWithCommandResult;
 use App\Enums\RecordStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\BulkRequest;
 use App\Http\Requests\ProjectManagement\ClientIndexRequest;
 use App\Http\Requests\ProjectManagement\ClientRequest;
 use App\Models\ProjectManagement\Client;
+use App\Queries\ProjectManagement\ClientListQuery;
+use App\Repositories\ProjectManagement\ClientRepository;
 use App\Services\Admin\SelectedCompany;
-use App\Services\ProjectManagement\ClientService;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -29,38 +38,22 @@ use Inertia\Response;
  */
 class ClientController extends Controller
 {
+    use RespondsWithCommandResult;
+
     public function __construct(
-        protected ClientService $clients,
         protected SelectedCompany $selectedCompany,
     ) {}
 
-    public function index(ClientIndexRequest $request): Response
-    {
+    public function index(
+        ClientIndexRequest $request,
+        ClientListQuery $list,
+        ClientRepository $clients,
+    ): Response {
         $filters = $request->filters();
         $company = $this->selectedCompany->current();
 
-        $clients = Client::query()
-            ->when($request->view() === 'trashed', fn ($query) => $query->onlyTrashed())
-            ->filterColumns($filters['filter'])
-            ->sortBy($filters['sort'], $filters['direction'])
-            ->paginate($filters['per_page'])
-            ->withQueryString()
-            ->through(fn (Client $client): array => [
-                'id' => $client->id,
-                'code' => $client->code,
-                'name' => $client->name,
-                'address' => $client->address,
-                'description' => $client->description,
-                'contact_person' => $client->contact_person,
-                'phone' => $client->phone,
-                'email' => $client->email,
-                'status' => $client->status->value,
-                'created_at' => $client->created_at?->toDateString(),
-                'deleted_at' => $client->deleted_at?->toDateString(),
-            ]);
-
         return Inertia::render('projects/settings/clients/index', [
-            'clients' => $clients,
+            'clients' => $list->handle($filters, $request->view() === 'trashed'),
             'company' => $company === null ? null : [
                 'id' => $company->id,
                 'name' => $company->name,
@@ -71,14 +64,11 @@ class ClientController extends Controller
             'filterable' => Client::FILTERABLE,
             'perPageOptions' => ClientIndexRequest::PER_PAGE_OPTIONS,
             'filters' => $filters,
-            'counts' => [
-                'active' => Client::query()->count(),
-                'trashed' => Client::onlyTrashed()->count(),
-            ],
+            'counts' => $clients->tabCounts(),
         ]);
     }
 
-    public function store(ClientRequest $request): RedirectResponse
+    public function store(ClientRequest $request, CreateClientCommand $create): RedirectResponse
     {
         $companyId = $this->selectedCompany->id();
 
@@ -86,47 +76,27 @@ class ClientController extends Controller
             return $this->refuse(__('Select a company in the header before adding a client.'));
         }
 
-        $this->clients->create($companyId, $request->clientAttributes());
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Client created.')]);
-
-        return back();
+        return $this->respond($create->handle($companyId, $request->toData()), __('Client created.'));
     }
 
-    public function update(ClientRequest $request, Client $client): RedirectResponse
+    public function update(ClientRequest $request, Client $client, UpdateClientCommand $update): RedirectResponse
     {
-        $this->clients->update($client, $request->clientAttributes());
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Client updated.')]);
-
-        return back();
+        return $this->respond($update->handle($client, $request->toData()), __('Client updated.'));
     }
 
-    public function destroy(Client $client): RedirectResponse
+    public function destroy(Client $client, DeleteClientCommand $delete): RedirectResponse
     {
-        $this->clients->delete($client);
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Client moved to Deleted.')]);
-
-        return back();
+        return $this->respond($delete->handle($client), __('Client moved to Deleted.'));
     }
 
-    public function restore(Client $client): RedirectResponse
+    public function restore(Client $client, RestoreClientCommand $restore): RedirectResponse
     {
-        $this->clients->restore($client);
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Client restored.')]);
-
-        return back();
+        return $this->respond($restore->handle($client), __('Client restored.'));
     }
 
-    public function forceDelete(Client $client): RedirectResponse
+    public function forceDelete(Client $client, ForceDeleteClientCommand $forceDelete): RedirectResponse
     {
-        $this->clients->forceDelete($client);
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Client permanently deleted.')]);
-
-        return back();
+        return $this->respond($forceDelete->handle($client), __('Client permanently deleted.'));
     }
 
     /**
@@ -134,37 +104,16 @@ class ClientController extends Controller
      * query to the selected company, so an id of another company's client is
      * not found and not counted (ARCHITECTURE.md §9.10).
      */
-    public function bulkDestroy(BulkRequest $request): RedirectResponse
+    public function bulkDestroy(BulkRequest $request, BulkDeleteClientsCommand $bulk): RedirectResponse
     {
-        $done = $this->clients->bulkDelete(Client::query()->whereKey($request->ids())->get());
-
-        Inertia::flash('toast', [
-            'type' => 'success',
-            'message' => trans_choice(':count client moved to Deleted.|:count clients moved to Deleted.', $done, ['count' => $done]),
-        ]);
-
-        return back();
+        return $this->respondToBulk($bulk->handle($request->ids()), ':count client moved to Deleted.|:count clients moved to Deleted.');
     }
 
     /**
      * Permanently delete the ticked clients (Deleted tab).
      */
-    public function bulkForceDelete(BulkRequest $request): RedirectResponse
+    public function bulkForceDelete(BulkRequest $request, BulkForceDeleteClientsCommand $bulk): RedirectResponse
     {
-        $done = $this->clients->bulkForceDelete(Client::onlyTrashed()->whereKey($request->ids())->get());
-
-        Inertia::flash('toast', [
-            'type' => 'success',
-            'message' => trans_choice(':count client permanently deleted.|:count clients permanently deleted.', $done, ['count' => $done]),
-        ]);
-
-        return back();
-    }
-
-    protected function refuse(string $message): RedirectResponse
-    {
-        Inertia::flash('toast', ['type' => 'warning', 'message' => $message]);
-
-        return back();
+        return $this->respondToBulk($bulk->handle($request->ids()), ':count client permanently deleted.|:count clients permanently deleted.');
     }
 }

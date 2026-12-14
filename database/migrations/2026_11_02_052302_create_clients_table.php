@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Schema;
  * §9.14). Laid out as `create_departments_table`.
  *
  * `company_id` restricts on delete: a client is a fact about its company, and
- * `CompanyService::deletionBlocker()` says so before the database has to.
+ * `CompanyDeletionGuard` says so before the database has to.
  * `code` and `name` are each unique *within a company*, soft-deleted rows
  * included, so a deleted client keeps both reserved. Both composite indexes
  * lead with `company_id`, the column every scoped query filters on, so they

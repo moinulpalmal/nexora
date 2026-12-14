@@ -1,5 +1,6 @@
 <?php
 
+use App\Commands\ProjectManagement\AddProductCategoryStarterSetCommand;
 use App\Enums\RecordStatus;
 use App\Models\Admin\AuditLog;
 use App\Models\Admin\Company;
@@ -10,7 +11,6 @@ use App\Models\ProjectManagement\ProductCategory;
 use App\Models\ProjectManagement\Supplier;
 use App\Models\ProjectManagement\VerificationItem;
 use App\Models\User;
-use App\Services\ProjectManagement\ProductCategoryService;
 
 /*
 |--------------------------------------------------------------------------
@@ -260,8 +260,8 @@ test('a new company starts with the product-category starter set, each audited',
     $company = Company::query()->sole();
     $categories = ProductCategory::withoutGlobalScopes()->where('company_id', $company->id)->pluck('code')->all();
 
-    expect($categories)->toEqualCanonicalizing(array_column(ProductCategoryService::STARTER, 0))
-        ->and(AuditLog::where('event', 'created')->where('auditable_type', 'product-category')->count())->toBe(count(ProductCategoryService::STARTER));
+    expect($categories)->toEqualCanonicalizing(array_column(AddProductCategoryStarterSetCommand::STARTER, 0))
+        ->and(AuditLog::where('event', 'created')->where('auditable_type', 'product-category')->count())->toBe(count(AddProductCategoryStarterSetCommand::STARTER));
 });
 
 test('a deleted company with departments cannot be permanently deleted', function () {

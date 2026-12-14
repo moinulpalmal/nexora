@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Hrm;
 
 use App\Concerns\MasterDataValidationRules;
+use App\Data\Hrm\DesignationData;
 use App\Enums\RecordStatus;
 use App\Models\Hrm\Designation;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -80,14 +81,16 @@ class DesignationRequest extends FormRequest
     }
 
     /**
-     * @return array{code: string, name: string, status: string}
+     * The validated input, as the one object every designation write takes
+     * (ARCHITECTURE.md §7). The console, a job or a later API builds the same
+     * object without a request.
      */
-    public function designationAttributes(): array
+    public function toData(): DesignationData
     {
-        return [
-            'code' => $this->string('code')->value(),
-            'name' => $this->string('name')->value(),
-            'status' => $this->string('status')->value(),
-        ];
+        return new DesignationData(
+            code: $this->string('code')->value(),
+            name: $this->string('name')->value(),
+            status: RecordStatus::from($this->string('status')->value()),
+        );
     }
 }

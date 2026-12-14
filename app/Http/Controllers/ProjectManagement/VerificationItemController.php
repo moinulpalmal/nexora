@@ -2,14 +2,23 @@
 
 namespace App\Http\Controllers\ProjectManagement;
 
+use App\Commands\ProjectManagement\BulkDeleteVerificationItemsCommand;
+use App\Commands\ProjectManagement\BulkForceDeleteVerificationItemsCommand;
+use App\Commands\ProjectManagement\CreateVerificationItemCommand;
+use App\Commands\ProjectManagement\DeleteVerificationItemCommand;
+use App\Commands\ProjectManagement\ForceDeleteVerificationItemCommand;
+use App\Commands\ProjectManagement\RestoreVerificationItemCommand;
+use App\Commands\ProjectManagement\UpdateVerificationItemCommand;
+use App\Concerns\RespondsWithCommandResult;
 use App\Enums\RecordStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\BulkRequest;
 use App\Http\Requests\ProjectManagement\VerificationItemIndexRequest;
 use App\Http\Requests\ProjectManagement\VerificationItemRequest;
 use App\Models\ProjectManagement\VerificationItem;
+use App\Queries\ProjectManagement\VerificationItemListQuery;
+use App\Repositories\ProjectManagement\VerificationItemRepository;
 use App\Services\Admin\SelectedCompany;
-use App\Services\ProjectManagement\VerificationItemService;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -31,33 +40,22 @@ use Inertia\Response;
  */
 class VerificationItemController extends Controller
 {
+    use RespondsWithCommandResult;
+
     public function __construct(
-        protected VerificationItemService $items,
         protected SelectedCompany $selectedCompany,
     ) {}
 
-    public function index(VerificationItemIndexRequest $request): Response
-    {
+    public function index(
+        VerificationItemIndexRequest $request,
+        VerificationItemListQuery $list,
+        VerificationItemRepository $verificationItems,
+    ): Response {
         $filters = $request->filters();
         $company = $this->selectedCompany->current();
 
-        $items = VerificationItem::query()
-            ->when($request->view() === 'trashed', fn ($query) => $query->onlyTrashed())
-            ->filterColumns($filters['filter'])
-            ->sortBy($filters['sort'], $filters['direction'])
-            ->paginate($filters['per_page'])
-            ->withQueryString()
-            ->through(fn (VerificationItem $item): array => [
-                'id' => $item->id,
-                'name' => $item->name,
-                'description' => $item->description,
-                'status' => $item->status->value,
-                'created_at' => $item->created_at?->toDateString(),
-                'deleted_at' => $item->deleted_at?->toDateString(),
-            ]);
-
         return Inertia::render('projects/settings/verification-items/index', [
-            'items' => $items,
+            'items' => $list->handle($filters, $request->view() === 'trashed'),
             'company' => $company === null ? null : [
                 'id' => $company->id,
                 'name' => $company->name,
@@ -68,14 +66,11 @@ class VerificationItemController extends Controller
             'filterable' => VerificationItem::FILTERABLE,
             'perPageOptions' => VerificationItemIndexRequest::PER_PAGE_OPTIONS,
             'filters' => $filters,
-            'counts' => [
-                'active' => VerificationItem::query()->count(),
-                'trashed' => VerificationItem::onlyTrashed()->count(),
-            ],
+            'counts' => $verificationItems->tabCounts(),
         ]);
     }
 
-    public function store(VerificationItemRequest $request): RedirectResponse
+    public function store(VerificationItemRequest $request, CreateVerificationItemCommand $create): RedirectResponse
     {
         $companyId = $this->selectedCompany->id();
 
@@ -83,47 +78,27 @@ class VerificationItemController extends Controller
             return $this->refuse(__('Select a company in the header before adding a verification item.'));
         }
 
-        $this->items->create($companyId, $request->verificationItemAttributes());
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Verification item created.')]);
-
-        return back();
+        return $this->respond($create->handle($companyId, $request->toData()), __('Verification item created.'));
     }
 
-    public function update(VerificationItemRequest $request, VerificationItem $verificationItem): RedirectResponse
+    public function update(VerificationItemRequest $request, VerificationItem $verificationItem, UpdateVerificationItemCommand $update): RedirectResponse
     {
-        $this->items->update($verificationItem, $request->verificationItemAttributes());
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Verification item updated.')]);
-
-        return back();
+        return $this->respond($update->handle($verificationItem, $request->toData()), __('Verification item updated.'));
     }
 
-    public function destroy(VerificationItem $verificationItem): RedirectResponse
+    public function destroy(VerificationItem $verificationItem, DeleteVerificationItemCommand $delete): RedirectResponse
     {
-        $this->items->delete($verificationItem);
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Verification item moved to Deleted.')]);
-
-        return back();
+        return $this->respond($delete->handle($verificationItem), __('Verification item moved to Deleted.'));
     }
 
-    public function restore(VerificationItem $verificationItem): RedirectResponse
+    public function restore(VerificationItem $verificationItem, RestoreVerificationItemCommand $restore): RedirectResponse
     {
-        $this->items->restore($verificationItem);
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Verification item restored.')]);
-
-        return back();
+        return $this->respond($restore->handle($verificationItem), __('Verification item restored.'));
     }
 
-    public function forceDelete(VerificationItem $verificationItem): RedirectResponse
+    public function forceDelete(VerificationItem $verificationItem, ForceDeleteVerificationItemCommand $forceDelete): RedirectResponse
     {
-        $this->items->forceDelete($verificationItem);
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Verification item permanently deleted.')]);
-
-        return back();
+        return $this->respond($forceDelete->handle($verificationItem), __('Verification item permanently deleted.'));
     }
 
     /**
@@ -131,37 +106,16 @@ class VerificationItemController extends Controller
      * query to the selected company, so an id of another company's item is not
      * found and not counted (ARCHITECTURE.md §9.10).
      */
-    public function bulkDestroy(BulkRequest $request): RedirectResponse
+    public function bulkDestroy(BulkRequest $request, BulkDeleteVerificationItemsCommand $bulk): RedirectResponse
     {
-        $done = $this->items->bulkDelete(VerificationItem::query()->whereKey($request->ids())->get());
-
-        Inertia::flash('toast', [
-            'type' => 'success',
-            'message' => trans_choice(':count verification item moved to Deleted.|:count verification items moved to Deleted.', $done, ['count' => $done]),
-        ]);
-
-        return back();
+        return $this->respondToBulk($bulk->handle($request->ids()), ':count verification item moved to Deleted.|:count verification items moved to Deleted.');
     }
 
     /**
      * Permanently delete the ticked items (Deleted tab).
      */
-    public function bulkForceDelete(BulkRequest $request): RedirectResponse
+    public function bulkForceDelete(BulkRequest $request, BulkForceDeleteVerificationItemsCommand $bulk): RedirectResponse
     {
-        $done = $this->items->bulkForceDelete(VerificationItem::onlyTrashed()->whereKey($request->ids())->get());
-
-        Inertia::flash('toast', [
-            'type' => 'success',
-            'message' => trans_choice(':count verification item permanently deleted.|:count verification items permanently deleted.', $done, ['count' => $done]),
-        ]);
-
-        return back();
-    }
-
-    protected function refuse(string $message): RedirectResponse
-    {
-        Inertia::flash('toast', ['type' => 'warning', 'message' => $message]);
-
-        return back();
+        return $this->respondToBulk($bulk->handle($request->ids()), ':count verification item permanently deleted.|:count verification items permanently deleted.');
     }
 }

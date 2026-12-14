@@ -1,12 +1,12 @@
 <?php
 
+use App\Commands\ProjectManagement\AddProductCategoryStarterSetCommand;
 use App\Enums\RecordStatus;
 use App\Models\Admin\AuditLog;
 use App\Models\Admin\Company;
 use App\Models\ProjectManagement\Product;
 use App\Models\ProjectManagement\ProductCategory;
 use App\Models\User;
-use App\Services\ProjectManagement\ProductCategoryService;
 use Database\Seeders\Admin\RolePermissionSeeder;
 use Database\Seeders\ProjectManagement\ProductCategorySeeder;
 
@@ -401,9 +401,9 @@ test('the starter set skips codes and names already taken in the company, delete
     ProductCategory::factory()->for($company)->create(['code' => 'RAW', 'name' => 'Renamed raw']);
     ProductCategory::factory()->for($company)->create(['code' => 'X1', 'name' => 'consumables'])->delete();
 
-    $added = app(ProductCategoryService::class)->addStarterSet($company);
+    $added = app(AddProductCategoryStarterSetCommand::class)->handle($company)->done;
 
-    expect($added)->toBe(count(ProductCategoryService::STARTER) - 2)
+    expect($added)->toBe(count(AddProductCategoryStarterSetCommand::STARTER) - 2)
         ->and(ProductCategory::withoutGlobalScopes()->where('company_id', $company->id)->where('code', 'RAW')->sole()->name)->toBe('Renamed raw')
         ->and(ProductCategory::withoutGlobalScopes()->where('company_id', $company->id)->where('code', 'CONS')->exists())->toBeFalse();
 });
@@ -414,7 +414,7 @@ test('the seeder back-fills every existing company and is safe to re-run', funct
     $this->seed(ProductCategorySeeder::class);
     $this->seed(ProductCategorySeeder::class);
 
-    $starter = count(ProductCategoryService::STARTER);
+    $starter = count(AddProductCategoryStarterSetCommand::STARTER);
 
     expect(ProductCategory::withoutGlobalScopes()->where('company_id', $first->id)->count())->toBe($starter)
         ->and(ProductCategory::withoutGlobalScopes()->where('company_id', $second->id)->count())->toBe($starter);

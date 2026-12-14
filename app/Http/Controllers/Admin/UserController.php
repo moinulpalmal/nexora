@@ -2,6 +2,16 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Commands\Admin\AssignUserCompaniesCommand;
+use App\Commands\Admin\AssignUserRolesCommand;
+use App\Commands\Admin\CreateUserCommand;
+use App\Commands\Admin\DeleteUserCommand;
+use App\Commands\Admin\ForceDeleteUserCommand;
+use App\Commands\Admin\ResetUserPasswordCommand;
+use App\Commands\Admin\RestoreUserCommand;
+use App\Commands\Admin\UpdateUserCommand;
+use App\Commands\Admin\UserGuards;
+use App\Concerns\RespondsWithCommandResult;
 use App\Enums\RecordStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\UserCompanyUpdateRequest;
@@ -10,10 +20,12 @@ use App\Http\Requests\Admin\UserPasswordUpdateRequest;
 use App\Http\Requests\Admin\UserRoleUpdateRequest;
 use App\Http\Requests\Admin\UserStoreRequest;
 use App\Http\Requests\Admin\UserUpdateRequest;
-use App\Models\Admin\Company;
 use App\Models\User;
-use App\Services\Admin\UserCredentialMailer;
-use App\Services\Admin\UserService;
+use App\Queries\Admin\AssignableRolesQuery;
+use App\Queries\Admin\GrantableCompaniesQuery;
+use App\Queries\Admin\UserAvailabilityQuery;
+use App\Queries\Admin\UserListQuery;
+use App\Repositories\Admin\UserRepository;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -25,192 +37,91 @@ use Inertia\Response;
  * answers `back()` with a toast (ARCHITECTURE.md §8.6).
  *
  * Each action is gated by its own permission on the route; the self- and
- * last-super-admin rules are `UserService` guards, refused here with a toast.
+ * last-super-admin rules are the commands' own guards
+ * ({@see UserGuards}), whose refusal this controller only
+ * forwards (§7).
  */
 class UserController extends Controller
 {
-    public function __construct(
-        protected UserService $users,
-        protected UserCredentialMailer $credentials,
-    ) {}
+    use RespondsWithCommandResult;
 
-    public function index(UserIndexRequest $request): Response
+    public function index(UserIndexRequest $request, UserListQuery $users, AssignableRolesQuery $roles, GrantableCompaniesQuery $companies, UserRepository $repository): Response
     {
         $filters = $request->filters();
 
-        $users = User::query()
-            ->when($request->view() === 'trashed', fn ($query) => $query->onlyTrashed())
-            ->with(['roles:id,name', 'companies:id'])
-            ->filterColumns($filters['filter'])
-            ->sortBy($filters['sort'], $filters['direction'])
-            ->paginate($filters['per_page'])
-            ->withQueryString()
-            ->through(fn (User $user): array => $this->describe($user));
-
         return Inertia::render('admin/users/index', [
-            'users' => $users,
-            'roles' => $this->users->assignableRoleNames(),
+            'users' => $users->handle($filters, $request->view() === 'trashed'),
+            'roles' => $roles->handle(),
             /*
-             * Every undeleted company, for the Companies dialog — inactive
-             * ones included and marked, since a grant outlives a deactivation.
-             * Only for someone who can grant: the list is no one else's business.
+             * The grantable companies are no business of someone who cannot
+             * grant them, so the list is only sent to someone who can.
              */
             'companies' => $request->user()?->can('admin.users.assign-companies')
-                ? Company::query()->orderBy('name')->get(['id', 'name', 'short_code', 'status'])->map(fn (Company $company): array => [
-                    'id' => $company->id,
-                    'name' => $company->name,
-                    'short_code' => $company->short_code,
-                    'is_active' => $company->isActive(),
-                ])
+                ? $companies->handle()
                 : [],
             'statuses' => RecordStatus::options(),
             'sortable' => User::SORTABLE,
             'filterable' => User::FILTERABLE,
             'perPageOptions' => UserIndexRequest::PER_PAGE_OPTIONS,
             'filters' => $filters,
-            'counts' => [
-                'active' => User::query()->count(),
-                'trashed' => User::onlyTrashed()->count(),
-            ],
+            'counts' => $repository->tabCounts(),
         ]);
     }
 
-    public function store(UserStoreRequest $request): RedirectResponse
+    public function store(UserStoreRequest $request, CreateUserCommand $command): RedirectResponse
     {
-        $password = $request->string('password')->value();
-
-        $user = $this->users->create(
-            $request->userAttributes(),
-            $password,
-            $request->submittedRoles(),
-            $request->file('avatar'),
-        );
-
-        $mailed = $request->boolean('notify') && $this->credentials->welcome($user, $password);
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => $mailed
-            ? __('User created. Their sign-in details are being emailed to :address.', ['address' => $user->email])
-            : __('User created.')]);
-
-        return back();
+        return $this->respond($command->handle($request->toData()), __('User created.'));
     }
 
-    public function update(UserUpdateRequest $request, User $user): RedirectResponse
+    public function update(UserUpdateRequest $request, User $user, UpdateUserCommand $command): RedirectResponse
     {
-        $blocker = $this->users->statusBlocker($user, $request->status());
-
-        if ($blocker !== null) {
-            return $this->refuse($blocker);
-        }
-
-        $this->users->update(
-            $user,
-            $request->userAttributes(),
-            $request->file('avatar'),
-            $request->boolean('remove_avatar'),
-        );
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('User updated.')]);
-
-        return back();
+        return $this->respond($command->handle($user, $request->toData()), __('User updated.'));
     }
 
-    public function destroy(User $user): RedirectResponse
+    public function destroy(User $user, DeleteUserCommand $command): RedirectResponse
     {
-        $blocker = $this->users->deletionBlocker($user);
-
-        if ($blocker !== null) {
-            return $this->refuse($blocker);
-        }
-
-        $this->users->delete($user);
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('User moved to Deleted. They can no longer sign in.')]);
-
-        return back();
+        return $this->respond($command->handle($user), __('User moved to Deleted. They can no longer sign in.'));
     }
 
-    public function restore(User $user): RedirectResponse
+    public function restore(User $user, RestoreUserCommand $command): RedirectResponse
     {
-        $this->users->restore($user);
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('User restored.')]);
-
-        return back();
+        return $this->respond($command->handle($user), __('User restored.'));
     }
 
-    public function forceDelete(User $user): RedirectResponse
+    public function forceDelete(User $user, ForceDeleteUserCommand $command): RedirectResponse
     {
-        $blocker = $this->users->forceDeletionBlocker($user);
-
-        if ($blocker !== null) {
-            return $this->refuse($blocker);
-        }
-
-        $this->users->forceDelete($user);
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('User permanently deleted.')]);
-
-        return back();
+        return $this->respond($command->handle($user), __('User permanently deleted.'));
     }
 
-    public function updatePassword(UserPasswordUpdateRequest $request, User $user): RedirectResponse
+    public function updatePassword(UserPasswordUpdateRequest $request, User $user, ResetUserPasswordCommand $command): RedirectResponse
     {
-        $password = $request->string('password')->value();
-
-        $this->users->resetPassword($user, $password);
-
         /** @var User $actor */
         $actor = $request->user();
 
-        $mailed = $request->boolean('notify') && $this->credentials->passwordReset($user, $password, $actor);
+        $result = $command->handle(
+            $user,
+            $request->string('password')->value(),
+            $request->boolean('notify'),
+            $actor,
+        );
 
-        Inertia::flash('toast', ['type' => 'success', 'message' => $mailed
-            ? __('Password updated. The new password is being emailed to :address.', ['address' => $user->email])
-            : __('Password updated.')]);
-
-        return back();
+        return $this->respond($result, __('Password updated.'));
     }
 
-    public function updateRoles(UserRoleUpdateRequest $request, User $user): RedirectResponse
+    public function updateRoles(UserRoleUpdateRequest $request, User $user, AssignUserRolesCommand $command): RedirectResponse
     {
-        $roles = $request->submittedRoles();
-
-        $blocker = $this->users->roleAssignmentBlocker($user, $roles);
-
-        if ($blocker !== null) {
-            return $this->refuse($blocker);
-        }
-
-        $this->users->assignRoles($user, $roles);
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Roles updated.')]);
-
-        return back();
+        return $this->respond($command->handle($user, $request->submittedRoles()), __('Roles updated.'));
     }
 
-    public function updateCompanies(UserCompanyUpdateRequest $request, User $user): RedirectResponse
+    public function updateCompanies(UserCompanyUpdateRequest $request, User $user, AssignUserCompaniesCommand $command): RedirectResponse
     {
-        $blocker = $this->users->companyAssignmentBlocker($user);
-
-        if ($blocker !== null) {
-            return $this->refuse($blocker);
-        }
-
-        $this->users->assignCompanies($user, $request->submittedCompanies());
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Companies updated.')]);
-
-        return back();
+        return $this->respond($command->handle($user, $request->submittedCompanies()), __('Companies updated.'));
     }
 
     /**
      * Whether a username or email is still free, for the form's live check.
-     *
-     * Trashed rows count as taken — the unique indexes include them. This is a
-     * convenience; the form requests are what enforce uniqueness.
      */
-    public function availability(Request $request): JsonResponse
+    public function availability(Request $request, UserAvailabilityQuery $query): JsonResponse
     {
         $validated = $request->validate([
             'field' => ['required', 'string', 'in:username,email'],
@@ -218,44 +129,8 @@ class UserController extends Controller
             'ignore' => ['nullable', 'integer'],
         ]);
 
-        $taken = User::withTrashed()
-            ->where($validated['field'], mb_strtolower(trim($validated['value'])))
-            ->when($validated['ignore'] ?? null, fn ($query, $id) => $query->whereKeyNot($id))
-            ->exists();
-
-        return response()->json(['available' => ! $taken]);
-    }
-
-    protected function refuse(string $message): RedirectResponse
-    {
-        Inertia::flash('toast', ['type' => 'error', 'message' => $message]);
-
-        return back();
-    }
-
-    /**
-     * One row of the users table.
-     *
-     * @return array<string, mixed>
-     */
-    protected function describe(User $user): array
-    {
-        return [
-            'id' => $user->id,
-            'name' => $user->name,
-            'username' => $user->username,
-            'email' => $user->email,
-            'phone' => $user->phone,
-            'employee_code' => $user->employee_code,
-            'status' => $user->status->value,
-            'avatar_url' => $user->avatar_url,
-            'roles' => $user->roles->pluck('name')->sort()->values(),
-            'companies' => $user->companies->pluck('id')->sort()->values(),
-            'last_login_at' => $user->last_login_at?->toIso8601String(),
-            'created_at' => $user->created_at?->toDateString(),
-            'deleted_at' => $user->deleted_at?->toDateString(),
-            'is_self' => $this->users->isActor($user),
-            'is_last_super_admin' => $this->users->isLastSuperAdmin($user),
-        ];
+        return response()->json([
+            'available' => $query->handle($validated['field'], $validated['value'], $validated['ignore'] ?? null),
+        ]);
     }
 }

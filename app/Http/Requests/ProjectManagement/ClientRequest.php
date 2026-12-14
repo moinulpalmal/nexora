@@ -3,6 +3,7 @@
 namespace App\Http\Requests\ProjectManagement;
 
 use App\Concerns\MasterDataValidationRules;
+use App\Data\ProjectManagement\ClientData;
 use App\Enums\RecordStatus;
 use App\Models\ProjectManagement\Client;
 use App\Services\Admin\SelectedCompany;
@@ -103,22 +104,23 @@ class ClientRequest extends FormRequest
     }
 
     /**
-     * The validated values, an empty optional field saved as null rather than
-     * as an empty string.
-     *
-     * @return array{code: string, name: string, address: string|null, description: string|null, contact_person: string|null, phone: string|null, email: string|null, status: string}
+     * The validated input, as the one object every client write takes
+     * (ARCHITECTURE.md §7). The console, a job or a later API builds the same
+     * object without a request.
      */
-    public function clientAttributes(): array
+    public function toData(): ClientData
     {
-        return [
-            'code' => $this->string('code')->value(),
-            'name' => $this->string('name')->value(),
-            'address' => $this->filled('address') ? $this->string('address')->trim()->value() : null,
-            'description' => $this->filled('description') ? $this->string('description')->trim()->value() : null,
-            'contact_person' => $this->filled('contact_person') ? $this->string('contact_person')->value() : null,
-            'phone' => $this->filled('phone') ? $this->string('phone')->value() : null,
-            'email' => $this->filled('email') ? $this->string('email')->value() : null,
-            'status' => $this->string('status')->value(),
-        ];
+        $optional = fn (string $key): ?string => $this->filled($key) ? $this->string($key)->trim()->value() : null;
+
+        return new ClientData(
+            code: $this->string('code')->value(),
+            name: $this->string('name')->value(),
+            address: $optional('address'),
+            description: $optional('description'),
+            contact_person: $optional('contact_person'),
+            phone: $optional('phone'),
+            email: $optional('email'),
+            status: RecordStatus::from($this->string('status')->value()),
+        );
     }
 }

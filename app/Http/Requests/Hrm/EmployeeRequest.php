@@ -4,6 +4,7 @@ namespace App\Http\Requests\Hrm;
 
 use App\Concerns\MasterDataValidationRules;
 use App\Concerns\PasswordValidationRules;
+use App\Data\Hrm\EmployeeData;
 use App\Enums\RecordStatus;
 use App\Models\Hrm\Employee;
 use App\Models\User;
@@ -191,30 +192,28 @@ class EmployeeRequest extends FormRequest
     }
 
     /**
-     * The employee's own columns. `monthly_salary` only from an actor who may
-     * see it — anyone else's save leaves the stored value alone.
+     * The validated input of the write (ARCHITECTURE.md §7).
      *
-     * @return array<string, mixed>
+     * The salary rides along only when the actor may see it; otherwise
+     * `includesSalary` is false and the stored one is left alone.
      */
-    public function employeeAttributes(): array
+    public function toData(): EmployeeData
     {
-        $attributes = [
-            'employee_code' => $this->string('employee_code')->value(),
-            'name' => $this->string('name')->value(),
-            'email' => $this->string('email')->value(),
-            'department_id' => $this->integer('department_id'),
-            'designation_id' => $this->integer('designation_id'),
-            'official_mobile_no' => $this->input('official_mobile_no') ?: null,
-            'personal_mobile_no' => $this->input('personal_mobile_no') ?: null,
-            'joining_date' => $this->input('joining_date') ?: null,
-            'status' => $this->string('status')->value(),
-        ];
-
-        if ($this->canSeeCompensation()) {
-            $attributes['monthly_salary'] = $this->filled('monthly_salary') ? $this->input('monthly_salary') : null;
-        }
-
-        return $attributes;
+        return new EmployeeData(
+            employee_code: $this->string('employee_code')->value(),
+            name: $this->string('name')->value(),
+            email: $this->string('email')->value(),
+            department_id: $this->integer('department_id'),
+            designation_id: $this->integer('designation_id'),
+            status: RecordStatus::from($this->string('status')->value()),
+            official_mobile_no: $this->input('official_mobile_no') ?: null,
+            personal_mobile_no: $this->input('personal_mobile_no') ?: null,
+            joining_date: $this->input('joining_date') ?: null,
+            monthly_salary: $this->canSeeCompensation() && $this->filled('monthly_salary')
+                ? (string) $this->input('monthly_salary')
+                : null,
+            includesSalary: $this->canSeeCompensation(),
+        );
     }
 
     /**

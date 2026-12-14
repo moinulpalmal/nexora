@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Schema;
  * out as `create_clients_table` (ARCHITECTURE.md §9.10, §9.14).
  *
  * `company_id` restricts on delete: a category is a fact about its company, and
- * `CompanyService::deletionBlocker()` says so before the database has to.
+ * `CompanyDeletionGuard` says so before the database has to.
  * `code` and `name` are each unique *within a company*, soft-deleted rows
  * included, so a deleted category keeps both reserved. Both composite indexes
  * lead with `company_id`, the column every scoped query filters on, so they

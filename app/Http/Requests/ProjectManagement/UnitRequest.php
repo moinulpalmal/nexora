@@ -3,6 +3,7 @@
 namespace App\Http\Requests\ProjectManagement;
 
 use App\Concerns\MasterDataValidationRules;
+use App\Data\ProjectManagement\UnitData;
 use App\Enums\RecordStatus;
 use App\Models\ProjectManagement\Unit;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -87,17 +88,21 @@ class UnitRequest extends FormRequest
     }
 
     /**
-     * @return array{code: string, name: string, symbol: string|null, decimal_places: int, description: string|null, status: string}
+     * The validated input, as the one object every unit write takes
+     * (ARCHITECTURE.md §7). The console, a job or a later API builds the same
+     * object without a request.
      */
-    public function unitAttributes(): array
+    public function toData(): UnitData
     {
-        return [
-            'code' => $this->string('code')->value(),
-            'name' => $this->string('name')->value(),
-            'symbol' => $this->filled('symbol') ? $this->string('symbol')->value() : null,
-            'decimal_places' => $this->integer('decimal_places'),
-            'description' => $this->filled('description') ? $this->string('description')->trim()->value() : null,
-            'status' => $this->string('status')->value(),
-        ];
+        $optional = fn (string $key): ?string => $this->filled($key) ? $this->string($key)->trim()->value() : null;
+
+        return new UnitData(
+            code: $this->string('code')->value(),
+            name: $this->string('name')->value(),
+            symbol: $optional('symbol'),
+            decimal_places: $this->integer('decimal_places'),
+            description: $optional('description'),
+            status: RecordStatus::from($this->string('status')->value()),
+        );
     }
 }

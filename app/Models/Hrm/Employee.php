@@ -26,7 +26,7 @@ use Illuminate\Support\Carbon;
  *
  * **An employee may be an application user** (owner, 2026-10-29, reversing
  * the 2026-10-28 rule that an employee never creates an account): `user_id`
- * links the sign-in account `EmployeeService` creates when the form's box is
+ * links the sign-in account `Commands\Hrm\EmployeeAccount` opens when the form’s box is
  * ticked. There is no stored flag — "is an application user" is *a linked
  * account that is active* ({@see self::isApplicationUser()}), so the flag and
  * the link can never disagree.

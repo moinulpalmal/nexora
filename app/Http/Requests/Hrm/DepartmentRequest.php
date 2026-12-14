@@ -16,7 +16,7 @@ use Illuminate\Validation\Rule;
  * `Admin\CompanyRequest`.
  *
  * **There is no `company_id` field** (ARCHITECTURE.md §9.10): the department
- * belongs to the actor's selected company, which `DepartmentService` stamps.
+ * belongs to the actor's selected company, which `CreateDepartmentCommand` stamps.
  * A browser-sent `company_id` is ignored, not validated. The code and the name
  * are each unique *within that company*, deleted departments included — the
  * same values in another company are legal, and the messages say "in this

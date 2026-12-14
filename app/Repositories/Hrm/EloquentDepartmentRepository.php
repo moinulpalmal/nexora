@@ -49,6 +49,11 @@ class EloquentDepartmentRepository implements DepartmentRepository
         return Department::withoutGlobalScopes()->where('company_id', $companyId)->count();
     }
 
+    public function allForOptions(): Collection
+    {
+        return Department::query()->orderBy('name')->get(['id', 'code', 'name', 'status']);
+    }
+
     public function create(int $companyId, DepartmentData $data): Department
     {
         $department = new Department($data->attributes());

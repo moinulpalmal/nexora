@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Schema;
  * bills will point at the same rows.
  *
  * `company_id` restricts on delete, as clients' does, and
- * `CompanyService::deletionBlocker()` says so first. `supplier_category_id`
+ * `CompanyDeletionGuard` says so first. `supplier_category_id`
  * restricts too (§9.14): a category in use cannot be deleted, and
  * `SupplierCategoryService::deletionBlocker()` names the suppliers holding it.
  * `code` and `name` are unique *within a company*, deleted rows included; both

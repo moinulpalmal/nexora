@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Data\Admin\RoleData;
 use App\Models\Admin\Permission;
 use App\Models\Admin\Role;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -50,10 +51,14 @@ class RoleRequest extends FormRequest
     }
 
     /**
-     * @return list<string>
+     * The validated input, as the one object every role write takes
+     * (ARCHITECTURE.md §7).
      */
-    public function submittedPermissions(): array
+    public function toData(): RoleData
     {
-        return array_values(array_filter($this->array('permissions'), is_string(...)));
+        return new RoleData(
+            name: $this->string('name')->value(),
+            permissions: array_values(array_filter($this->array('permissions'), is_string(...))),
+        );
     }
 }

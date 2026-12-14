@@ -3,9 +3,11 @@
 namespace App\Http\Requests\Settings;
 
 use App\Concerns\ProfileValidationRules;
+use App\Data\Settings\ProfileData;
 use App\Models\User;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
 
 /**
@@ -72,10 +74,17 @@ class ProfileUpdateRequest extends FormRequest
     }
 
     /**
-     * @return array<string, mixed>
+     * The validated input of the write (ARCHITECTURE.md §7).
      */
-    public function profileAttributes(): array
+    public function toData(): ProfileData
     {
-        return $this->safe()->only(['name', 'username', 'email', 'phone']);
+        return new ProfileData(
+            name: $this->string('name')->value(),
+            username: $this->string('username')->value(),
+            email: $this->string('email')->value(),
+            phone: $this->filled('phone') ? $this->string('phone')->value() : null,
+            avatar: $this->file('avatar') instanceof UploadedFile ? $this->file('avatar') : null,
+            removeAvatar: $this->boolean('remove_avatar'),
+        );
     }
 }

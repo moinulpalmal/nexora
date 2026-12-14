@@ -2,6 +2,8 @@
 
 namespace App\Services\Admin;
 
+use App\Commands\Admin\RemoveBrandingImageCommand;
+use App\Commands\Admin\UpdateBrandingImageCommand;
 use App\Models\Admin\BrandingSetting;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
@@ -15,6 +17,10 @@ use Illuminate\Support\Str;
  * replaced image gets a new URL and no browser keeps showing the old one. The
  * effective URLs are cached, because the favicon tag is on every page; every
  * write forgets the cache.
+ *
+ * Infrastructure (§7): it owns the disk and the cache, not the decision. The
+ * writes are {@see UpdateBrandingImageCommand} and
+ * {@see RemoveBrandingImageCommand}.
  */
 class BrandingService
 {
@@ -32,45 +38,34 @@ class BrandingService
     public const array IMAGES = ['logo' => 'logo_path', 'favicon' => 'favicon_path'];
 
     /**
-     * Store a new image under a random name and delete the one it replaces.
+     * Put an uploaded image on the disk under a fresh uuid, and answer the
+     * path to store. A new name every time is deliberate: a replaced image
+     * gets a new URL, so no browser keeps showing the old one.
      */
-    public function replace(string $image, UploadedFile $file): BrandingSetting
+    public function store(UploadedFile $file): ?string
     {
-        $column = self::IMAGES[$image];
-        $setting = BrandingSetting::query()->firstOrNew(['id' => BrandingSetting::SINGLETON_ID]);
-        $previous = $setting->{$column};
-
         $path = $file->storeAs(self::DIRECTORY, Str::uuid()->toString().'.'.$file->extension(), self::DISK);
 
-        $setting->fill([$column => $path ?: null])->save();
-
-        if ($previous !== null) {
-            Storage::disk(self::DISK)->delete($previous);
-        }
-
-        Cache::forget(self::CACHE_KEY);
-
-        return $setting;
+        return $path ?: null;
     }
 
     /**
-     * Clear an image, so the default shows again, and delete its file.
+     * Delete the file an image column pointed at, if it pointed at one.
      */
-    public function remove(string $image): BrandingSetting
+    public function deleteFile(?string $path): void
     {
-        $column = self::IMAGES[$image];
-        $setting = BrandingSetting::current();
-        $previous = $setting->{$column};
-
-        if ($previous === null) {
-            return $setting;
+        if ($path !== null) {
+            Storage::disk(self::DISK)->delete($path);
         }
+    }
 
-        $setting->fill([$column => null])->save();
-        Storage::disk(self::DISK)->delete($previous);
+    /**
+     * Forget the cached URLs, which every write must: the favicon tag is on
+     * every page, so the URLs are cached for ever until something changes.
+     */
+    public function forgetUrls(): void
+    {
         Cache::forget(self::CACHE_KEY);
-
-        return $setting;
     }
 
     /**

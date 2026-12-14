@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Schema;
  * §9.10, §9.14).
  *
  * `company_id` restricts on delete: a department is a fact about its company,
- * and `CompanyService::deletionBlocker()` says so before the database has to.
+ * and `CompanyDeletionGuard` says so before the database has to.
  * `code` and `name` are each unique *within a company*, soft-deleted rows
  * included, so a deleted department keeps both reserved. Both composite
  * indexes lead with `company_id`, the column every scoped query filters on, so

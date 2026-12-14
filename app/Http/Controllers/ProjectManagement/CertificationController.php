@@ -2,14 +2,23 @@
 
 namespace App\Http\Controllers\ProjectManagement;
 
+use App\Commands\ProjectManagement\BulkDeleteCertificationsCommand;
+use App\Commands\ProjectManagement\BulkForceDeleteCertificationsCommand;
+use App\Commands\ProjectManagement\CreateCertificationCommand;
+use App\Commands\ProjectManagement\DeleteCertificationCommand;
+use App\Commands\ProjectManagement\ForceDeleteCertificationCommand;
+use App\Commands\ProjectManagement\RestoreCertificationCommand;
+use App\Commands\ProjectManagement\UpdateCertificationCommand;
+use App\Concerns\RespondsWithCommandResult;
 use App\Enums\RecordStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\BulkRequest;
 use App\Http\Requests\ProjectManagement\CertificationIndexRequest;
 use App\Http\Requests\ProjectManagement\CertificationRequest;
 use App\Models\ProjectManagement\Certification;
-use App\Models\ProjectManagement\CertificationCategory;
-use App\Services\ProjectManagement\CertificationService;
+use App\Queries\ProjectManagement\CertificationCategoryOptionsQuery;
+use App\Queries\ProjectManagement\CertificationListQuery;
+use App\Repositories\ProjectManagement\CertificationRepository;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -26,141 +35,66 @@ use Inertia\Response;
  */
 class CertificationController extends Controller
 {
-    public function __construct(protected CertificationService $certifications) {}
+    use RespondsWithCommandResult;
 
-    public function index(CertificationIndexRequest $request): Response
-    {
+    public function index(
+        CertificationIndexRequest $request,
+        CertificationListQuery $list,
+        CertificationRepository $certifications,
+        CertificationCategoryOptionsQuery $certificationCategoryOptions,
+    ): Response {
         $filters = $request->filters();
 
-        $certifications = Certification::query()
-            ->with('category:id,code,name')
-            ->when($request->view() === 'trashed', fn ($query) => $query->onlyTrashed())
-            ->filterColumns($filters['filter'])
-            ->sortBy($filters['sort'], $filters['direction'])
-            ->paginate($filters['per_page'])
-            ->withQueryString()
-            ->through(fn (Certification $certification): array => [
-                'id' => $certification->id,
-                'certification_category_id' => $certification->certification_category_id,
-                'category_name' => $certification->category->name,
-                'code' => $certification->code,
-                'name' => $certification->name,
-                'issuing_body' => $certification->issuing_body,
-                'version' => $certification->version,
-                'description' => $certification->description,
-                'status' => $certification->status->value,
-                'created_at' => $certification->created_at?->toDateString(),
-                'deleted_at' => $certification->deleted_at?->toDateString(),
-            ]);
-
         return Inertia::render('projects/settings/certifications/index', [
-            'certifications' => $certifications,
+            'certifications' => $list->handle($filters, $request->view() === 'trashed'),
             'statuses' => RecordStatus::options(),
-            'categories' => $this->categoryOptions(),
+            'categories' => $certificationCategoryOptions->handle(),
             'sortable' => Certification::SORTABLE,
             'filterable' => Certification::FILTERABLE,
             'perPageOptions' => CertificationIndexRequest::PER_PAGE_OPTIONS,
             'filters' => $filters,
-            'counts' => [
-                'active' => Certification::query()->count(),
-                'trashed' => Certification::onlyTrashed()->count(),
-            ],
+            'counts' => $certifications->tabCounts(),
         ]);
     }
 
-    public function store(CertificationRequest $request): RedirectResponse
+    public function store(CertificationRequest $request, CreateCertificationCommand $create): RedirectResponse
     {
-        $this->certifications->create($request->certificationAttributes());
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Certification created.')]);
-
-        return back();
+        return $this->respond($create->handle($request->toData()), __('Certification created.'));
     }
 
-    public function update(CertificationRequest $request, Certification $certification): RedirectResponse
+    public function update(CertificationRequest $request, Certification $certification, UpdateCertificationCommand $update): RedirectResponse
     {
-        $this->certifications->update($certification, $request->certificationAttributes());
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Certification updated.')]);
-
-        return back();
+        return $this->respond($update->handle($certification, $request->toData()), __('Certification updated.'));
     }
 
-    public function destroy(Certification $certification): RedirectResponse
+    public function destroy(Certification $certification, DeleteCertificationCommand $delete): RedirectResponse
     {
-        $this->certifications->delete($certification);
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Certification moved to Deleted.')]);
-
-        return back();
+        return $this->respond($delete->handle($certification), __('Certification moved to Deleted.'));
     }
 
-    public function restore(Certification $certification): RedirectResponse
+    public function restore(Certification $certification, RestoreCertificationCommand $restore): RedirectResponse
     {
-        $this->certifications->restore($certification);
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Certification restored.')]);
-
-        return back();
+        return $this->respond($restore->handle($certification), __('Certification restored.'));
     }
 
-    public function forceDelete(Certification $certification): RedirectResponse
+    public function forceDelete(Certification $certification, ForceDeleteCertificationCommand $forceDelete): RedirectResponse
     {
-        $this->certifications->forceDelete($certification);
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Certification permanently deleted.')]);
-
-        return back();
+        return $this->respond($forceDelete->handle($certification), __('Certification permanently deleted.'));
     }
 
     /**
      * Delete the ticked certifications (Active tab).
      */
-    public function bulkDestroy(BulkRequest $request): RedirectResponse
+    public function bulkDestroy(BulkRequest $request, BulkDeleteCertificationsCommand $bulk): RedirectResponse
     {
-        $done = $this->certifications->bulkDelete(Certification::query()->whereKey($request->ids())->get());
-
-        Inertia::flash('toast', [
-            'type' => 'success',
-            'message' => trans_choice(':count certification moved to Deleted.|:count certifications moved to Deleted.', $done, ['count' => $done]),
-        ]);
-
-        return back();
+        return $this->respondToBulk($bulk->handle($request->ids()), ':count certification moved to Deleted.|:count certifications moved to Deleted.');
     }
 
     /**
      * Permanently delete the ticked certifications (Deleted tab).
      */
-    public function bulkForceDelete(BulkRequest $request): RedirectResponse
+    public function bulkForceDelete(BulkRequest $request, BulkForceDeleteCertificationsCommand $bulk): RedirectResponse
     {
-        $done = $this->certifications->bulkForceDelete(Certification::onlyTrashed()->whereKey($request->ids())->get());
-
-        Inertia::flash('toast', [
-            'type' => 'success',
-            'message' => trans_choice(':count certification permanently deleted.|:count certifications permanently deleted.', $done, ['count' => $done]),
-        ]);
-
-        return back();
-    }
-
-    /**
-     * Every live category, inactive ones marked: the form offers the active
-     * ones plus the certification's own, the list filter all of them — as
-     * `SupplierController::categoryOptions()`.
-     *
-     * @return list<array{value: int, label: string, hint: string, status: string}>
-     */
-    private function categoryOptions(): array
-    {
-        return array_values(CertificationCategory::query()
-            ->orderBy('name')
-            ->get(['id', 'code', 'name', 'status'])
-            ->map(fn (CertificationCategory $category): array => [
-                'value' => $category->id,
-                'label' => $category->name,
-                'hint' => $category->code,
-                'status' => $category->status->value,
-            ])
-            ->all());
+        return $this->respondToBulk($bulk->handle($request->ids()), ':count certification permanently deleted.|:count certifications permanently deleted.');
     }
 }

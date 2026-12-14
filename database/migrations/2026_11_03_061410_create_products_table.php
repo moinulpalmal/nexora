@@ -9,9 +9,9 @@ use Illuminate\Support\Facades\Schema;
  * `create_suppliers_table`: a required category, a code, a name and a
  * description. The first table to point at a product category.
  *
- * `company_id` restricts on delete, and `CompanyService::deletionBlocker()`
+ * `company_id` restricts on delete, and `CompanyDeletionGuard`
  * says so first. `product_category_id` restricts too (§9.14): a category in
- * use cannot be deleted, and `ProductCategoryService::deletionBlocker()` names
+ * use cannot be deleted, and `ProductCategoryDeletionGuard` names
  * the products holding it. `code` and `name` are unique *within a company*,
  * deleted rows included; both composite indexes lead with `company_id`, so
  * there is no separate one.

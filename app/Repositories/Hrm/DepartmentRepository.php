@@ -4,6 +4,7 @@ namespace App\Repositories\Hrm;
 
 use App\Data\Hrm\DepartmentData;
 use App\Models\Hrm\Department;
+use App\Queries\Hrm\DepartmentOptionsQuery;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 
@@ -61,6 +62,15 @@ interface DepartmentRepository
      * the actor can see.
      */
     public function countInCompany(int $companyId): int;
+
+    /**
+     * Every departments row a picker may offer, inactive ones included and ordered
+     * by name — the form offers the active ones plus the row already chosen,
+     * the list filter all of them. Shaped by {@see DepartmentOptionsQuery}.
+     *
+     * @return Collection<int, Department>
+     */
+    public function allForOptions(): Collection;
 
     /**
      * Write a new department into the given company — the actor's selected

@@ -17,18 +17,18 @@
 
 | Sub-area | Backend | Page | Permission(s) |
 | --- | --- | --- | --- |
-| a. Users | `Admin\UserController`, `Admin\UserService` | `pages/admin/users/index.tsx` | `admin.users.*` |
-| b. Roles | `Admin\RoleController`, `Admin\RoleService` | `pages/admin/roles/index.tsx` | `admin.roles.*` |
+| a. Users | `Admin\UserController`, `Commands\Admin\*UserCommand`, `Queries\Admin\User*Query` | `pages/admin/users/index.tsx` | `admin.users.*` |
+| b. Roles | `Admin\RoleController`, `Commands\Admin\*RoleCommand`, `Queries\Admin\RoleListQuery` | `pages/admin/roles/index.tsx` | `admin.roles.*` |
 | c. Permission catalogue | `Admin\PermissionController`, `Admin\PermissionService` | `pages/admin/permissions/index.tsx` | `admin.permissions.view` |
 | d. Audit log | `Admin\AuditLogController`, `Admin\AuditLogService` | `pages/admin/audit-logs/index.tsx` | `admin.audit-logs.view` ★ |
-| e. Application Settings → Mail Server | `Admin\MailSettingController`, `Admin\MailSettingService` | `pages/admin/application-settings.tsx` | `admin.mail-settings.{view,update}` ★ |
-| f. Application Settings → Quick Login | `Admin\QuickLoginSettingController`, `Admin\QuickLoginService` | same page | `admin.quick-login.{view,update}` ★ |
+| e. Application Settings → Mail Server | `Admin\MailSettingController`, `Commands\Admin\{UpdateMailSetting,SendMailSettingTest}Command`, `Admin\MailSettingService` (the mailer) | `pages/admin/application-settings.tsx` | `admin.mail-settings.{view,update}` ★ |
+| f. Application Settings → Quick Login | `Admin\QuickLoginSettingController`, `Commands\Admin\UpdateQuickLoginSettingCommand` | same page | `admin.quick-login.{view,update}` ★ |
 | g. Sent Mails | `Admin\SentMailController` | `pages/admin/sent-mails/index.tsx` | `admin.sent-mails.view` ★ |
-| h. Application Settings → Branding | `Admin\BrandingSettingController`, `Admin\BrandingService` | `pages/admin/application-settings.tsx` | `admin.branding.{view,update}` |
-| i. Application Settings → Import Limits | `Admin\ImportLimitController`, `Admin\ImportLimitService` | same page | `admin.import-limits.{view,update}` ★ |
+| h. Application Settings → Branding | `Admin\BrandingSettingController`, `Commands\Admin\{UpdateBranding,RemoveBrandingImage}Command`, `Admin\BrandingService` (the disk and the cache) | `pages/admin/application-settings.tsx` | `admin.branding.{view,update}` |
+| i. Application Settings → Import Limits | `Admin\ImportLimitController`, `Commands\Admin\UpdateImportLimitsCommand` | same page | `admin.import-limits.{view,update}` ★ |
 | k. Enum catalogue ([§3.4](#34-the-enum-catalogue)) | `Admin\EnumController`, `Admin\EnumService` | `pages/admin/enums/index.tsx` | `admin.enums.view` |
-| j. Companies ([§10](#10-companies)) | `Admin\CompanyController`, `Admin\CompanyService`, `Admin\SelectedCompany` | `pages/admin/companies/index.tsx` | `admin.companies.*`, `admin.users.assign-companies` |
-| l. Countries ([§11](#11-countries)) | `Admin\CountryController`, `Admin\CountryService`, `Admin\CountrySeeder` | `pages/admin/countries/index.tsx` | `admin.countries.*` |
+| j. Companies ([§10](#10-companies)) | `Admin\CompanyController`, `Commands/Admin/*CompanyCommand`, `Admin\SelectedCompany` | `pages/admin/companies/index.tsx` | `admin.companies.*`, `admin.users.assign-companies` |
+| l. Countries ([§11](#11-countries)) | `Admin\CountryController`, `Commands/Admin/*CountryCommand`, `Admin\CountrySeeder` | `pages/admin/countries/index.tsx` | `admin.countries.*` |
 
 ★ `SUPER_ADMIN_ONLY` — no role receives it by rule; an administrator can still grant it by hand.
 
@@ -76,7 +76,7 @@ create ──► active ──(edit status)──► inactive ──► active
 
 ### 2.3 Guards — what is refused and why
 
-These live in `UserService` as `*Blocker()` methods, not in policies, because the super-admin
+These live in `Commands\Admin\UserGuards`, injected by every user command, not in policies, because the super-admin
 `Gate::before` bypass would let a super admin through any gate — and these rules must hold for them.
 
 | Action | Refused when | Why |
@@ -320,9 +320,9 @@ the company list because it is master data every module needs and no one busines
   `admin.companies.force-delete`. A company something belongs to cannot be ticked; the server re-checks
   each and names any it kept in a `warning` toast.
 - **A new company starts with the Projects product-category starter set** (owner, 2026-11-03):
-  `CompanyService::create()` adds the 13 categories of `ProductCategoryService::STARTER` in the same
+  `CreateCompanyCommand` adds the 13 categories of `AddProductCategoryStarterSetCommand::STARTER` in the same
   transaction, each an audited create ([`projects.md` §4](projects.md#product-categories--built)).
-- **Deletion guard:** `CompanyService::deletionBlocker()` refuses delete and permanent delete while
+- **Deletion guard:** `Commands/Admin/CompanyDeletionGuard` refuses delete and permanent delete while
   any department, employee, Projects client, Projects supplier, Projects product, Projects product
   category or Projects verification item belongs to the company, deleted ones included (the counts
   drop the company scope) — departments are checked first, then employees, then clients, then
@@ -339,8 +339,7 @@ the company list because it is master data every module needs and no one busines
 
 The `company_user` pivot. On Admin → Users, the building button opens **Companies for {user}**: one
 tick box per undeleted company, inactive ones marked (a grant outlives a deactivation). Its own
-permission, `admin.users.assign-companies`; **nobody changes their own companies** (`UserService::
-companyAssignmentBlocker()`). The change is audited as `companies-changed` with the ids before and
+permission, `admin.users.assign-companies`; **nobody changes their own companies** (`UserGuards::companyAssignmentBlocker()`). The change is audited as `companies-changed` with the ids before and
 after, the user is told in the bell, and a selection the new set no longer covers is cleared.
 
 **A super admin needs no grant**: they may work in any active company.
@@ -397,7 +396,7 @@ tables (Projects → Settings → Product Categories is seeded too, but per comp
 - **List:** filters on ISO 2, ISO 3, dial code and currency (starts with), name and nationality
   (contains) and status; sorts on everything but nationality.
 - **No deletion guard yet**: nothing references a country. The first table with a `country_id` adds
-  `CountryService::deletionBlocker()` with its `restrictOnDelete()` foreign key (ARCHITECTURE §9.14).
+  a `CountryDeletionGuard` with its `restrictOnDelete()` foreign key (ARCHITECTURE §9.14).
 - No spreadsheet import — the seeder is the bulk-load path.
 - Permissions: `admin.countries.{view,create,update,delete,restore,force-delete}` — the `admin` role
   receives them by rule, `viewer` the `.view`; no ERP role.

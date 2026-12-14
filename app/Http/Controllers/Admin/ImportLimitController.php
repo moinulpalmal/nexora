@@ -2,11 +2,11 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Commands\Admin\UpdateImportLimitsCommand;
+use App\Concerns\RespondsWithCommandResult;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\ImportLimitUpdateRequest;
-use App\Services\Admin\ImportLimitService;
 use Illuminate\Http\RedirectResponse;
-use Inertia\Inertia;
 
 /**
  * Application Settings → Import Limits: the caps every spreadsheet import is
@@ -15,17 +15,13 @@ use Inertia\Inertia;
  */
 class ImportLimitController extends Controller
 {
-    public function __construct(protected ImportLimitService $limits) {}
+    use RespondsWithCommandResult;
 
-    public function update(ImportLimitUpdateRequest $request): RedirectResponse
+    public function update(ImportLimitUpdateRequest $request, UpdateImportLimitsCommand $command): RedirectResponse
     {
         /** @var array{max_rows: int, max_columns: int, max_sheets: int} $attributes */
         $attributes = $request->validated();
 
-        $this->limits->update($attributes);
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Import limits saved.')]);
-
-        return back();
+        return $this->respond($command->handle($attributes), __('Import limits saved.'));
     }
 }

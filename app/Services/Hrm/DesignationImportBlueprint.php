@@ -3,10 +3,12 @@
 namespace App\Services\Hrm;
 
 use App\Concerns\MasterDataValidationRules;
+use App\Data\Hrm\DesignationData;
 use App\Enums\Imports\DuplicateAction;
 use App\Enums\RecordStatus;
 use App\Models\Hrm\Designation;
 use App\Models\SheetImport;
+use App\Repositories\Hrm\DesignationRepository;
 use App\Services\Imports\ImportBlueprint;
 use App\Services\Imports\ImportField;
 use App\Services\Imports\ImportOutcome;
@@ -33,7 +35,7 @@ class DesignationImportBlueprint implements ImportBlueprint, ImportRowWriter
     // For its normalisers — the import fields' transforms are the form's.
     use MasterDataValidationRules;
 
-    public function __construct(private readonly DesignationService $designations) {}
+    public function __construct(private readonly DesignationRepository $designations) {}
 
     public function key(): string
     {
@@ -193,18 +195,25 @@ class DesignationImportBlueprint implements ImportBlueprint, ImportRowWriter
                 if ($matchId === null) {
                     $id = $dryRun
                         ? $provisionalId--
-                        : $this->designations->create([
-                            'code' => $code,
-                            'name' => $name,
+                        : $this->designations->create(new DesignationData(
+                            code: $code,
+                            name: $name,
                             // A sheet with no Status column starts every row active.
-                            'status' => $attributes['status'] ?? RecordStatus::Active->value,
-                        ])->id;
+                            status: RecordStatus::from($attributes['status'] ?? RecordStatus::Active->value),
+                        ))->id;
 
                     $created++;
                     $notes[] = __('Will create :code — :name.', ['code' => $code, 'name' => $name]);
                 } else {
                     if (! $dryRun) {
-                        $this->designations->update(Designation::withTrashed()->findOrFail($matchId), $attributes);
+                        $this->designations->update(
+                            Designation::withTrashed()->findOrFail($matchId),
+                            new DesignationData(
+                                code: $code,
+                                name: $name,
+                                status: isset($attributes['status']) ? RecordStatus::from($attributes['status']) : null,
+                            ),
+                        );
                     }
 
                     unset($byCode[mb_strtoupper($known[$matchId]['code'])], $byName[mb_strtolower($known[$matchId]['name'])]);

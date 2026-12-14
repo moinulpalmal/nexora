@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Admin;
 
 use App\Concerns\MasterDataValidationRules;
+use App\Data\Admin\CompanyData;
 use App\Enums\RecordStatus;
 use App\Models\Admin\Company;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -79,14 +80,15 @@ class CompanyRequest extends FormRequest
     }
 
     /**
-     * @return array{name: string, short_code: string, status: string}
+     * The validated input, as the one object every company write takes
+     * (ARCHITECTURE.md §7).
      */
-    public function companyAttributes(): array
+    public function toData(): CompanyData
     {
-        return [
-            'name' => $this->string('name')->value(),
-            'short_code' => $this->string('short_code')->value(),
-            'status' => $this->string('status')->value(),
-        ];
+        return new CompanyData(
+            name: $this->string('name')->value(),
+            short_code: $this->string('short_code')->value(),
+            status: RecordStatus::from($this->string('status')->value()),
+        );
     }
 }

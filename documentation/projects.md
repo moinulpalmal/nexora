@@ -16,6 +16,13 @@
 
 ---
 
+
+> **How a write happens here.** Every screen in this module follows the command/query/repository
+> shape of `ARCHITECTURE.md` §7: a controller hands the work to a `Queries/ProjectManagement/*Query`
+> or a `Commands/ProjectManagement/*Command`, the command owns the rules and returns a
+> `CommandResult`, and only `Repositories/ProjectManagement/*` touches a table. Where this document
+> names a deletion guard, it is a `{Resource}DeletionGuard` class beside those commands.
+
 ## 1. Overview
 
 Project Management runs **client projects from contract to invoice**: what was agreed with the
@@ -125,7 +132,7 @@ is built ([`accounting.md`](accounting.md)).
 - **The list** filters by code (starts with), name, contact person and email (contains), phone
   (starts with) and status; it sorts by code and name.
 - **No deletion guard yet**: nothing points at a client until projects are built. The projects
-  table adds `client_id` with `restrictOnDelete()` and a `ClientService::deletionBlocker()` clause
+  table adds `client_id` with `restrictOnDelete()` and a `ClientDeletionGuard`
   ([ARCHITECTURE §9.14](../ARCHITECTURE.md#914-master-data-and-deletion-guards)).
 - **Outward guard:** a company that still has clients, deleted ones included, cannot be deleted
   ([`admin.md` §10.1](admin.md#101-the-company-master--admin--companies)).
@@ -160,19 +167,19 @@ as Clients: each company keeps its own list, and the same code or name in anothe
   status; it sorts by code, name, status and created date.
 - **Every company starts with a starter set** (owner, 2026-11-03) — the first seeded master kept per
   company ([ARCHITECTURE §9.14](../ARCHITECTURE.md#914-master-data-and-deletion-guards)). The 13
-  categories live in `ProductCategoryService::STARTER`: RAW Raw Materials, CONS Consumables, SPARE
+  categories live in `AddProductCategoryStarterSetCommand::STARTER`: RAW Raw Materials, CONS Consumables, SPARE
   Spare Parts, EQUIP Equipment & Machinery, TOOL Tools, ELEC Electrical, IT IT & Electronics, FURN
   Furniture & Fixtures, STAT Stationery & Office Supplies, PACK Packaging, FIN Finished Goods, SERV
   Services, OTHER Other.
-  - `CompanyService::create()` adds them to **every new company**, in the same transaction, each an
+  - `Admin\CreateCompanyCommand` adds them to **every new company**, in the same transaction, each an
     audited create by the person who made the company.
   - `ProductCategorySeeder` (called from `DatabaseSeeder`) **back-fills existing companies**; on a
     fresh install, where no company exists yet, it adds nothing.
-  - Both go through `ProductCategoryService::addStarterSet()`, which only **adds**: a starter row
+  - Both go through `AddProductCategoryStarterSetCommand`, which only **adds**: a starter row
     whose code or name is already taken in the company — a deleted one included, ignoring case — is
     skipped, so re-running never overwrites an edit. Deleted companies are not back-filled.
 - **Deletion guard** ([ARCHITECTURE §9.14](../ARCHITECTURE.md#914-master-data-and-deletion-guards)):
-  `products.product_category_id` restricts on delete, and `ProductCategoryService::deletionBlocker()`
+  `products.product_category_id` restricts on delete, and `ProductCategoryDeletionGuard`
   refuses a delete or permanent delete while any product, deleted ones included, is in the category —
   "Used by 3 products. Move them to another category, or deactivate this one instead." as a `warning`
   toast. Bulk delete removes the free categories and names the kept ones. **Deactivating a category in
@@ -216,7 +223,7 @@ or name in another company is fine.
   (contains), category and status (dropdowns); it sorts by code, name, status and created date, by
   code by default — not by category, a joined column.
 - **No deletion guard yet**: nothing points at a product. The first table with a `product_id` adds
-  `restrictOnDelete()` and a `ProductService::deletionBlocker()` clause.
+  `restrictOnDelete()` and a `ProductDeletionGuard`.
 - **Outward guards:** a category any product is in, deleted products included, cannot be deleted
   ([above](#product-categories--built)); a company that still has products, deleted ones included,
   cannot be deleted ([`admin.md` §10.1](admin.md#101-the-company-master--admin--companies)).
@@ -252,7 +259,7 @@ description, and guarded like HRM → Designations.
 - **The list** filters by code (starts with), name (contains) and status; it sorts by code, name,
   status and created date.
 - **Deletion guard** ([ARCHITECTURE §9.14](../ARCHITECTURE.md#914-master-data-and-deletion-guards)):
-  `suppliers.supplier_category_id` restricts on delete, and `SupplierCategoryService::deletionBlocker()`
+  `suppliers.supplier_category_id` restricts on delete, and `SupplierCategoryDeletionGuard`
   refuses a delete or permanent delete while any supplier, in any company, deleted ones included, is
   in the category — "Used by 3 suppliers. Move them to another category, or deactivate this one
   instead." as a `warning` toast. Bulk delete removes the free categories and names the kept ones.
@@ -298,7 +305,7 @@ terms, payable account) when Accounting phase 2 is built ([`accounting.md`](acco
   category and status (dropdowns); it sorts by code and name.
 - **No deletion guard yet**: nothing points at a supplier until Accounting's bills (or Projects'
   purchases) are built; that table adds `supplier_id` with `restrictOnDelete()` and a
-  `SupplierService::deletionBlocker()` clause.
+  `SupplierDeletionGuard`.
 - **Outward guards:** a company that still has suppliers, deleted ones included, cannot be deleted
   ([`admin.md` §10.1](admin.md#101-the-company-master--admin--companies)); a category suppliers use
   cannot be deleted (above).
@@ -333,7 +340,7 @@ every company shares, with no `company_id` — the second ERP exception to
 - **The list** filters by code (starts with), name (contains) and status; it sorts by code, name,
   status and created date, by code by default.
 - **No deletion guard yet**: nothing points at a tender type until projects are built. The projects
-  table adds `tender_type_id` with `restrictOnDelete()` and a `TenderTypeService::deletionBlocker()`
+  table adds `tender_type_id` with `restrictOnDelete()` and a `TenderTypeDeletionGuard`
   clause ([ARCHITECTURE §9.14](../ARCHITECTURE.md#914-master-data-and-deletion-guards)).
 - **No spreadsheet import and no seed** (owner, 2026-11-02): the list is a handful of rows entered by
   hand, so there is no bulk-load path, and a new installation starts with none.
@@ -378,7 +385,7 @@ grouped by what they measure, so there are no conversions between them (owner, 2
   overwritten.
 - **No spreadsheet import** (owner, 2026-11-02): units beyond the seeded set are added by hand.
 - **No deletion guard yet**: nothing points at a unit. The first table with a `unit_id` adds
-  `restrictOnDelete()` and a `UnitService::deletionBlocker()` clause.
+  `restrictOnDelete()` and a `UnitDeletionGuard`.
 - **Roles:** as tender types — `project-manager` holds `projects.settings.units.{view,create,update}` but not
   `delete`, `restore` or `force-delete` (`ROLE_EXCLUSIONS`); `viewer` holds the `.view`; the `admin`
   role holds none.
@@ -397,7 +404,7 @@ ignoring case, deleted categories included; optional `description`; `status`; re
 Active / Deleted tabs and bulk delete on both; audited as *Certification category*.
 
 - **Deletion guard** ([ARCHITECTURE §9.14](../ARCHITECTURE.md#914-master-data-and-deletion-guards)):
-  `CertificationCategoryService::deletionBlocker()` refuses to delete — or permanently delete — a
+  `CertificationCategoryDeletionGuard` refuses to delete — or permanently delete — a
   category any certification uses, deleted certifications included ("Used by 3 certifications. Move
   them to another category, or deactivate this one instead.", a warning toast). Bulk delete deletes
   the free ones and names the rest. Deactivating a category in use is allowed: its certifications
@@ -447,7 +454,7 @@ Types with a required category as Suppliers have.
   is gone.
 - **No spreadsheet import** (owner, 2026-11-02): standards beyond the seeded set are added by hand.
 - **No deletion guard yet**: nothing points at a certification. The first table with a
-  `certification_id` adds `restrictOnDelete()` and a `CertificationService::deletionBlocker()` clause.
+  `certification_id` adds `restrictOnDelete()` and a `CertificationDeletionGuard`.
 - **Roles:** as tender types — `project-manager` holds `projects.settings.certifications.{view,create,update}`
   only; `viewer` the `.view`; `admin` none.
 
@@ -478,7 +485,7 @@ and the same name in another company is fine.
   status and created date.
 - **No starter set** — the list starts empty.
 - **No deletion guard yet**: nothing points at an item. The first table with a
-  `verification_item_id` adds `restrictOnDelete()` and a `VerificationItemService::deletionBlocker()`
+  `verification_item_id` adds `restrictOnDelete()` and a `VerificationItemDeletionGuard`
   clause ([ARCHITECTURE §9.14](../ARCHITECTURE.md#914-master-data-and-deletion-guards)).
 - **Outward guard:** a company that still has verification items, deleted ones included, cannot be
   deleted ([`admin.md` §10.1](admin.md#101-the-company-master--admin--companies)).

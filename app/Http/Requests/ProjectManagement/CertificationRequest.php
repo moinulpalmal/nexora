@@ -3,6 +3,7 @@
 namespace App\Http\Requests\ProjectManagement;
 
 use App\Concerns\MasterDataValidationRules;
+use App\Data\ProjectManagement\CertificationData;
 use App\Enums\RecordStatus;
 use App\Models\ProjectManagement\Certification;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -119,23 +120,22 @@ class CertificationRequest extends FormRequest
     }
 
     /**
-     * The validated values, an empty optional field saved as null rather than
-     * as an empty string.
-     *
-     * @return array{certification_category_id: int, code: string, name: string, issuing_body: string|null, version: string|null, description: string|null, status: string}
+     * The validated input, as the one object every certification write takes
+     * (ARCHITECTURE.md §7). The console, a job or a later API builds the same
+     * object without a request.
      */
-    public function certificationAttributes(): array
+    public function toData(): CertificationData
     {
         $optional = fn (string $key): ?string => $this->filled($key) ? $this->string($key)->trim()->value() : null;
 
-        return [
-            'certification_category_id' => $this->integer('certification_category_id'),
-            'code' => $this->string('code')->value(),
-            'name' => $this->string('name')->value(),
-            'issuing_body' => $optional('issuing_body'),
-            'version' => $optional('version'),
-            'description' => $optional('description'),
-            'status' => $this->string('status')->value(),
-        ];
+        return new CertificationData(
+            certification_category_id: $this->integer('certification_category_id'),
+            code: $this->string('code')->value(),
+            name: $this->string('name')->value(),
+            issuing_body: $optional('issuing_body'),
+            version: $optional('version'),
+            description: $optional('description'),
+            status: RecordStatus::from($this->string('status')->value()),
+        );
     }
 }

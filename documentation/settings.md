@@ -13,7 +13,7 @@ account, so there is no permission. Pages render inside `SettingsLayout`
 
 | Field | Notes |
 | --- | --- |
-| Photo | upload (jpg/png/webp ≤ 2 MB) or remove; stored through `UserService`, same as the admin screen |
+| Photo | upload (jpg/png/webp ≤ 2 MB) or remove; stored through `Services\Admin\AvatarStorage` by `Commands\Settings\UpdateProfileCommand`, same as the admin screen |
 | Name, phone | change freely |
 | Username, email | **changing either asks for your current password** — they are what you sign in with, so an unattended session cannot be used to take the account over |
 | Employee code | shown, not editable — administrators manage it, and your roles |

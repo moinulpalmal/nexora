@@ -5,9 +5,11 @@ namespace App\Http\Requests\Admin;
 use App\Concerns\PasswordValidationRules;
 use App\Concerns\ProfileValidationRules;
 use App\Concerns\RoleAssignmentRules;
+use App\Data\Admin\UserData;
 use App\Enums\RecordStatus;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
 
 class UserStoreRequest extends FormRequest
@@ -37,13 +39,21 @@ class UserStoreRequest extends FormRequest
     }
 
     /**
-     * The validated columns for the new row — everything the form sent that is
-     * not handled separately (password, roles, the avatar file, the mail flag).
-     *
-     * @return array<string, mixed>
+     * The validated input of the write (ARCHITECTURE.md §7).
      */
-    public function userAttributes(): array
+    public function toData(): UserData
     {
-        return $this->safe()->except(['password', 'password_confirmation', 'roles', 'avatar', 'notify']);
+        return new UserData(
+            name: $this->string('name')->value(),
+            username: $this->string('username')->value(),
+            email: $this->string('email')->value(),
+            status: RecordStatus::from($this->string('status')->value()),
+            phone: $this->filled('phone') ? $this->string('phone')->value() : null,
+            employee_code: $this->filled('employee_code') ? $this->string('employee_code')->value() : null,
+            password: $this->string('password')->value(),
+            roles: $this->submittedRoles(),
+            avatar: $this->file('avatar') instanceof UploadedFile ? $this->file('avatar') : null,
+            notify: $this->boolean('notify'),
+        );
     }
 }

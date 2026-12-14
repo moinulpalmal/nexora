@@ -55,7 +55,10 @@ app/
   Actions/Fortify/            ResetUserPassword
   Commands/                   One class per write (§7): CommandResult at the root, then
                               Commands/{Module}/{Verb}{Resource}Command and each resource's
-                              {Resource}DeletionGuard. NOT Artisan commands — those are Console/
+                              {Resource}DeletionGuard, plus the collaborators several commands share
+                              (Admin/UserGuards, SyncUserRoles, SyncUserCompanies, Hrm/EmployeeAccount).
+                              Settings/ holds the user's own account writes (UpdateProfileCommand).
+                              NOT Artisan commands — those are Console/
   Concerns/                   Model, request, controller & command traits: Audited, HasStatus,
                               Listable, BelongsToCompany (§9.10), ProvidesOptions, *ValidationRules
                               (incl. MasterDataValidationRules), RoleAssignmentRules,
@@ -106,18 +109,19 @@ app/
                               (every repository interface → its Eloquent class, §7)
   Queries/{Module}/           One class per read a screen needs, e.g. Queries/Hrm/DepartmentListQuery
   Repositories/{Module}/      {Resource}Repository (the interface) beside Eloquent{Resource}Repository
-                              — the only place that touches a table (§7)
-  Services/Admin/             UserService, RoleService, CompanyService, SelectedCompany (§9.10),
-                              PermissionService, PermissionDescriptions, EnumService, AuditRecorder,
-                              AuditLogService, MailSettingService, QuickLoginService,
-                              BrandingService, UserCredentialMailer
+                              — the only place that touches a table (§7). Admin/ also holds the
+                              write-only repositories of the four single-row application settings
+                              (mail server, quick login, branding, import limits), whose readers stay
+                              static (§9.4, §9.5)
+  Services/Admin/             infrastructure only (§7): SelectedCompany (§9.10), AuditRecorder,
+                              PermissionDescriptions, PermissionService, EnumService, AuditLogService,
+                              MailSettingService (the mailer), QuickLoginService, BrandingService
+                              (the disk and the cache), UserCredentialMailer, AvatarStorage (the
+                              avatar file on the `public` disk, §9.6). Every resource service is gone:
+                              writes are commands (§7)
   Services/Hrm/               DepartmentImportBlueprint (the first real importer),
-                              DesignationService, DesignationImportBlueprint, EmployeeService,
-                              EmployeeImportBlueprint — a blueprint stays a service (§9.13); the
-                              resource services are being replaced by Commands/ (§7)
-  Services/ProjectManagement/ ClientService, ProductCategoryService (+ its STARTER set), ProductService, SupplierService, SupplierCategoryService, TenderTypeService,
-                              UnitService, CertificationCategoryService, CertificationService,
-                              VerificationItemService
+                              DesignationImportBlueprint, EmployeeImportBlueprint — a blueprint stays
+                              a service (§9.13)
   Services/Training/          TrainingRegistry (reads config/training.php), TrainingGapFinder
   Services/Imports/           the mapped-import engine (§9.13): ImportRunner, SheetReader,
                               ImportBlueprint, ImportRegistry, the DTOs ImportLimits/Outcome/Preview
@@ -291,7 +295,7 @@ rows. **Product Categories** (`projects/settings/product-categories`; owner, 202
 restorable in the Clients shape, without import, and **every company starts with a 13-row starter
 set** (§9.14). **Products** (`projects/settings/products`; owner, 2026-11-03) are the first thing to point at
 a category: company-scoped and restorable in the Suppliers shape, each in one of its company's
-categories, which `ProductCategoryService::deletionBlocker()` then guards.
+categories, which `ProductCategoryDeletionGuard` then guards.
 **Tender Types** (`projects/settings/tender-types`; owner, 2026-11-02) — how a project was procured —
 are group-wide, the second ERP exception to §9.10, in the `hrm/designations` shape without import.
 **Suppliers** (`projects/settings/suppliers`; owner, 2026-11-02) are **the ERP's one supplier list** — Projects
@@ -332,7 +336,7 @@ Reference: [`documentation/accounting.md`](documentation/accounting.md).
 separation (phase 3). **An Employee may be an application user** (owner, 2026-10-29, reversing the
 2026-10-28 rule that creating an employee never creates an account): `employees.user_id` is an
 optional, unique link, and ticking *Application user* on the form (`hrm.employees.create-account`)
-makes `EmployeeService` open a sign-in account through `UserService` — username the lowercased
+makes `Commands\Hrm\EmployeeAccount` open a sign-in account through `CreateUserCommand` — username the lowercased
 employee ID, no role, the employee's company granted, a temporary password that must be changed at
 first sign-in (§9.2). There is no stored flag: an application user is a linked account that is
 active. The account follows the employee (details copied on every save; closed, never deleted, when
@@ -613,8 +617,8 @@ A confirmation raised from inside another dialog closes its parent through `onSu
   (`components/shared/password-policy-checklist.tsx`). Tests fake Have I Been Pwned suite-wide.
 - `StampLastLogin` records `last_login_at` / `last_login_ip` quietly (no audit row, no actor stamp).
 - **A password someone else set is temporary** (owner, 2026-10-29). `users.must_change_password` is
-  set by `UserService::create()` (Admin → Users and an HRM employee's account) and by
-  `resetPassword()` unless the actor reset their own; `EnsurePasswordIsChanged` (web group, after
+  set by `CreateUserCommand` (Admin → Users and an HRM employee's account) and by
+  `ResetUserPasswordCommand` unless the actor reset their own; `EnsurePasswordIsChanged` (web group, after
   `EnsureUserIsActive`) then sends every request to Settings → Security, marking the session's
   password as confirmed so the page does not ask twice, until `SecurityController::update()` clears
   the flag. Sign-out, the bell and the help panel stay reachable.
@@ -730,7 +734,7 @@ no table needs a later migration to add it. Reference:
 
 - **The Company master** is Admin's (`Models/Admin/Company`, Admin → Companies): name and short code,
   each unique across every company **soft-deleted ones included**, status, restorable. Deactivating
-  is the normal way to retire one; `CompanyService::deletionBlocker()` refuses a delete while any
+  is the normal way to retire one; `CompanyDeletionGuard` refuses a delete while any
   record belongs to it ([§9.14](#914-master-data-and-deletion-guards)).
 - **User ↔ company access** is the `company_user` pivot, granted on the user's Companies dialog
   (`admin.users.assign-companies`, audited as `companies-changed`; nobody re-grants their own). **A
@@ -764,7 +768,8 @@ no table needs a later migration to add it. Reference:
 - A status enum: draft → submitted → approved or rejected (plus whatever states follow, such as
   posted or invoiced).
 - An `{module}.{resource}.approve` permission, separate from `create`/`update`.
-- A `*Blocker()` guard in the service: no approving your own record, and no editing once approved.
+- A guard in the approving command (a `{Resource}ApprovalGuard` where several commands share it):
+  no approving your own record, and no editing once approved.
   It is a guard and not a gate, so it binds a super admin too ([§9.1](#91-rbac-roles--permissions)).
 
 Multi-level approval (by amount, by department) is deferred until a module truly needs it.
@@ -797,6 +802,10 @@ renders `components/shared/sheet-import-dialog.tsx` and `pending-import-banner.t
   the file and the import stays `pending` for another try. In-file duplicates are detected across tabs.
   The one exception is a blueprint implementing **`ImportRowWriter`**: it reviews first (a dry run),
   writes the good rows itself and reports the rest, with a downloadable workbook of the rejects.
+- **The one blueprint that writes through commands is `Hrm\EmployeeImportBlueprint`** (owner to
+  confirm): an imported employee row can close a sign-in account, so it needs `EmployeeAccount`'s
+  reconcile and `EmployeeAccountGuard`, which the repository does not carry. Every other blueprint
+  writes through its table's repository.
 - **Existing rows are found with one query, written with `upsert()`** in chunks — so the engine stamps
   `inserted_by` / `last_updated_by` itself and suppresses per-row audits (`withoutAuditing()`, declared
   on `App\Contracts\Auditable` for that reason). **The audit records the decision, not the rows**:
@@ -864,10 +873,11 @@ HRM → Designations, but they are Admin's, not an ERP record, so they are not a
 exceptions.
 
 **Projects → Settings → Product Categories is the one seeded master kept per company** (owner, 2026-11-03). A
-seeder cannot know a company that does not exist yet, so the starter set (`ProductCategoryService::
-STARTER`) is written **when a company is created** — `CompanyService::create()`, in the same
+seeder cannot know a company that does not exist yet, so the starter set
+(`AddProductCategoryStarterSetCommand::STARTER`) is written **when a company is created** —
+`CreateCompanyCommand`, in the same
 transaction, audited as the creator's — and `ProductCategorySeeder` only back-fills companies that
-already exist. Both go through `ProductCategoryService::addStarterSet()`, additive and idempotent per
+already exist. Both go through `AddProductCategoryStarterSetCommand`, additive and idempotent per
 company as above. The categories then block the company's deletion like any company-scoped row, so a
 company made on screen is deleted only after its categories are permanently deleted — the owner's
 choice over removing them with it. Add another seeded master only on the owner's word, and name it

@@ -3,6 +3,7 @@
 namespace App\Http\Requests\ProjectManagement;
 
 use App\Concerns\MasterDataValidationRules;
+use App\Data\ProjectManagement\VerificationItemData;
 use App\Enums\RecordStatus;
 use App\Models\ProjectManagement\VerificationItem;
 use App\Services\Admin\SelectedCompany;
@@ -63,17 +64,18 @@ class VerificationItemRequest extends FormRequest
     }
 
     /**
-     * The validated values, an empty description saved as null rather than as
-     * an empty string.
-     *
-     * @return array{name: string, description: string|null, status: string}
+     * The validated input, as the one object every verificationitem write takes
+     * (ARCHITECTURE.md §7). The console, a job or a later API builds the same
+     * object without a request.
      */
-    public function verificationItemAttributes(): array
+    public function toData(): VerificationItemData
     {
-        return [
-            'name' => $this->string('name')->value(),
-            'description' => $this->filled('description') ? $this->string('description')->trim()->value() : null,
-            'status' => $this->string('status')->value(),
-        ];
+        $optional = fn (string $key): ?string => $this->filled($key) ? $this->string($key)->trim()->value() : null;
+
+        return new VerificationItemData(
+            name: $this->string('name')->value(),
+            description: $optional('description'),
+            status: RecordStatus::from($this->string('status')->value()),
+        );
     }
 }

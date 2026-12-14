@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Schema;
  * `company_id`.
  *
  * Every foreign key into master data restricts on delete, so the database
- * refuses what `CompanyService`, `DepartmentService` and `DesignationService`
+ * refuses what `CompanyDeletionGuard`, `DepartmentDeletionGuard` and `DesignationDeletionGuard`
  * already refuse in words. `user_id` is the optional sign-in account — unique,
  * because one account is one person, and `nullOnDelete` so purging a user in
  * Admin leaves the employee on record.

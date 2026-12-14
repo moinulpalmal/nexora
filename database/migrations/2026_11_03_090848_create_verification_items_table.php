@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Schema;
  * a name, a description and a status only (ARCHITECTURE.md §9.10, §9.14).
  *
  * `company_id` restricts on delete: an item is a fact about its company, and
- * `CompanyService::deletionBlocker()` says so before the database has to.
+ * `CompanyDeletionGuard` says so before the database has to.
  * `name` is unique *within a company*, soft-deleted rows included, so a
  * deleted item keeps its name reserved. The composite index leads with
  * `company_id`, the column every scoped query filters on, so it doubles as its

@@ -11,7 +11,7 @@ use Symfony\Component\HttpFoundation\Response;
  * Keeps a user whose password someone else set on Settings → Security until
  * they choose their own (ARCHITECTURE.md §9.2; owner, 2026-10-29).
  *
- * `users.must_change_password` is set by `UserService` when an administrator
+ * `users.must_change_password` is set by `CreateUserCommand` and `ResetUserPasswordCommand` when an administrator
  * creates the account or resets its password, and by an HRM employee's
  * account being opened; `SecurityController::update()` clears it.
  *

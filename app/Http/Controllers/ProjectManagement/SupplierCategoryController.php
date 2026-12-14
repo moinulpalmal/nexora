@@ -2,13 +2,22 @@
 
 namespace App\Http\Controllers\ProjectManagement;
 
+use App\Commands\ProjectManagement\BulkDeleteSupplierCategoriesCommand;
+use App\Commands\ProjectManagement\BulkForceDeleteSupplierCategoriesCommand;
+use App\Commands\ProjectManagement\CreateSupplierCategoryCommand;
+use App\Commands\ProjectManagement\DeleteSupplierCategoryCommand;
+use App\Commands\ProjectManagement\ForceDeleteSupplierCategoryCommand;
+use App\Commands\ProjectManagement\RestoreSupplierCategoryCommand;
+use App\Commands\ProjectManagement\UpdateSupplierCategoryCommand;
+use App\Concerns\RespondsWithCommandResult;
 use App\Enums\RecordStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\BulkRequest;
 use App\Http\Requests\ProjectManagement\SupplierCategoryIndexRequest;
 use App\Http\Requests\ProjectManagement\SupplierCategoryRequest;
 use App\Models\ProjectManagement\SupplierCategory;
-use App\Services\ProjectManagement\SupplierCategoryService;
+use App\Queries\ProjectManagement\SupplierCategoryListQuery;
+use App\Repositories\ProjectManagement\SupplierCategoryRepository;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -24,147 +33,64 @@ use Inertia\Response;
  */
 class SupplierCategoryController extends Controller
 {
-    public function __construct(protected SupplierCategoryService $categories) {}
+    use RespondsWithCommandResult;
 
-    public function index(SupplierCategoryIndexRequest $request): Response
-    {
+    public function index(
+        SupplierCategoryIndexRequest $request,
+        SupplierCategoryListQuery $list,
+        SupplierCategoryRepository $supplierCategories,
+    ): Response {
         $filters = $request->filters();
 
-        $categories = SupplierCategory::query()
-            ->when($request->view() === 'trashed', fn ($query) => $query->onlyTrashed())
-            ->filterColumns($filters['filter'])
-            ->sortBy($filters['sort'], $filters['direction'])
-            ->paginate($filters['per_page'])
-            ->withQueryString()
-            ->through(fn (SupplierCategory $category): array => [
-                'id' => $category->id,
-                'code' => $category->code,
-                'name' => $category->name,
-                'description' => $category->description,
-                'status' => $category->status->value,
-                'created_at' => $category->created_at?->toDateString(),
-                'deleted_at' => $category->deleted_at?->toDateString(),
-            ]);
-
         return Inertia::render('projects/settings/supplier-categories/index', [
-            'supplierCategories' => $categories,
+            'supplierCategories' => $list->handle($filters, $request->view() === 'trashed'),
             'statuses' => RecordStatus::options(),
             'sortable' => SupplierCategory::SORTABLE,
             'filterable' => SupplierCategory::FILTERABLE,
             'perPageOptions' => SupplierCategoryIndexRequest::PER_PAGE_OPTIONS,
             'filters' => $filters,
-            'counts' => [
-                'active' => SupplierCategory::query()->count(),
-                'trashed' => SupplierCategory::onlyTrashed()->count(),
-            ],
+            'counts' => $supplierCategories->tabCounts(),
         ]);
     }
 
-    public function store(SupplierCategoryRequest $request): RedirectResponse
+    public function store(SupplierCategoryRequest $request, CreateSupplierCategoryCommand $create): RedirectResponse
     {
-        $this->categories->create($request->supplierCategoryAttributes());
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Supplier category created.')]);
-
-        return back();
+        return $this->respond($create->handle($request->toData()), __('Supplier category created.'));
     }
 
-    public function update(SupplierCategoryRequest $request, SupplierCategory $supplierCategory): RedirectResponse
+    public function update(SupplierCategoryRequest $request, SupplierCategory $supplierCategory, UpdateSupplierCategoryCommand $update): RedirectResponse
     {
-        $this->categories->update($supplierCategory, $request->supplierCategoryAttributes());
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Supplier category updated.')]);
-
-        return back();
+        return $this->respond($update->handle($supplierCategory, $request->toData()), __('Supplier category updated.'));
     }
 
-    public function destroy(SupplierCategory $supplierCategory): RedirectResponse
+    public function destroy(SupplierCategory $supplierCategory, DeleteSupplierCategoryCommand $delete): RedirectResponse
     {
-        $blocker = $this->categories->deletionBlocker($supplierCategory);
-
-        if ($blocker !== null) {
-            return $this->refuse($blocker);
-        }
-
-        $this->categories->delete($supplierCategory);
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Supplier category moved to Deleted.')]);
-
-        return back();
+        return $this->respond($delete->handle($supplierCategory), __('Supplier category moved to Deleted.'));
     }
 
-    public function restore(SupplierCategory $supplierCategory): RedirectResponse
+    public function restore(SupplierCategory $supplierCategory, RestoreSupplierCategoryCommand $restore): RedirectResponse
     {
-        $this->categories->restore($supplierCategory);
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Supplier category restored.')]);
-
-        return back();
+        return $this->respond($restore->handle($supplierCategory), __('Supplier category restored.'));
     }
 
-    public function forceDelete(SupplierCategory $supplierCategory): RedirectResponse
+    public function forceDelete(SupplierCategory $supplierCategory, ForceDeleteSupplierCategoryCommand $forceDelete): RedirectResponse
     {
-        $blocker = $this->categories->deletionBlocker($supplierCategory);
-
-        if ($blocker !== null) {
-            return $this->refuse($blocker);
-        }
-
-        $this->categories->forceDelete($supplierCategory);
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Supplier category permanently deleted.')]);
-
-        return back();
+        return $this->respond($forceDelete->handle($supplierCategory), __('Supplier category permanently deleted.'));
     }
 
     /**
      * Delete the ticked categories (Active tab).
      */
-    public function bulkDestroy(BulkRequest $request): RedirectResponse
+    public function bulkDestroy(BulkRequest $request, BulkDeleteSupplierCategoriesCommand $bulk): RedirectResponse
     {
-        $result = $this->categories->bulkDelete(SupplierCategory::query()->whereKey($request->ids())->get());
-
-        return $this->bulkToast($result, ':count supplier category moved to Deleted.|:count supplier categories moved to Deleted.');
+        return $this->respondToBulk($bulk->handle($request->ids()), ':count supplier category moved to Deleted.|:count supplier categories moved to Deleted.');
     }
 
     /**
      * Permanently delete the ticked categories (Deleted tab).
      */
-    public function bulkForceDelete(BulkRequest $request): RedirectResponse
+    public function bulkForceDelete(BulkRequest $request, BulkForceDeleteSupplierCategoriesCommand $bulk): RedirectResponse
     {
-        $result = $this->categories->bulkForceDelete(SupplierCategory::onlyTrashed()->whereKey($request->ids())->get());
-
-        return $this->bulkToast($result, ':count supplier category permanently deleted.|:count supplier categories permanently deleted.');
-    }
-
-    /**
-     * `success` when every ticked category went, `warning` naming each one a
-     * guard kept, as `Hrm\DesignationController::bulkToast()`.
-     *
-     * @param  array{done: int, refused: list<string>}  $result
-     */
-    protected function bulkToast(array $result, string $doneMessage): RedirectResponse
-    {
-        $message = trans_choice($doneMessage, $result['done'], ['count' => $result['done']]);
-
-        if ($result['refused'] === []) {
-            Inertia::flash('toast', ['type' => 'success', 'message' => $message]);
-
-            return back();
-        }
-
-        Inertia::flash('toast', [
-            'type' => 'warning',
-            'message' => $message.' '.__('Not deleted — :reasons', ['reasons' => implode(' ', $result['refused'])]),
-        ]);
-
-        return back();
-    }
-
-    protected function refuse(string $message): RedirectResponse
-    {
-        Inertia::flash('toast', ['type' => 'warning', 'message' => $message]);
-
-        return back();
+        return $this->respondToBulk($bulk->handle($request->ids()), ':count supplier category permanently deleted.|:count supplier categories permanently deleted.');
     }
 }

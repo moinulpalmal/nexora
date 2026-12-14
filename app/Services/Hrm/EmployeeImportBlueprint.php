@@ -2,6 +2,9 @@
 
 namespace App\Services\Hrm;
 
+use App\Commands\Hrm\CreateEmployeeCommand;
+use App\Commands\Hrm\EmployeeAccountGuard;
+use App\Commands\Hrm\UpdateEmployeeCommand;
 use App\Concerns\MasterDataValidationRules;
 use App\Enums\Imports\DuplicateAction;
 use App\Enums\RecordStatus;
@@ -25,7 +28,7 @@ use Throwable;
 /**
  * Employees from a spreadsheet (ARCHITECTURE.md §9.13) — a row writer, as
  * {@see DepartmentImportBlueprint}, so every row goes through
- * {@see EmployeeService} and is audited like a form save.
+ * the employee commands and is audited like a form save.
  *
  * **It never opens a sign-in account** (owner, 2026-10-29): an account needs
  * a temporary password typed by a person, so a sheet carries none. An
@@ -51,7 +54,11 @@ class EmployeeImportBlueprint implements ImportBlueprint, ImportRowWriter
 
     private const string MOBILE_PATTERN = '/^01[3-9][0-9]{8}$/';
 
-    public function __construct(private readonly EmployeeService $employees) {}
+    public function __construct(
+        private readonly CreateEmployeeCommand $create,
+        private readonly UpdateEmployeeCommand $update,
+        private readonly EmployeeAccountGuard $accounts,
+    ) {}
 
     public function key(): string
     {
@@ -253,7 +260,7 @@ class EmployeeImportBlueprint implements ImportBlueprint, ImportRowWriter
                 if ($match === null) {
                     if (! $dryRun) {
                         // A sheet with no Status column starts every row active.
-                        $this->employees->create($companyId, $attributes + ['status' => RecordStatus::Active->value]);
+                        $this->create->handleRow($companyId, $attributes + ['status' => RecordStatus::Active->value]);
                     }
 
                     $id = $dryRun ? $provisionalId-- : (int) Employee::withoutGlobalScopes()->where('employee_code', $code)->value('id');
@@ -262,7 +269,7 @@ class EmployeeImportBlueprint implements ImportBlueprint, ImportRowWriter
                 } else {
                     $employee = Employee::withoutGlobalScopes()->with('user')->findOrFail($match['id']);
                     $keepsAccountOpen = ($attributes['status'] ?? $employee->status->value) === RecordStatus::Active->value && $employee->isApplicationUser();
-                    $blocker = $this->employees->accountBlocker($employee, $keepsAccountOpen);
+                    $blocker = $this->accounts->blocker($employee, $keepsAccountOpen);
 
                     if ($blocker !== null) {
                         $reject($blocker);
@@ -271,7 +278,7 @@ class EmployeeImportBlueprint implements ImportBlueprint, ImportRowWriter
                     }
 
                     if (! $dryRun) {
-                        $this->employees->update($employee, $attributes);
+                        $this->update->handleRow($employee, $attributes);
                     }
 
                     $id = $match['id'];

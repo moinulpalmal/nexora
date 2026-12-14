@@ -140,7 +140,8 @@ company-scoped master table, and the reference surface for the command/query/rep
 HRM → Designations (`hrm.designations.index`, `pages/hrm/designations/index.tsx`), the first
 **group-wide** master table: **no `company_id`** — the same job titles for every company, and the page
 works with no company selected (owner, 2026-10-29; ARCHITECTURE §9.10). `Models/Hrm/Designation`,
-`Hrm\DesignationController`, `Hrm\DesignationService`, tests in `tests/Feature/Hrm/DesignationTest.php`
+`Hrm\DesignationController`, the writes in `Commands/Hrm/*DesignationCommand` over
+`Repositories/Hrm/DesignationRepository`, tests in `tests/Feature/Hrm/DesignationTest.php`
 and `DesignationImportTest.php`.
 
 | Column | Rule |
@@ -154,7 +155,8 @@ and `DesignationImportTest.php`.
   spacing, **deleted designations included** — the refusal says to restore the deleted one. Unique
   indexes on `code` and on `name` back the rule.
 - **Bulk delete** on both tabs, as departments.
-- **Deletion guard**: `DesignationService::deletionBlocker()` refuses while any employee, in any
+- **Deletion guard**: `Commands/Hrm/DesignationDeletionGuard` — injected by all four delete
+  commands — refuses while any employee, in any
   company, holds the designation — the same sentence and bulk behaviour as departments.
 - **Import** (`hrm.designations.import`; `Hrm\DesignationImportBlueprint`, a row writer): columns
   Code, Name, optional Status; the same matching and rejection rules as departments, with no company
@@ -167,7 +169,8 @@ and `DesignationImportTest.php`.
 ### 4.3 Employees — built
 
 HRM → Employees (`hrm.employees.index`, `pages/hrm/employees/index.tsx`), company-scoped and
-restorable like departments. `Models/Hrm/Employee`, `Hrm\EmployeeController`, `Hrm\EmployeeService`,
+restorable like departments. `Models/Hrm/Employee`, `Hrm\EmployeeController`, `Commands/Hrm/*EmployeeCommand` with
+`Commands/Hrm/EmployeeAccount`,
 tests in `tests/Feature/Hrm/EmployeeTest.php` and `EmployeeImportTest.php` (owner, 2026-10-29).
 
 | Column | Rule |
@@ -215,7 +218,8 @@ account is left as it is):
   password reset). Restoring an employee does not re-open it. Deleting an employee for good leaves
   the account in Admin, inactive and unlinked.
 - **Guard** — closing the account of the actor themselves, or of the last active super admin, is
-  refused with `UserService`'s own sentence (`EmployeeService::accountBlocker()`).
+  refused with `UserGuards`' own sentence, which `Commands\Hrm\EmployeeAccountGuard::blocker()`
+  defers to so the two screens cannot disagree.
 
 - **No deletion guard of its own yet**: nothing references an employee. Projects members and
   timesheets will bring the first clause.

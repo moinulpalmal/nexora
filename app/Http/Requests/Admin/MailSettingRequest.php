@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Data\Admin\MailSettingData;
 use App\Enums\Admin\MailEncryption;
 use App\Enums\Admin\MailTransport;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -52,5 +53,23 @@ class MailSettingRequest extends FormRequest
             'from_address' => __('sender address'),
             'from_name' => __('sender name'),
         ];
+    }
+
+    /**
+     * The validated input of the write (ARCHITECTURE.md §7). A blank password
+     * is `null` — "keep the stored one".
+     */
+    public function toData(): MailSettingData
+    {
+        return new MailSettingData(
+            transport: $this->string('transport')->value(),
+            from_address: $this->string('from_address')->value(),
+            from_name: $this->string('from_name')->value(),
+            host: $this->filled('host') ? $this->string('host')->value() : null,
+            port: $this->filled('port') ? $this->integer('port') : null,
+            encryption: $this->filled('encryption') ? $this->string('encryption')->value() : null,
+            username: $this->filled('username') ? $this->string('username')->value() : null,
+            password: $this->filled('password') ? $this->string('password')->value() : null,
+        );
     }
 }

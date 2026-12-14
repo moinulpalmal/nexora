@@ -2,15 +2,24 @@
 
 namespace App\Http\Controllers\ProjectManagement;
 
+use App\Commands\ProjectManagement\BulkDeleteProductsCommand;
+use App\Commands\ProjectManagement\BulkForceDeleteProductsCommand;
+use App\Commands\ProjectManagement\CreateProductCommand;
+use App\Commands\ProjectManagement\DeleteProductCommand;
+use App\Commands\ProjectManagement\ForceDeleteProductCommand;
+use App\Commands\ProjectManagement\RestoreProductCommand;
+use App\Commands\ProjectManagement\UpdateProductCommand;
+use App\Concerns\RespondsWithCommandResult;
 use App\Enums\RecordStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\BulkRequest;
 use App\Http\Requests\ProjectManagement\ProductIndexRequest;
 use App\Http\Requests\ProjectManagement\ProductRequest;
 use App\Models\ProjectManagement\Product;
-use App\Models\ProjectManagement\ProductCategory;
+use App\Queries\ProjectManagement\ProductCategoryOptionsQuery;
+use App\Queries\ProjectManagement\ProductListQuery;
+use App\Repositories\ProjectManagement\ProductRepository;
 use App\Services\Admin\SelectedCompany;
-use App\Services\ProjectManagement\ProductService;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -29,52 +38,35 @@ use Inertia\Response;
  */
 class ProductController extends Controller
 {
+    use RespondsWithCommandResult;
+
     public function __construct(
-        protected ProductService $products,
         protected SelectedCompany $selectedCompany,
     ) {}
 
-    public function index(ProductIndexRequest $request): Response
-    {
+    public function index(
+        ProductIndexRequest $request,
+        ProductListQuery $list,
+        ProductRepository $products,
+        ProductCategoryOptionsQuery $productCategoryOptions,
+    ): Response {
         $filters = $request->filters();
         $company = $this->selectedCompany->current();
 
-        $products = Product::query()
-            ->with('category:id,code,name')
-            ->when($request->view() === 'trashed', fn ($query) => $query->onlyTrashed())
-            ->filterColumns($filters['filter'])
-            ->sortBy($filters['sort'], $filters['direction'])
-            ->paginate($filters['per_page'])
-            ->withQueryString()
-            ->through(fn (Product $product): array => [
-                'id' => $product->id,
-                'product_category_id' => $product->product_category_id,
-                'category_name' => $product->category->name,
-                'code' => $product->code,
-                'name' => $product->name,
-                'description' => $product->description,
-                'status' => $product->status->value,
-                'created_at' => $product->created_at?->toDateString(),
-                'deleted_at' => $product->deleted_at?->toDateString(),
-            ]);
-
         return Inertia::render('projects/settings/products/index', [
-            'products' => $products,
+            'products' => $list->handle($filters, $request->view() === 'trashed'),
             'company' => $company === null ? null : [
                 'id' => $company->id,
                 'name' => $company->name,
                 'short_code' => $company->short_code,
             ],
             'statuses' => RecordStatus::options(),
-            'categories' => $company === null ? [] : $this->categoryOptions(),
+            'categories' => $company === null ? [] : $productCategoryOptions->handle(),
             'sortable' => Product::SORTABLE,
             'filterable' => Product::FILTERABLE,
             'perPageOptions' => ProductIndexRequest::PER_PAGE_OPTIONS,
             'filters' => $filters,
-            'counts' => [
-                'active' => Product::query()->count(),
-                'trashed' => Product::onlyTrashed()->count(),
-            ],
+            'counts' => $products->tabCounts(),
         ]);
     }
 
@@ -83,7 +75,7 @@ class ProductController extends Controller
      * to "no company" — so the refusal below is the guard behind it, not the
      * message a person normally sees.
      */
-    public function store(ProductRequest $request): RedirectResponse
+    public function store(ProductRequest $request, CreateProductCommand $create): RedirectResponse
     {
         $companyId = $this->selectedCompany->id();
 
@@ -91,47 +83,27 @@ class ProductController extends Controller
             return $this->refuse(__('Select a company in the header before adding a product.'));
         }
 
-        $this->products->create($companyId, $request->productAttributes());
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Product created.')]);
-
-        return back();
+        return $this->respond($create->handle($companyId, $request->toData()), __('Product created.'));
     }
 
-    public function update(ProductRequest $request, Product $product): RedirectResponse
+    public function update(ProductRequest $request, Product $product, UpdateProductCommand $update): RedirectResponse
     {
-        $this->products->update($product, $request->productAttributes());
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Product updated.')]);
-
-        return back();
+        return $this->respond($update->handle($product, $request->toData()), __('Product updated.'));
     }
 
-    public function destroy(Product $product): RedirectResponse
+    public function destroy(Product $product, DeleteProductCommand $delete): RedirectResponse
     {
-        $this->products->delete($product);
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Product moved to Deleted.')]);
-
-        return back();
+        return $this->respond($delete->handle($product), __('Product moved to Deleted.'));
     }
 
-    public function restore(Product $product): RedirectResponse
+    public function restore(Product $product, RestoreProductCommand $restore): RedirectResponse
     {
-        $this->products->restore($product);
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Product restored.')]);
-
-        return back();
+        return $this->respond($restore->handle($product), __('Product restored.'));
     }
 
-    public function forceDelete(Product $product): RedirectResponse
+    public function forceDelete(Product $product, ForceDeleteProductCommand $forceDelete): RedirectResponse
     {
-        $this->products->forceDelete($product);
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Product permanently deleted.')]);
-
-        return back();
+        return $this->respond($forceDelete->handle($product), __('Product permanently deleted.'));
     }
 
     /**
@@ -139,58 +111,16 @@ class ProductController extends Controller
      * query to the selected company, so an id of another company's product is
      * not found and not counted (ARCHITECTURE.md §9.10).
      */
-    public function bulkDestroy(BulkRequest $request): RedirectResponse
+    public function bulkDestroy(BulkRequest $request, BulkDeleteProductsCommand $bulk): RedirectResponse
     {
-        $done = $this->products->bulkDelete(Product::query()->whereKey($request->ids())->get());
-
-        Inertia::flash('toast', [
-            'type' => 'success',
-            'message' => trans_choice(':count product moved to Deleted.|:count products moved to Deleted.', $done, ['count' => $done]),
-        ]);
-
-        return back();
+        return $this->respondToBulk($bulk->handle($request->ids()), ':count product moved to Deleted.|:count products moved to Deleted.');
     }
 
     /**
      * Permanently delete the ticked products (Deleted tab).
      */
-    public function bulkForceDelete(BulkRequest $request): RedirectResponse
+    public function bulkForceDelete(BulkRequest $request, BulkForceDeleteProductsCommand $bulk): RedirectResponse
     {
-        $done = $this->products->bulkForceDelete(Product::onlyTrashed()->whereKey($request->ids())->get());
-
-        Inertia::flash('toast', [
-            'type' => 'success',
-            'message' => trans_choice(':count product permanently deleted.|:count products permanently deleted.', $done, ['count' => $done]),
-        ]);
-
-        return back();
-    }
-
-    /**
-     * Every live category of the selected company, inactive ones marked: the
-     * form offers the active ones plus the product's own, the list filter all
-     * of them.
-     *
-     * @return list<array{value: int, label: string, hint: string, status: string}>
-     */
-    private function categoryOptions(): array
-    {
-        return array_values(ProductCategory::query()
-            ->orderBy('name')
-            ->get(['id', 'code', 'name', 'status'])
-            ->map(fn (ProductCategory $category): array => [
-                'value' => $category->id,
-                'label' => $category->name,
-                'hint' => $category->code,
-                'status' => $category->status->value,
-            ])
-            ->all());
-    }
-
-    protected function refuse(string $message): RedirectResponse
-    {
-        Inertia::flash('toast', ['type' => 'warning', 'message' => $message]);
-
-        return back();
+        return $this->respondToBulk($bulk->handle($request->ids()), ':count product permanently deleted.|:count products permanently deleted.');
     }
 }

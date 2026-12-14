@@ -3,6 +3,7 @@
 namespace App\Http\Requests\ProjectManagement;
 
 use App\Concerns\MasterDataValidationRules;
+use App\Data\ProjectManagement\ProductData;
 use App\Enums\RecordStatus;
 use App\Models\ProjectManagement\Product;
 use App\Services\Admin\SelectedCompany;
@@ -119,19 +120,20 @@ class ProductRequest extends FormRequest
     }
 
     /**
-     * The validated values, an empty description saved as null rather than as
-     * an empty string.
-     *
-     * @return array{product_category_id: int, code: string, name: string, description: string|null, status: string}
+     * The validated input, as the one object every product write takes
+     * (ARCHITECTURE.md §7). The console, a job or a later API builds the same
+     * object without a request.
      */
-    public function productAttributes(): array
+    public function toData(): ProductData
     {
-        return [
-            'product_category_id' => $this->integer('product_category_id'),
-            'code' => $this->string('code')->value(),
-            'name' => $this->string('name')->value(),
-            'description' => $this->filled('description') ? $this->string('description')->trim()->value() : null,
-            'status' => $this->string('status')->value(),
-        ];
+        $optional = fn (string $key): ?string => $this->filled($key) ? $this->string($key)->trim()->value() : null;
+
+        return new ProductData(
+            product_category_id: $this->integer('product_category_id'),
+            code: $this->string('code')->value(),
+            name: $this->string('name')->value(),
+            description: $optional('description'),
+            status: RecordStatus::from($this->string('status')->value()),
+        );
     }
 }

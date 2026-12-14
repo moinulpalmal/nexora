@@ -2,6 +2,14 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Commands\Admin\BulkDeleteCountriesCommand;
+use App\Commands\Admin\BulkForceDeleteCountriesCommand;
+use App\Commands\Admin\CreateCountryCommand;
+use App\Commands\Admin\DeleteCountryCommand;
+use App\Commands\Admin\ForceDeleteCountryCommand;
+use App\Commands\Admin\RestoreCountryCommand;
+use App\Commands\Admin\UpdateCountryCommand;
+use App\Concerns\RespondsWithCommandResult;
 use App\Enums\RecordStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Controllers\Hrm\DesignationController;
@@ -9,7 +17,8 @@ use App\Http\Requests\Admin\CountryIndexRequest;
 use App\Http\Requests\Admin\CountryRequest;
 use App\Http\Requests\BulkRequest;
 use App\Models\Admin\Country;
-use App\Services\Admin\CountryService;
+use App\Queries\Admin\CountryListQuery;
+use App\Repositories\Admin\CountryRepository;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -22,112 +31,64 @@ use Inertia\Response;
  */
 class CountryController extends Controller
 {
-    public function __construct(protected CountryService $countries) {}
+    use RespondsWithCommandResult;
 
-    public function index(CountryIndexRequest $request): Response
-    {
+    public function index(
+        CountryIndexRequest $request,
+        CountryListQuery $list,
+        CountryRepository $countries,
+    ): Response {
         $filters = $request->filters();
 
-        $countries = Country::query()
-            ->when($request->view() === 'trashed', fn ($query) => $query->onlyTrashed())
-            ->filterColumns($filters['filter'])
-            ->sortBy($filters['sort'], $filters['direction'])
-            ->paginate($filters['per_page'])
-            ->withQueryString()
-            ->through(fn (Country $country): array => [
-                'id' => $country->id,
-                'name' => $country->name,
-                'iso2' => $country->iso2,
-                'iso3' => $country->iso3,
-                'numeric_code' => $country->numeric_code,
-                'dial_code' => $country->dial_code,
-                'currency_code' => $country->currency_code,
-                'nationality' => $country->nationality,
-                'status' => $country->status->value,
-                'created_at' => $country->created_at?->toDateString(),
-                'deleted_at' => $country->deleted_at?->toDateString(),
-            ]);
-
         return Inertia::render('admin/countries/index', [
-            'countries' => $countries,
+            'countries' => $list->handle($filters, $request->view() === 'trashed'),
             'statuses' => RecordStatus::options(),
             'sortable' => Country::SORTABLE,
             'filterable' => Country::FILTERABLE,
             'perPageOptions' => CountryIndexRequest::PER_PAGE_OPTIONS,
             'filters' => $filters,
-            'counts' => [
-                'active' => Country::query()->count(),
-                'trashed' => Country::onlyTrashed()->count(),
-            ],
+            'counts' => $countries->tabCounts(),
         ]);
     }
 
-    public function store(CountryRequest $request): RedirectResponse
+    public function store(CountryRequest $request, CreateCountryCommand $create): RedirectResponse
     {
-        $this->countries->create($request->countryAttributes());
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Country created.')]);
-
-        return back();
+        return $this->respond($create->handle($request->toData()), __('Country created.'));
     }
 
-    public function update(CountryRequest $request, Country $country): RedirectResponse
+    public function update(CountryRequest $request, Country $country, UpdateCountryCommand $update): RedirectResponse
     {
-        $this->countries->update($country, $request->countryAttributes());
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Country updated.')]);
-
-        return back();
+        return $this->respond($update->handle($country, $request->toData()), __('Country updated.'));
     }
 
-    public function destroy(Country $country): RedirectResponse
+    public function destroy(Country $country, DeleteCountryCommand $delete): RedirectResponse
     {
-        $this->countries->delete($country);
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Country moved to Deleted.')]);
-
-        return back();
+        return $this->respond($delete->handle($country), __('Country moved to Deleted.'));
     }
 
-    public function restore(Country $country): RedirectResponse
+    public function restore(Country $country, RestoreCountryCommand $restore): RedirectResponse
     {
-        $this->countries->restore($country);
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Country restored.')]);
-
-        return back();
+        return $this->respond($restore->handle($country), __('Country restored.'));
     }
 
-    public function forceDelete(Country $country): RedirectResponse
+    public function forceDelete(Country $country, ForceDeleteCountryCommand $forceDelete): RedirectResponse
     {
-        $this->countries->forceDelete($country);
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Country permanently deleted.')]);
-
-        return back();
+        return $this->respond($forceDelete->handle($country), __('Country permanently deleted.'));
     }
 
     /**
      * Delete the ticked countries (Active tab).
      */
-    public function bulkDestroy(BulkRequest $request): RedirectResponse
+    public function bulkDestroy(BulkRequest $request, BulkDeleteCountriesCommand $bulk): RedirectResponse
     {
-        $done = $this->countries->bulkDelete(Country::query()->whereKey($request->ids())->get());
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => trans_choice(':count country moved to Deleted.|:count countries moved to Deleted.', $done, ['count' => $done])]);
-
-        return back();
+        return $this->respondToBulk($bulk->handle($request->ids()), ':count country moved to Deleted.|:count countries moved to Deleted.');
     }
 
     /**
      * Permanently delete the ticked countries (Deleted tab).
      */
-    public function bulkForceDelete(BulkRequest $request): RedirectResponse
+    public function bulkForceDelete(BulkRequest $request, BulkForceDeleteCountriesCommand $bulk): RedirectResponse
     {
-        $done = $this->countries->bulkForceDelete(Country::onlyTrashed()->whereKey($request->ids())->get());
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => trans_choice(':count country permanently deleted.|:count countries permanently deleted.', $done, ['count' => $done])]);
-
-        return back();
+        return $this->respondToBulk($bulk->handle($request->ids()), ':count country permanently deleted.|:count countries permanently deleted.');
     }
 }

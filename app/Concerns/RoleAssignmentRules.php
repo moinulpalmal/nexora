@@ -13,7 +13,7 @@ use Illuminate\Validation\Rule;
  *
  * Granting `super-admin` is refused unless the actor holds it: the role passes
  * every check through `Gate::before`, so handing it out would be the widest
- * escalation there is. Revoking it is guarded in `UserService` instead.
+ * escalation there is. Revoking it is guarded in `Commands\Admin\UserGuards` instead.
  */
 trait RoleAssignmentRules
 {
