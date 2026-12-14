@@ -3,6 +3,7 @@
 namespace App\Http\Requests\Hrm;
 
 use App\Concerns\MasterDataValidationRules;
+use App\Data\Hrm\DepartmentData;
 use App\Enums\RecordStatus;
 use App\Models\Hrm\Department;
 use App\Services\Admin\SelectedCompany;
@@ -88,14 +89,16 @@ class DepartmentRequest extends FormRequest
     }
 
     /**
-     * @return array{code: string, name: string, status: string}
+     * The validated input, as the one object every department write takes
+     * (ARCHITECTURE.md §7). The console, a job or a later API builds the same
+     * object without a request.
      */
-    public function departmentAttributes(): array
+    public function toData(): DepartmentData
     {
-        return [
-            'code' => $this->string('code')->value(),
-            'name' => $this->string('name')->value(),
-            'status' => $this->string('status')->value(),
-        ];
+        return new DepartmentData(
+            code: $this->string('code')->value(),
+            name: $this->string('name')->value(),
+            status: RecordStatus::from($this->string('status')->value()),
+        );
     }
 }

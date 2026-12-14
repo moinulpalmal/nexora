@@ -53,11 +53,16 @@ their **email or username** (owner, 2026-10-26).
 ```
 app/
   Actions/Fortify/            ResetUserPassword
-  Concerns/                   Model & request traits: Audited, HasStatus, Listable, BelongsToCompany
-                              (§9.10), ProvidesOptions, *ValidationRules (incl. MasterDataValidationRules),
-                              RoleAssignmentRules
+  Commands/                   One class per write (§7): CommandResult at the root, then
+                              Commands/{Module}/{Verb}{Resource}Command and each resource's
+                              {Resource}DeletionGuard. NOT Artisan commands — those are Console/
+  Concerns/                   Model, request, controller & command traits: Audited, HasStatus,
+                              Listable, BelongsToCompany (§9.10), ProvidesOptions, *ValidationRules
+                              (incl. MasterDataValidationRules), RoleAssignmentRules,
+                              RespondsWithCommandResult, WritesRowByRow
   Console/Commands/           SyncEnums (`php artisan enums:sync`), TrainingGaps (`training:gaps`)
   Contracts/                  Auditable, IdentifiedEnum, LabelledEnum
+  Data/{Module}/              The readonly input DTO of each write, e.g. Data/Hrm/DepartmentData
   Enums/                      FilterType, RecordStatus, Theme, EnumRegistry (module-less)
   Enums/Admin/                AuditEvent, MailEncryption, MailTransport
   Enums/Imports/              DuplicateAction, ImportStatus, SheetFileType (§9.13)
@@ -77,6 +82,7 @@ app/
                               Hrm/ also Department, DepartmentImport, Designation, DesignationImport,
                               Employee, EmployeeImport
   Http/Middleware/            EnsureUserIsActive, EnsurePasswordIsChanged, HandleAppearance, HandleInertiaRequests
+  Http/Resources/{Module}/    One JsonResource per listed model — the row shape a query returns (§7)
   Http/Requests/              ListRequest, BulkRequest (module-less) + Admin/, Settings/, Hrm/,
                               ProjectManagement/,
                               Imports/ (ImportConfirmRequest, shared by every importer)
@@ -96,14 +102,19 @@ app/
                               VerificationItem (company-scoped, no code)
   Notifications/Admin/        AccountChanged
   Observers/                  ActorObserver
-  Providers/                  AppServiceProvider, FortifyServiceProvider
+  Providers/                  AppServiceProvider, FortifyServiceProvider, RepositoryServiceProvider
+                              (every repository interface → its Eloquent class, §7)
+  Queries/{Module}/           One class per read a screen needs, e.g. Queries/Hrm/DepartmentListQuery
+  Repositories/{Module}/      {Resource}Repository (the interface) beside Eloquent{Resource}Repository
+                              — the only place that touches a table (§7)
   Services/Admin/             UserService, RoleService, CompanyService, SelectedCompany (§9.10),
                               PermissionService, PermissionDescriptions, EnumService, AuditRecorder,
                               AuditLogService, MailSettingService, QuickLoginService,
                               BrandingService, UserCredentialMailer
-  Services/Hrm/               DepartmentService, DepartmentImportBlueprint (the first real importer),
+  Services/Hrm/               DepartmentImportBlueprint (the first real importer),
                               DesignationService, DesignationImportBlueprint, EmployeeService,
-                              EmployeeImportBlueprint
+                              EmployeeImportBlueprint — a blueprint stays a service (§9.13); the
+                              resource services are being replaced by Commands/ (§7)
   Services/ProjectManagement/ ClientService, ProductCategoryService (+ its STARTER set), ProductService, SupplierService, SupplierCategoryService, TenderTypeService,
                               UnitService, CertificationCategoryService, CertificationService,
                               VerificationItemService
@@ -164,6 +175,9 @@ routes/
 tests/
   Feature/                    root: apparatus tests (Listable, EnumRegistry, PasswordPolicy, …)
   Feature/Admin/ Auth/ Settings/ Training/ ProjectManagement/ Accounting/ Hrm/
+  Feature/Repositories/{Module}/  each Eloquent repository against the database: company scope,
+                              filters, sort, audit and actor stamps, usage counts (§7)
+  Unit/Commands/{Module}/     each command's guards against mocked repositories — no database
   Feature/Imports/            the import engine (§9.13), proved against Fixtures/Imports/
   Fixtures/Imports/           stand-in importers (model, blueprint, controller, routes) for those tests
   Browser/                    Pest browser tests (§13.2); Browser/Training/ holds the help-dialog
@@ -181,13 +195,17 @@ documentation/                module reference docs (§14)
 ## 4. The organizing rule
 
 **Layer first, module second** *(from compozit)*. There is no `app/Modules/`. Every layer folder
-(`Http/Controllers`, `Http/Requests`, `Models`, `Services`, `Enums`, `Listeners`, `Mail`,
-`Notifications`, `resources/js/pages`, `resources/js/components`, `database/seeders`,
-`tests/Feature`) is split by module, **one level deep**:
+(`Http/Controllers`, `Http/Requests`, `Http/Resources`, `Commands`, `Queries`, `Repositories`,
+`Data`, `Models`, `Services`, `Enums`, `Listeners`, `Mail`, `Notifications`, `resources/js/pages`,
+`resources/js/components`, `database/seeders`, `tests/Feature`) is split by module, **one level
+deep**:
 
 ```
 app/Http/Controllers/Admin/UserController.php
-app/Services/Admin/UserService.php
+app/Commands/Admin/CreateUserCommand.php
+app/Queries/Admin/UserListQuery.php
+app/Repositories/Admin/UserRepository.php          the interface
+app/Repositories/Admin/EloquentUserRepository.php  beside it, not in an Eloquent/ subfolder
 resources/js/pages/admin/users/index.tsx
 tests/Feature/Admin/UserTest.php
 ```
@@ -334,7 +352,13 @@ a list of links, each behind its own `useCan`. Reference: [`documentation/hrm.md
 | --- | --- | --- |
 | Controller | `{Resource}Controller`, singular | `Http/Controllers/{Module}/` |
 | Form request | `{Resource}{Action}Request` (`UserStoreRequest`); a list's is `{Resource}IndexRequest extends ListRequest` | `Http/Requests/{Module}/` |
-| Service | `{Resource}Service` — every write and its `*Blocker()` guards | `Services/{Module}/` |
+| Command | `{Verb}{Resource}Command` (`CreateDepartmentCommand`), one write per class, `handle()` returning `CommandResult` | `Commands/{Module}/` |
+| Deletion guard | `{Resource}DeletionGuard` — the sentence shared by the delete commands | `Commands/{Module}/` |
+| Query | `{Resource}{What}Query` (`DepartmentListQuery`), one read per class | `Queries/{Module}/` |
+| Repository | `{Resource}Repository` (interface) + `Eloquent{Resource}Repository`, side by side | `Repositories/{Module}/` |
+| Input DTO | `{Resource}Data`, `final readonly`, built by the form request's `toData()` | `Data/{Module}/` |
+| API resource | `{Resource}Resource` — the row shape a query returns | `Http/Resources/{Module}/` |
+| Service (infrastructure only) | `{Thing}Service` — shared machinery that is not a use case (`SelectedCompany`, `AuditRecorder`, mail, branding, the import engine) | `Services/{Module}/` |
 | Model | singular | `Models/{Module}/` |
 | Enum | singular, `implements IdentifiedEnum` (or `LabelledEnum`), registered in `EnumRegistry` | `Enums/` or `Enums/{Module}/` |
 | Listener | `Record{Thing}`, `{Verb}{Thing}` | `Listeners/` or `Listeners/{Module}/` |
@@ -396,16 +420,40 @@ Shared Inertia props are typed in `types/global.d.ts` (`InertiaConfig.sharedPage
 
 ## 7. Request lifecycle
 
+**Commands write, queries read, repositories are the only thing that touches a table** (owner,
+2026-12-14). This replaced the earlier shape, where a `{Resource}Service` held every write and
+controllers built their own read queries: the owner asked for thin controllers, a read side that can
+be named, and writes a later JSON API, the console or a job can reuse unchanged.
+
 | Step | Owns | Never does |
 | --- | --- | --- |
 | Route middleware | `auth`, `permission:` | business rules |
-| Form request | validation, input normalisation (`prepareForValidation`) | authorization beyond the route |
-| Controller | orchestration only — call a blocker, refuse with a toast, call the service, flash, `back()` | write models directly |
-| Service | every write, its audit side-effects, and the `*Blocker()` guards | read the request |
+| Form request | validation, input normalisation (`prepareForValidation`), `toData()` | authorization beyond the route |
+| Controller | orchestration only — call a query or a command, map the result to a toast, `back()` | decide a rule, or touch a model |
+| Command | one write, its guards, its audit side-effects, and the transaction when it spans rows | read the request, or render |
+| Query | one read, shaped through its `Http/Resources` resource | write anything |
+| Repository | every read and write of one table, through the model so audit and actor stamps still fire | business rules |
 | Model | casts, scopes, relations, `FILTERABLE`/`SORTABLE` | business rules |
 
-Controllers stay short (~20 lines per action). A refusal is `Inertia::flash('toast', [...])` +
-`back()`, never an exception ([§8.8](#88-toasts-carry-severity-and-they-clear-themselves)).
+Controllers stay short (~5 lines per write action), and a command is reached only through its own
+guards, so nothing can write past a rule — that is why the guards moved out of controllers and into
+the commands ([§9.1](#91-rbac-roles--permissions)).
+
+**A refusal is a result, not an exception.** `CommandResult` (at the root of `Commands/`) is `ok`,
+`refused` (a sentence plus `warning`/`error`) or `bulk` (the rows done and a sentence for each row a
+guard kept). `Concerns\RespondsWithCommandResult` turns any of them into
+`Inertia::flash('toast', [...])` + `back()`
+([§8.8](#88-toasts-carry-severity-and-they-clear-themselves)); a console or API caller reads the same
+fields. **Refusal copy is the command's** (it is the reason), **success copy is the caller's** (it is
+wording for a screen).
+
+A command is a plain class resolved from the container — **there is no command bus** (owner,
+2026-12-14): a bus buys middleware nobody needed and hides which class answers a call. One command
+calls another directly, and the outermost one owns the `DB::transaction` so nested calls join it.
+
+**Queries return the paginator, mapped `->through()` the resource** — never the resource collection,
+which would nest rows under `data.data` and break `resources/js/types/ui.ts` and the shared
+pagination component.
 
 ## 8. Frontend wiring
 
@@ -539,9 +587,13 @@ A confirmation raised from inside another dialog closes its parent through `onSu
   `projects.settings.certification-categories` and `projects.settings.certifications` (owner, 2026-11-02).
 - **`super-admin` passes every check** through `Gate::before` in `AppServiceProvider`. Routes and the
   UI check **permissions, never role names**.
-- **Authorization = route `permission:` middleware + service `*Blocker()` guards. No Policy classes**
-  (owner, 2026-10-26). The guards live in services because `Gate::before` would let a super admin
-  through any gate, and "not yourself" / "not the last active super admin" must hold for them too.
+- **Authorization = route `permission:` middleware + the commands' own guards. No Policy classes**
+  (owner, 2026-10-26; guards moved from services into the commands, owner, 2026-12-14). The guards
+  are not gates because `Gate::before` would let a super admin through any gate, and "not yourself" /
+  "not the last active super admin" must hold for them too. A guard sentence shared by several
+  commands — the four delete verbs of a master table — is a `{Resource}DeletionGuard` class beside
+  them, injected by each, so the sentence is written once and no command can be reached without it
+  ([§9.14](#914-master-data-and-deletion-guards)).
 - Shared to the frontend as `auth.permissions` (names, or `['*']` for a super admin); read with
   `useCan()` from `hooks/use-can.ts`.
 - The morph map is **enforced** (`Relation::enforceMorphMap(AppServiceProvider::MORPH_MAP)`), so
@@ -729,7 +781,10 @@ request*, and Accounting turns it into a sales invoice.
 
 *(ported from compozit; owner, 2026-10-28)* One module-less engine, `app/Services/Imports/`, turns an
 uploaded `.xlsx`/`.xls` into rows of any master table: **upload → map → confirm**. A table opts in
-with one `{Model}ImportBlueprint` (next to its service) registered in `ImportRegistry::BLUEPRINTS`, a
+with one `{Model}ImportBlueprint` (in `Services/{Module}/` — **a blueprint stays a service**: it is the
+engine's plug-in, not a use case, and it writes through the table's **repository**, never a command,
+because an imported row has no guard a form row does not already have) registered in
+`ImportRegistry::BLUEPRINTS`, a
 `{Model}ImportController extends Imports\SheetImportController` (a key, a list route, a three-line
 `store()`), its own upload request, and its routes. No importer writes its own dialog: the list page
 renders `components/shared/sheet-import-dialog.tsx` and `pending-import-banner.tsx`.
@@ -781,16 +836,20 @@ builds them.
 
 - `restrictOnDelete()` on the foreign key, so the database refuses the delete whatever happens above
   it; **and**
-- a clause in the referenced table's service `deletionBlocker(): ?string`, returning a sentence that
-  names what still uses the row ("Used by 3 employees. Move them first.") — so a person is told which
-  table to go and fix, as a `warning` toast, instead of being shown a constraint error.
+- a clause in the referenced table's `{Resource}DeletionGuard::blocker(): ?string`, returning a
+  sentence that names what still uses the row ("Used by 3 employees. Move them first.") — so a person
+  is told which table to go and fix, as a `warning` toast, instead of being shown a constraint error.
+  The delete, permanent-delete and two bulk commands all inject that guard (owner, 2026-12-14; it was
+  `{Resource}Service::deletionBlocker()` before).
 
-The blocker counts with any company scope removed: whether a row is in use is a question about the
-database, not about what the actor can see, and a hidden row blocks the delete just as hard. A child
+The guard counts through the *referencing* table's repository (`EmployeeRepository::countInDepartment()`),
+which counts with every global scope removed and deleted rows included: whether a row is in use is a
+question about the database, not about what the actor can see, and a hidden row blocks the delete just
+as hard. A child
 that is *part of* its parent (a parent's code rows) cascades instead and owes no guard. A table that
-nothing references yet ships **without** a blocker, and says so in its service's docblock — a blocker
-that can only return `null` reads as a guard while guarding nothing. Blockers live in the service,
-never a policy ([§9.1](#91-rbac-roles--permissions)).
+nothing references yet ships **without** a guard class at all, and its delete command says so in its
+docblock — a blocker that can only return `null` reads as a guard while guarding nothing. Guards live
+beside the commands, never in a policy ([§9.1](#91-rbac-roles--permissions)).
 
 **Master tables ship empty** — rows arrive by import or by hand — **except Admin → Countries,
 Projects → Settings → Units of Measure and Projects → Settings → Certifications with their categories** (owner,
@@ -823,20 +882,30 @@ here.
 3. Morph alias in `AppServiceProvider::MORPH_MAP`.
 4. Permissions in `RolePermissionSeeder::CATALOGUE` + sentences in `PermissionDescriptions`.
 5. Enums registered in `EnumRegistry`; `php artisan enums:sync`.
-6. Requests: `{Resource}IndexRequest extends ListRequest`, store/update requests.
-7. Service with every write and its `*Blocker()` guards; pivot changes through `AuditRecorder`.
-8. Controller: `index` renders the list with `sortable`/`filterable`/`perPageOptions`/`filters`;
-   writes answer `back()` with a toast.
-9. Routes in the module's route file with `permission:` middleware per action.
-10. Page `pages/{module}/{resource}/index.tsx` + form dialog with `FormDialogFooter`.
-11. Sidebar link gated by `useCan`.
-12. Feature tests (access, list, each write, each guard, audit) — `tests/Feature/{Module}/`.
-13. **Training entry**: every new GET screen gets an entry in `config/training.php`, `status =>
+6. Requests: `{Resource}IndexRequest extends ListRequest`, a store/update request with `toData()`,
+   and its `Data/{Module}/{Resource}Data` DTO.
+7. Repository interface + `Eloquent…` class in `Repositories/{Module}/`, bound in
+   `RepositoryServiceProvider::$bindings`.
+8. Commands in `Commands/{Module}/` — one per write, each returning `CommandResult`; a
+   `{Resource}DeletionGuard` if anything references the table; pivot changes through `AuditRecorder`;
+   bulk verbs loop the single-row command with `Concerns\WritesRowByRow`.
+9. `Http/Resources/{Module}/{Resource}Resource` and the queries in `Queries/{Module}/`.
+10. Controller: `index` renders the list query with
+    `sortable`/`filterable`/`perPageOptions`/`filters`; writes call a command and answer through
+    `Concerns\RespondsWithCommandResult`.
+11. Routes in the module's route file with `permission:` middleware per action.
+12. Page `pages/{module}/{resource}/index.tsx` + form dialog with `FormDialogFooter`.
+13. Sidebar link gated by `useCan`.
+14. Tests: feature tests over HTTP (access, list, each write, each guard, audit) in
+    `tests/Feature/{Module}/`; each guard again against mocked repositories in
+    `tests/Unit/Commands/{Module}/`; the repository against the database in
+    `tests/Feature/Repositories/{Module}/`.
+15. **Training entry**: every new GET screen gets an entry in `config/training.php`, `status =>
     'pending'` until its guide is written; a GET route that is not a screen (JSON, a file, a redirect)
     goes in `ignore_routes`. `TrainingGapsTest` fails the suite otherwise — except for a
     `Route::inertia()` screen, which the gate cannot see and must be remembered by hand. **Write the
     guide and its screenshots in the same change** ([`documentation/training.md`](documentation/training.md) §7–§8).
-14. Update `documentation/{module}.md` **in the same change**; update this file only if a convention
+16. Update `documentation/{module}.md` **in the same change**; update this file only if a convention
     changed.
 
 **Every development change carries its documentation** (owner, 2026-10-29). Not only a new feature:
@@ -857,8 +926,10 @@ module — shape, company scoping, spreadsheet import and the deletion guards of
 1. Pick the name (PascalCase namespace, kebab-case URL/permission prefix).
 2. `routes/{module}.php`, required from `routes/web.php`, with the module prefix and name prefix.
 3. Layer folders as files appear: `Http/Controllers/{Module}`, `Http/Requests/{Module}`,
-   `Models/{Module}`, `Services/{Module}`, `pages/{module}`, `components/{module}`,
-   `tests/Feature/{Module}`.
+   `Http/Resources/{Module}`, `Commands/{Module}`, `Queries/{Module}`, `Repositories/{Module}`,
+   `Data/{Module}`, `Models/{Module}`, `Services/{Module}` (infrastructure only),
+   `pages/{module}`, `components/{module}`, `tests/Feature/{Module}`,
+   `tests/Unit/Commands/{Module}`, `tests/Feature/Repositories/{Module}`.
 4. Its module help in `PermissionDescriptions::MODULES`, its role rules in `RolePermissionSeeder`.
 5. A sidebar group in `app-sidebar.tsx`.
 6. Each screen registered in `config/training.php` (`pending` is enough), with a section for the
@@ -881,6 +952,7 @@ Edit this file **in the same change** when:
 | Architecture-shaping dependency added, removed or upgraded | §2 |
 | Layout resolution in `app.tsx` changes | §8.1 |
 | A UI standard changes (lists, dialogs, toasts, forms) | §8 |
+| The command/query/repository shape changes, or a new layer folder appears | §3, §4, §6.1, §7 |
 
 A PostToolUse hook (`.claude/hooks/architecture-sync.mjs`) nudges when a structural file (route
 files, `app.tsx`, `composer.json`/`package.json`, `bootstrap/app.php`/`providers.php`) changes while

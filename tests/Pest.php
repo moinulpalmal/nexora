@@ -76,6 +76,11 @@ pest()->extend(TestCase::class)
     })
     ->in('Feature', 'Browser');
 
+// Command unit tests get the application (a guard's refusal is a translated
+// sentence) but no database: every repository they talk to is a double, so a
+// command that reached for Eloquent fails the test instead of passing quietly.
+pest()->extend(TestCase::class)->in('Unit/Commands');
+
 /*
 |--------------------------------------------------------------------------
 | Expectations

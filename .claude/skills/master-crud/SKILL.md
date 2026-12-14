@@ -76,7 +76,11 @@ Module paths follow from the owner (§4, layer first, module second):
 | Model | `app/Models/{Module}/` |
 | Controller | `app/Http/Controllers/{Module}/` |
 | Requests | `app/Http/Requests/{Module}/` |
-| Service | `app/Services/{Module}/` |
+| Input DTO | `app/Data/{Module}/` |
+| Commands (writes) + deletion guard | `app/Commands/{Module}/` |
+| Queries (reads) | `app/Queries/{Module}/` |
+| Repository interface + `Eloquent…` class | `app/Repositories/{Module}/` (side by side) |
+| API resource | `app/Http/Resources/{Module}/` |
 | Shared validation rules | `app/Concerns/{Topic}ValidationRules.php` (flat) |
 | Factory | `database/factories/{Module}/` |
 | Routes | `routes/{module}.php` (`projects.php`, `accounting.php`, `hrm.php`, `admin.php`). **A Projects master goes inside the `settings` group**: URL, route name, permission and page path all carry `settings` (ARCHITECTURE §6.2) |
@@ -130,7 +134,15 @@ database/migrations/*_create_<table>_table.php
 app/Models/<Module>/<X>.php                      traits, Fillable, FILTERABLE, SORTABLE, relations
 app/Concerns/<X>ValidationRules.php              only when two requests share rules
 app/Http/Requests/<Module>/<X>{Index,Store,Update}Request.php   (or one <X>Request, as roles)
-app/Services/<Module>/<X>Service.php             writes + deletionBlocker()
+app/Data/<Module>/<X>Data.php                    readonly DTO, built by the request's toData()
+app/Repositories/<Module>/<X>Repository.php      the interface
+app/Repositories/<Module>/Eloquent<X>Repository.php
+app/Providers/RepositoryServiceProvider.php      $bindings entry
+app/Commands/<Module>/{Create,Update,Delete,Restore,ForceDelete}<X>Command.php
+app/Commands/<Module>/Bulk{Delete,ForceDelete}<X>sCommand.php
+app/Commands/<Module>/<X>DeletionGuard.php       only when something references the table
+app/Http/Resources/<Module>/<X>Resource.php
+app/Queries/<Module>/<X>ListQuery.php
 app/Http/Controllers/<Module>/<X>Controller.php
 routes/<module>.php
 database/seeders/Admin/RolePermissionSeeder.php  CATALOGUE entry
@@ -143,6 +155,8 @@ resources/js/components/app-sidebar.tsx          nav entry
 config/training.php                              guide registry entry
 database/factories/<Module>/<X>Factory.php
 tests/Feature/<Module>/<X>Test.php
+tests/Unit/Commands/<Module>/Delete<X>CommandTest.php        the guard, mocked repositories
+tests/Feature/Repositories/<Module>/<X>RepositoryTest.php    scope, filters, audit, usage counts
 # import, when on:
 app/Services/<Module>/<X>ImportBlueprint.php, app/Http/Controllers/<Module>/<X>ImportController.php,
 app/Http/Requests/<Module>/<X>ImportRequest.php, ImportRegistry entry, tests/Feature/<Module>/<X>ImportTest.php
@@ -161,7 +175,12 @@ php artisan make:model <Module>/<X> -f --no-interaction
 php artisan make:request <Module>/<X>IndexRequest --no-interaction
 php artisan make:request <Module>/<X>StoreRequest --no-interaction     # or one <X>Request
 php artisan make:request <Module>/<X>UpdateRequest --no-interaction
-php artisan make:class Services/<Module>/<X>Service --no-interaction
+php artisan make:class Data/<Module>/<X>Data --no-interaction
+php artisan make:class Repositories/<Module>/<X>Repository --no-interaction          # an interface: write `interface`, not `class`
+php artisan make:class Repositories/<Module>/Eloquent<X>Repository --no-interaction
+php artisan make:class Commands/<Module>/Create<X>Command --no-interaction           # one per write
+php artisan make:class Queries/<Module>/<X>ListQuery --no-interaction
+php artisan make:resource <Module>/<X>Resource --no-interaction
 php artisan make:controller <Module>/<X>Controller --no-interaction
 php artisan make:test --pest <Module>/<X>Test --no-interaction
 php artisan make:trait <X>ValidationRules --no-interaction             # rooted at app/Concerns already
@@ -190,14 +209,23 @@ They hold for every list surface in the repo, and one that breaks them reads as 
 - **Index request** extends `ListRequest`: `sortable()` / `filterable()` return the model's constants;
   `filterRules()` validates every `Equals` column so an out-of-range value is an error, not an empty
   list. A newest-first list overrides `defaultDirection()`.
-- **Service** owns every write, in a transaction where it touches two tables, and the
-  `deletionBlocker(): ?string` guards (below) — never a Policy: `Gate::before` lets a super admin
-  through any gate, and these rules must bind them too (§9.1).
-- **Controller** stays thin (§7): `index` renders the paginator projected through
-  `->through(fn ($x) => [...])` — never the model — plus `filters`, `sortable`, `filterable`,
-  `perPageOptions`, `statuses` and the combobox options; every write `back()` with
-  `Inertia::flash('toast', [...])`. A blocker's refusal is a toast (`warning` if the actor can clear
-  the cause, `error` if no work lifts it), not a validation error — `RoleController::destroy()`.
+- **Repository** is the only thing that touches the table (§7). Writes go through the *model*
+  (`$x->update(...)`, `$x->delete()`), never the query builder, or `Audited` and `ActorObserver`
+  never fire. Reads need no company argument — the global scope does that; a usage count for another
+  table's guard uses `withoutGlobalScopes()`.
+- **Command** owns one write, its guards, and the transaction where it touches two tables; it returns
+  `CommandResult` — `ok`, `refused` (sentence + `warning`/`error`), or `bulk` — never a Policy and
+  never an exception: `Gate::before` lets a super admin through any gate, and these rules must bind
+  them too (§9.1). The sentence shared by the four delete verbs is an `<X>DeletionGuard` class they
+  each inject. Bulk verbs loop the single-row command with `Concerns\WritesRowByRow`, so every row is
+  guarded and audited.
+- **Query** returns the paginator mapped `->through(fn ($x) => <X>Resource::make($x)->toArray($request))`
+  — never the resource collection, which nests rows under `data.data` and breaks the pagination
+  component.
+- **Controller** stays thin (§7): no rule is decided in it. `index` renders the list query plus
+  `filters`, `sortable`, `filterable`, `perPageOptions`, `statuses` and the combobox options; every
+  write is `return $this->respond($command->handle(...), __('<X> created.'))` through
+  `Concerns\RespondsWithCommandResult`. The reference is `Hrm\DepartmentController`.
 - **Routes:** `Route::resource(...)->only(['index', 'store', 'update', 'destroy'])` with
   `middlewareFor` — one `permission:` per action, never a role name. A route with a literal segment
   where `{x}` would sit (`<x>/import`, `<x>/options`) goes **before** the resource so it is not
@@ -251,12 +279,14 @@ which table to go and fix instead of being shown a constraint error.
   count), the count taken **without** any company scope — it is a question about the database, not
   about what the actor can see. **Those files are outside your feature: name what needs the clause
   and ask before editing.**
-- **Inward.** Your service ships *without* a blocker while nothing references the table, and the
-  absence is documented with its reason in the service docblock. A blocker that can only return
-  `null` is dead code no test can exercise, and it reads as a guard while guarding nothing.
+- **Inward.** Your table ships with **no `<X>DeletionGuard` class at all** while nothing references
+  it, and the absence is documented with its reason in the delete command's docblock. A blocker that
+  can only return `null` is dead code no test can exercise, and it reads as a guard while guarding
+  nothing.
 - A child that is *part of* its parent (ladder rows) cascades and owes no guard.
-- `RoleService::deletionBlocker()` + `RoleController::destroy()` are the shape: sentence in the
-  service, toast type chosen in the controller.
+- `Commands/Hrm/DepartmentDeletionGuard` + `DeleteDepartmentCommand` are the shape: the guard counts
+  through the *referencing* table's repository and returns the sentence; the command turns it into
+  `CommandResult::refused()`; the controller only maps that to a toast.
 
 ---
 
@@ -266,6 +296,8 @@ Each is silently broken until somebody notices. `references/registrations.md` sh
 looks like.
 
 - [ ] `AppServiceProvider::MORPH_MAP` alias.
+- [ ] `RepositoryServiceProvider::$bindings` — the interface → its `Eloquent…` class. Without it the
+      container cannot build any command or query and every route 500s.
 - [ ] `RolePermissionSeeder::CATALOGUE` (only the actions you route) + `PermissionDescriptions`
       (one sentence each; `PermissionDescriptionsTest` fails otherwise) — and say which roles the
       prefix/suffix rules hand them to and whether that is right.

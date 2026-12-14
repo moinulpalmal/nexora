@@ -99,8 +99,12 @@ salary-derived, so it is not visible to everyone ([§8](#8-open-decisions)).
 ### 4.1 Departments — built
 
 HRM → Departments (`hrm.departments.index`, `pages/hrm/departments/index.tsx`), the first
-company-scoped master table. `Models/Hrm/Department`, `Hrm\DepartmentController`,
-`Hrm\DepartmentService`, tests in `tests/Feature/Hrm/DepartmentTest.php` and `DepartmentImportTest.php`.
+company-scoped master table, and the reference surface for the command/query/repository shape
+(ARCHITECTURE §7). `Models/Hrm/Department`, `Hrm\DepartmentController`, the writes in
+`Commands/Hrm/*DepartmentCommand` over `Repositories/Hrm/DepartmentRepository`, the list in
+`Queries/Hrm/DepartmentListQuery`; tests in `tests/Feature/Hrm/DepartmentTest.php`,
+`DepartmentImportTest.php`, `tests/Unit/Commands/Hrm/DeleteDepartmentCommandTest.php` and
+`tests/Feature/Repositories/Hrm/DepartmentRepositoryTest.php`.
 
 | Column | Rule |
 | --- | --- |
@@ -117,7 +121,8 @@ company-scoped master table. `Models/Hrm/Department`, `Hrm\DepartmentController`
 - **Bulk delete** on both tabs (ARCHITECTURE §8.6): the header box ticks the page; Active moves the
   ticked departments to Deleted, Deleted removes them for good. Only the selected company's ids are
   found, so another company's department is never touched.
-- **Deletion guard**: `DepartmentService::deletionBlocker()` refuses to delete (or delete for good) a
+- **Deletion guard**: `Commands/Hrm/DepartmentDeletionGuard` — injected by the delete, permanent-delete
+  and both bulk commands, so none of them can run without it — refuses to delete (or delete for good) a
   department any employee is in, deleted employees included — "Used by 3 employees. Move them to
   another department, or deactivate this one instead." In bulk, the guarded rows are named in a
   warning toast and the rest go.

@@ -2,6 +2,15 @@
 
 namespace App\Http\Controllers\Hrm;
 
+use App\Commands\CommandResult;
+use App\Commands\Hrm\BulkDeleteDepartmentsCommand;
+use App\Commands\Hrm\BulkForceDeleteDepartmentsCommand;
+use App\Commands\Hrm\CreateDepartmentCommand;
+use App\Commands\Hrm\DeleteDepartmentCommand;
+use App\Commands\Hrm\ForceDeleteDepartmentCommand;
+use App\Commands\Hrm\RestoreDepartmentCommand;
+use App\Commands\Hrm\UpdateDepartmentCommand;
+use App\Concerns\RespondsWithCommandResult;
 use App\Enums\Imports\DuplicateAction;
 use App\Enums\RecordStatus;
 use App\Http\Controllers\Controller;
@@ -9,8 +18,9 @@ use App\Http\Requests\BulkRequest;
 use App\Http\Requests\Hrm\DepartmentIndexRequest;
 use App\Http\Requests\Hrm\DepartmentRequest;
 use App\Models\Hrm\Department;
+use App\Queries\Hrm\DepartmentListQuery;
+use App\Repositories\Hrm\DepartmentRepository;
 use App\Services\Admin\SelectedCompany;
-use App\Services\Hrm\DepartmentService;
 use App\Services\Imports\ImportField;
 use App\Services\Imports\ImportRegistry;
 use App\Services\Imports\ImportRunner;
@@ -19,52 +29,45 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * HRM → Departments: the first company-scoped list (ARCHITECTURE.md §9.10).
- * One index page with Active/Deleted tabs, as `Admin\UserController`; every
- * write arrives from a dialog on it and answers `back()` with a toast.
+ * HRM → Departments: the first company-scoped list (ARCHITECTURE.md §9.10) and
+ * the reference surface for the command/query shape (§7).
  *
- * Every query here is the selected company's: `Department`'s scope sees to
- * the list and to route-model binding (another company's department is a 404),
- * and the service stamps the company on create. With no company selected the
- * page gets `company: null` and draws a panel instead of the table.
+ * Every action here is two lines: hand the work to a query or a command, then
+ * map its {@see CommandResult} to a toast. No rule is decided in
+ * this class — the guards live in the commands, so a later API cannot skip
+ * them (§9.1).
+ *
+ * Every query is the selected company's: `Department`'s scope sees to the list
+ * and to route-model binding (another company's department is a 404), and the
+ * create command stamps the company. With no company selected the page gets
+ * `company: null` and draws a panel instead of the table.
  */
 class DepartmentController extends Controller
 {
+    use RespondsWithCommandResult;
+
     private const string IMPORT_KEY = 'hrm.departments';
 
     public function __construct(
-        protected DepartmentService $departments,
         protected SelectedCompany $selectedCompany,
         protected ImportRegistry $importRegistry,
         protected ImportRunner $imports,
     ) {}
 
-    public function index(DepartmentIndexRequest $request): Response
-    {
+    public function index(
+        DepartmentIndexRequest $request,
+        DepartmentListQuery $list,
+        DepartmentRepository $departments,
+    ): Response {
         $filters = $request->filters();
         $company = $this->selectedCompany->current();
-
-        $departments = Department::query()
-            ->when($request->view() === 'trashed', fn ($query) => $query->onlyTrashed())
-            ->filterColumns($filters['filter'])
-            ->sortBy($filters['sort'], $filters['direction'])
-            ->paginate($filters['per_page'])
-            ->withQueryString()
-            ->through(fn (Department $department): array => [
-                'id' => $department->id,
-                'code' => $department->code,
-                'name' => $department->name,
-                'status' => $department->status->value,
-                'created_at' => $department->created_at?->toDateString(),
-                'deleted_at' => $department->deleted_at?->toDateString(),
-            ]);
 
         // Built only for someone who can import, so a read-only role pays for
         // none of it.
         $canImport = $company !== null && (bool) $request->user()?->can('hrm.departments.import');
 
         return Inertia::render('hrm/departments/index', [
-            'departments' => $departments,
+            'departments' => $list->handle($filters, $request->view() === 'trashed'),
             'company' => $company === null ? null : [
                 'id' => $company->id,
                 'name' => $company->name,
@@ -75,10 +78,7 @@ class DepartmentController extends Controller
             'filterable' => Department::FILTERABLE,
             'perPageOptions' => DepartmentIndexRequest::PER_PAGE_OPTIONS,
             'filters' => $filters,
-            'counts' => [
-                'active' => Department::query()->count(),
-                'trashed' => Department::onlyTrashed()->count(),
-            ],
+            'counts' => $departments->tabCounts(),
             'importFields' => $canImport
                 ? array_map(fn (ImportField $field): array => $field->toArray(), $this->importRegistry->resolve(self::IMPORT_KEY)->fields())
                 : [],
@@ -88,7 +88,7 @@ class DepartmentController extends Controller
         ]);
     }
 
-    public function store(DepartmentRequest $request): RedirectResponse
+    public function store(DepartmentRequest $request, CreateDepartmentCommand $create): RedirectResponse
     {
         $companyId = $this->selectedCompany->id();
 
@@ -96,112 +96,42 @@ class DepartmentController extends Controller
             return $this->refuse(__('Select a company in the header before adding a department.'));
         }
 
-        $this->departments->create($companyId, $request->departmentAttributes());
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Department created.')]);
-
-        return back();
+        return $this->respond($create->handle($companyId, $request->toData()), __('Department created.'));
     }
 
-    public function update(DepartmentRequest $request, Department $department): RedirectResponse
+    public function update(DepartmentRequest $request, Department $department, UpdateDepartmentCommand $update): RedirectResponse
     {
-        $this->departments->update($department, $request->departmentAttributes());
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Department updated.')]);
-
-        return back();
+        return $this->respond($update->handle($department, $request->toData()), __('Department updated.'));
     }
 
-    public function destroy(Department $department): RedirectResponse
+    public function destroy(Department $department, DeleteDepartmentCommand $delete): RedirectResponse
     {
-        $blocker = $this->departments->deletionBlocker($department);
-
-        if ($blocker !== null) {
-            return $this->refuse($blocker);
-        }
-
-        $this->departments->delete($department);
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Department moved to Deleted.')]);
-
-        return back();
+        return $this->respond($delete->handle($department), __('Department moved to Deleted.'));
     }
 
-    public function restore(Department $department): RedirectResponse
+    public function restore(Department $department, RestoreDepartmentCommand $restore): RedirectResponse
     {
-        $this->departments->restore($department);
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Department restored.')]);
-
-        return back();
+        return $this->respond($restore->handle($department), __('Department restored.'));
     }
 
-    public function forceDelete(Department $department): RedirectResponse
+    public function forceDelete(Department $department, ForceDeleteDepartmentCommand $forceDelete): RedirectResponse
     {
-        $blocker = $this->departments->deletionBlocker($department);
-
-        if ($blocker !== null) {
-            return $this->refuse($blocker);
-        }
-
-        $this->departments->forceDelete($department);
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Department permanently deleted.')]);
-
-        return back();
+        return $this->respond($forceDelete->handle($department), __('Department permanently deleted.'));
     }
 
-    /**
-     * Delete the ticked departments (Active tab). The model's scope confines
-     * the query to the selected company, so an id of another company's
-     * department is not found and not counted (ARCHITECTURE.md §9.10).
-     */
-    public function bulkDestroy(BulkRequest $request): RedirectResponse
+    public function bulkDestroy(BulkRequest $request, BulkDeleteDepartmentsCommand $bulkDelete): RedirectResponse
     {
-        $result = $this->departments->bulkDelete(Department::query()->whereKey($request->ids())->get());
-
-        return $this->bulkToast($result, ':count department moved to Deleted.|:count departments moved to Deleted.');
+        return $this->respondToBulk(
+            $bulkDelete->handle($request->ids()),
+            ':count department moved to Deleted.|:count departments moved to Deleted.',
+        );
     }
 
-    /**
-     * Permanently delete the ticked departments (Deleted tab).
-     */
-    public function bulkForceDelete(BulkRequest $request): RedirectResponse
+    public function bulkForceDelete(BulkRequest $request, BulkForceDeleteDepartmentsCommand $bulkForceDelete): RedirectResponse
     {
-        $result = $this->departments->bulkForceDelete(Department::onlyTrashed()->whereKey($request->ids())->get());
-
-        return $this->bulkToast($result, ':count department permanently deleted.|:count departments permanently deleted.');
-    }
-
-    /**
-     * `success` when every ticked department went, `warning` naming each one
-     * a guard kept — the actor can clear those by moving their employees, as
-     * `Admin\CompanyController::bulkToast()`.
-     *
-     * @param  array{done: int, refused: list<string>}  $result
-     */
-    protected function bulkToast(array $result, string $doneMessage): RedirectResponse
-    {
-        $message = trans_choice($doneMessage, $result['done'], ['count' => $result['done']]);
-
-        if ($result['refused'] === []) {
-            Inertia::flash('toast', ['type' => 'success', 'message' => $message]);
-
-            return back();
-        }
-
-        Inertia::flash('toast', [
-            'type' => 'warning',
-            'message' => $message.' '.__('Not deleted — :reasons', ['reasons' => implode(' ', $result['refused'])]),
-        ]);
-
-        return back();
-    }
-
-    protected function refuse(string $message): RedirectResponse
-    {
-        Inertia::flash('toast', ['type' => 'warning', 'message' => $message]);
-
-        return back();
+        return $this->respondToBulk(
+            $bulkForceDelete->handle($request->ids()),
+            ':count department permanently deleted.|:count departments permanently deleted.',
+        );
     }
 }

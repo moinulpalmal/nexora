@@ -3,10 +3,12 @@
 namespace App\Services\Hrm;
 
 use App\Concerns\MasterDataValidationRules;
+use App\Data\Hrm\DepartmentData;
 use App\Enums\Imports\DuplicateAction;
 use App\Enums\RecordStatus;
 use App\Models\Hrm\Department;
 use App\Models\SheetImport;
+use App\Repositories\Hrm\DepartmentRepository;
 use App\Services\Imports\ImportBlueprint;
 use App\Services\Imports\ImportField;
 use App\Services\Imports\ImportOutcome;
@@ -21,7 +23,7 @@ use Illuminate\Database\UniqueConstraintViolationException;
  * name, and the owner's rule is that **a row is an existing department when
  * either matches** (2026-10-29). The engine's bulk path knows one
  * `uniqueField()`, so this blueprint matches and writes each row itself,
- * through {@see DepartmentService} so every row is audited like a form save,
+ * through {@see DepartmentRepository} so every row is audited like a form save,
  * and reports the rows it cannot take instead of refusing the file:
  *
  * - code and name both new → created (status Active unless the sheet says);
@@ -41,7 +43,7 @@ class DepartmentImportBlueprint implements ImportBlueprint, ImportRowWriter
     // For its normalisers — the import fields' transforms are the form's.
     use MasterDataValidationRules;
 
-    public function __construct(private readonly DepartmentService $departments) {}
+    public function __construct(private readonly DepartmentRepository $departments) {}
 
     public function key(): string
     {
@@ -208,18 +210,25 @@ class DepartmentImportBlueprint implements ImportBlueprint, ImportRowWriter
                 if ($matchId === null) {
                     $id = $dryRun
                         ? $provisionalId--
-                        : $this->departments->create($companyId, [
-                            'code' => $code,
-                            'name' => $name,
+                        : $this->departments->create($companyId, new DepartmentData(
+                            code: $code,
+                            name: $name,
                             // A sheet with no Status column starts every row active.
-                            'status' => $attributes['status'] ?? RecordStatus::Active->value,
-                        ])->id;
+                            status: RecordStatus::from($attributes['status'] ?? RecordStatus::Active->value),
+                        ))->id;
 
                     $created++;
                     $notes[] = __('Will create :code — :name.', ['code' => $code, 'name' => $name]);
                 } else {
                     if (! $dryRun) {
-                        $this->departments->update(Department::withoutGlobalScopes()->findOrFail($matchId), $attributes);
+                        $this->departments->update(
+                            Department::withoutGlobalScopes()->findOrFail($matchId),
+                            new DepartmentData(
+                                code: $code,
+                                name: $name,
+                                status: isset($attributes['status']) ? RecordStatus::from($attributes['status']) : null,
+                            ),
+                        );
                     }
 
                     unset($byCode[mb_strtoupper($known[$matchId]['code'])], $byName[mb_strtolower($known[$matchId]['name'])]);

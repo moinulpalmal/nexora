@@ -76,7 +76,12 @@ Check each layer and build only what is missing:
 database/migrations/*_create_<table>_table.php
 app/Models/<Module>/<X>.php                      traits, Fillable, FILTERABLE, SORTABLE, casts
 app/Http/Requests/<Module>/<X>{Index,Store,Update}Request.php
-app/Services/<Module>/<X>Service.php
+app/Data/<Module>/<X>Data.php                    readonly DTO, built by the request's toData()
+app/Repositories/<Module>/<X>Repository.php + Eloquent<X>Repository.php
+app/Providers/RepositoryServiceProvider.php      $bindings entry
+app/Commands/<Module>/<Verb><X>Command.php       one per write; + <X>DeletionGuard if referenced
+app/Http/Resources/<Module>/<X>Resource.php
+app/Queries/<Module>/<X>ListQuery.php
 app/Http/Controllers/<Module>/<X>Controller.php
 routes/<module>.php
 database/seeders/Admin/RolePermissionSeeder.php  CATALOGUE entry
@@ -103,7 +108,12 @@ php artisan make:model <Module>/<X> -f --no-interaction
 php artisan make:request <Module>/<X>IndexRequest --no-interaction
 php artisan make:request <Module>/<X>StoreRequest --no-interaction
 php artisan make:request <Module>/<X>UpdateRequest --no-interaction
-php artisan make:class Services/<Module>/<X>Service --no-interaction
+php artisan make:class Data/<Module>/<X>Data --no-interaction
+php artisan make:class Repositories/<Module>/<X>Repository --no-interaction      # an interface: write `interface`, not `class`
+php artisan make:class Repositories/<Module>/Eloquent<X>Repository --no-interaction
+php artisan make:class Commands/<Module>/Create<X>Command --no-interaction       # one per write
+php artisan make:class Queries/<Module>/<X>ListQuery --no-interaction
+php artisan make:resource <Module>/<X>Resource --no-interaction
 php artisan make:controller <Module>/<X>Controller --no-interaction
 php artisan make:test --pest <Module>/<X>Test --no-interaction
 # after routes:
@@ -128,15 +138,20 @@ php artisan wayfinder:generate --with-form
   `resources/js/lib/enums.ts`.
 - **Index request** extends `ListRequest` and returns the model's `SORTABLE` / `FILTERABLE`; a
   newest-first list overrides `defaultDirection()`.
-- **Service** owns every write, inside a transaction where it touches two tables. Self-protection is
-  a `*Blocker(): ?string` returning the sentence to show — **never a Policy**: `Gate::before` lets a
-  super admin through any gate, and these rules must hold for them too. Pivot/relation changes are
-  recorded through `AuditRecorder` (they are not model events).
-- **Controller** stays thin: `index` renders `{resource}` (projected through
-  `->through(fn ($x) => [...])` — never the model), `filters`, `sortable`, `filterable`,
-  `perPageOptions`, and the combobox options; every write `back()` with
-  `Inertia::flash('toast', ['type' => ..., 'message' => ...])`. A refusal from a blocker is a toast
-  (`warning` if the actor can clear the cause, `error` if no work lifts it), not a validation error.
+- **Repository** is the only thing that touches the table; writes go through the *model*, or
+  `Audited` and `ActorObserver` never fire.
+- **Command** owns one write, inside a transaction where it touches two tables, and returns
+  `CommandResult`. Self-protection is a guard inside the command returning
+  `CommandResult::refused($sentence, CommandResult::ERROR)` — **never a Policy**: `Gate::before` lets
+  a super admin through any gate, and these rules must hold for them too. A guard shared by several
+  commands is an `<X>DeletionGuard` class they each inject. Pivot/relation changes are recorded
+  through `AuditRecorder` (they are not model events).
+- **Query** returns the paginator mapped `->through(fn ($x) => <X>Resource::make($x)->toArray($request))`.
+- **Controller** stays thin and decides no rule: `index` renders the list query, `filters`,
+  `sortable`, `filterable`, `perPageOptions` and the combobox options; every write is
+  `return $this->respond($command->handle(...), __('<X> created.'))` through
+  `Concerns\RespondsWithCommandResult`, which picks the toast type from the result (`warning` when
+  the actor can clear the cause, `error` when no work lifts it). Reference: `Hrm\DepartmentController`.
 - **Routes:** `Route::resource(...)->only(['index', 'store', 'update', 'destroy'])` with
   `middlewareFor` — one `permission:` per action, never a role name. Extra routes (`restore`,
   `force`, named actions) go **before** the resource so a literal segment is not captured as `{x}`.
