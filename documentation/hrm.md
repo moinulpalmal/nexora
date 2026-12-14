@@ -184,7 +184,7 @@ tests in `tests/Feature/Hrm/EmployeeTest.php` and `EmployeeImportTest.php` (owne
 | `official_mobile_no`, `personal_mobile_no` | Optional **Bangladeshi** mobiles (`01[3-9]` + 8 digits); spaces, hyphens and a `+880`/`880` prefix are folded, so `+880 1712-345678` is stored `01712345678`. |
 | `joining_date` | Optional date. |
 | `monthly_salary` | Optional, BDT, ≥ 0, two decimals. Seen and saved only with `hrm.employees.view-compensation`; for anyone else the column is not even sent and a posted value is ignored. Projects will derive its hourly cost rate from it. |
-| `user_id` | The optional sign-in account; unique; set only by the service. |
+| `user_id` | The optional sign-in account; unique; set only by `Commands\Hrm\EmployeeAccount`. |
 | `status` | `A` / `I`. |
 | actor stamps, timestamps, `deleted_at` | Restorable: Active / Deleted tabs. |
 
@@ -236,8 +236,8 @@ account is left as it is):
 ## 5. Workflows and approvals
 
 Approvals follow the ERP-wide pattern ([ARCHITECTURE §9.11](../ARCHITECTURE.md#911-approvals-planned)):
-a status of draft → submitted → approved or rejected, an `.approve` permission, and a service blocker
-that stops anyone approving their own record.
+a status of draft → submitted → approved or rejected, an `.approve` permission, and a guard in the
+approving command that stops anyone approving their own record.
 
 - **Leave.** An application is submitted (by the employee, or by HR on their behalf), approved or
   rejected, and the balance updates when it is approved.

@@ -540,8 +540,8 @@ cost BDT 4,550.
 ## 5. Workflows and approvals
 
 Approvals follow the ERP-wide pattern ([ARCHITECTURE §9.11](../ARCHITECTURE.md#911-approvals-planned)):
-a status of draft → submitted → approved or rejected, an `.approve` permission, and a service blocker
-that stops anyone approving their own record.
+a status of draft → submitted → approved or rejected, an `.approve` permission, and a guard in the
+approving command that stops anyone approving their own record.
 
 - **Timesheets.** An employee who has a linked sign-in logs their **own** hours. A holder of
   `projects.timesheets.manage` logs hours **on behalf of** any member, which covers the many

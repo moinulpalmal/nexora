@@ -97,8 +97,8 @@ Build order across the ERP is **Company (Admin) → Projects → Accounting → 
 ## 5. Workflows and approvals
 
 Approvals follow the ERP-wide pattern ([ARCHITECTURE §9.11](../ARCHITECTURE.md#911-approvals-planned)):
-a status of draft → submitted → approved or rejected, an `.approve` permission, and a service blocker
-that stops anyone approving their own voucher.
+a status of draft → submitted → approved or rejected, an `.approve` permission, and a guard in the
+approving command that stops anyone approving their own voucher.
 
 - **Vouchers.** A voucher is entered as a draft and submitted. **Only an approved voucher reaches the
   ledger.** A posted voucher is never edited; it is corrected by a reversing voucher.
