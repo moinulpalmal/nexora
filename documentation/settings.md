@@ -52,7 +52,27 @@ The company the user works in is chosen from the switcher in the app header (`PU
 offers and how the choice is checked is Admin's to describe
 ([`admin.md` §10](admin.md#10-companies)).
 
-## 5. Training guides
+## 5. Sidebar width — the drag handle
+
+The sidebar is **resizable**: its right edge is a drag handle, and the width the user leaves it at is
+theirs, kept on their own row (`users.sidebar_width`, in pixels) so it follows them between devices —
+the same decision as the theme, and unlike the open/closed state, which stays a cookie (owner,
+2026-12-14).
+
+| | |
+| --- | --- |
+| Route | `PATCH settings/sidebar-width`, `sidebar-width.update` — `auth` only, no permission: it is the user's own preference |
+| Request | `Settings\SidebarWidthUpdateRequest` — `sidebar_width` required, integer, **192–384** (12rem–24rem) |
+| Command | `Commands\Settings\UpdateSidebarWidthCommand` — writes through `UserRepository::updateDetails()`, no guard, no transaction |
+| Response | `back()` with **no toast** — a drag needs no confirming, and the result is on screen |
+| Audit | **Audited**, like the theme: the change lands as an `updated` row on the user |
+| Shared prop | `sidebarWidth` (pixels, or `null` for the 16rem default), read once when the sidebar mounts |
+
+There is **no control on the Appearance page**: the handle, its double-click reset and its arrow keys
+are the whole interface. How it behaves is a UI standard, in
+[`frontend.md`](frontend.md#the-sidebar). It is desktop only — the mobile sheet keeps its 18rem.
+
+## 6. Training guides
 
 Profile, Security and Appearance each have a guide under
 `resources/js/components/training/guides/settings/`. Change a guide in the same change as its screen

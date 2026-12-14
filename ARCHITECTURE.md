@@ -491,6 +491,18 @@ when the `training` prop names a guide for the screen. Groups collapse; the stat
 cookie (unencrypted, read server-side into `collapsedNavGroups`) and every group starts collapsed after
 sign-in (`CollapseNavGroupsOnLogin`).
 
+**The sidebar is resizable, and its width is a user preference, not a cookie** (owner, 2026-12-14).
+A sub-menu row is indented twice over, so a setup list's name — "Certification Categories" — did not
+fit the fixed 16rem. `SidebarResizeHandle` (in `components/ui/sidebar.tsx`, rendered last inside
+`<Sidebar>`) drags the right edge between **12rem and 24rem**; dragging below 10rem snaps to the icon
+rail and persists that collapse through the `sidebar_state` cookie, and double-click or `Home`
+restores 16rem. Unlike the open/closed state, the width is kept on the user row
+(`users.sidebar_width`, pixels, `null` = default) like the theme, so it follows the person between
+devices: `AppShell` commits a finished drag to `PATCH settings/sidebar-width`
+(`Commands\Settings\UpdateSidebarWidthCommand`, audited, no toast). Desktop only — the mobile sheet
+keeps its 18rem. **A nav label that is still clipped carries a tooltip**, and only then
+(`hooks/use-is-truncated.ts`); a top-level row's tooltip stays what it was, the icon rail's.
+
 ### 8.4 Inertia v3 notes
 
 - Inertia v3 ships no Axios. A read that is not a page visit (live uniqueness check, record history,
@@ -659,7 +671,8 @@ deleting is a separate, soft, restorable verb.
 
 `HandleInertiaRequests::share()`: `name`, `branding` (always: `{logo, favicon}` URLs of the images
 uploaded on Application Settings → Branding, `null` for the default; cached by
-`BrandingService::urls()`), `auth` (always: `user`, `permissions`), `sidebarOpen`,
+`BrandingService::urls()`), `auth` (always: `user`, `permissions`), `sidebarOpen`, `sidebarWidth`
+(the width the user dragged the sidebar to, in pixels, or `null` for the 16rem default — §8.3),
 `collapsedNavGroups`, `theme`, `passwordPolicy`, `notifications` (always: `unread_count`),
 `broadcasting` (Reverb key/host/port/scheme or `null`), `training` (always: `{key, title_en,
 title_bn, status}` of the guide covering this route, or `null` — the guide body itself is fetched

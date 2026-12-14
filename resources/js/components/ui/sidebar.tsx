@@ -20,10 +20,20 @@ import { cn } from '@/lib/utils';
 
 const SIDEBAR_COOKIE_NAME = 'sidebar_state';
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
-const SIDEBAR_WIDTH = '16rem';
 const SIDEBAR_WIDTH_MOBILE = '18rem';
 const SIDEBAR_WIDTH_ICON = '3rem';
 const SIDEBAR_KEYBOARD_SHORTCUT = 'b';
+
+/**
+ * The resize handle's bounds, in pixels (ARCHITECTURE.md §8.3). 256 is the
+ * 16rem default; dragging below the threshold collapses to the icon rail
+ * instead of going narrower.
+ */
+const SIDEBAR_WIDTH_DEFAULT = 256;
+const SIDEBAR_WIDTH_MIN = 192;
+const SIDEBAR_WIDTH_MAX = 384;
+const SIDEBAR_COLLAPSE_THRESHOLD = 160;
+const SIDEBAR_WIDTH_STEP = 16;
 
 type SidebarContext = {
     state: 'expanded' | 'collapsed';
@@ -33,6 +43,10 @@ type SidebarContext = {
     setOpenMobile: (open: boolean) => void;
     isMobile: boolean;
     toggleSidebar: () => void;
+    /** The current width in pixels; the resize handle owns it. */
+    width: number;
+    setWidth: (width: number) => void;
+    resetWidth: () => void;
 };
 
 const SidebarContext = React.createContext<SidebarContext | null>(null);
@@ -49,6 +63,8 @@ function useSidebar() {
 
 function SidebarProvider({
     defaultOpen = true,
+    defaultWidth,
+    onWidthChange,
     open: openProp,
     onOpenChange: setOpenProp,
     className,
@@ -57,6 +73,10 @@ function SidebarProvider({
     ...props
 }: React.ComponentProps<'div'> & {
     defaultOpen?: boolean;
+    /** The remembered width in pixels; `null`/undefined means the default. */
+    defaultWidth?: number | null;
+    /** Called when a resize is committed, so it can be persisted. */
+    onWidthChange?: (width: number) => void;
     open?: boolean;
     onOpenChange?: (open: boolean) => void;
 }) {
@@ -82,6 +102,29 @@ function SidebarProvider({
         },
         [setOpenProp, open],
     );
+
+    const [width, _setWidth] = React.useState(
+        () => defaultWidth ?? SIDEBAR_WIDTH_DEFAULT,
+    );
+
+    const setWidth = React.useCallback(
+        (value: number) => {
+            const clamped = Math.round(
+                Math.min(SIDEBAR_WIDTH_MAX, Math.max(SIDEBAR_WIDTH_MIN, value)),
+            );
+
+            _setWidth(clamped);
+
+            if (clamped !== width) {
+                onWidthChange?.(clamped);
+            }
+        },
+        [onWidthChange, width],
+    );
+
+    const resetWidth = React.useCallback(() => {
+        setWidth(SIDEBAR_WIDTH_DEFAULT);
+    }, [setWidth]);
 
     // Helper to toggle the sidebar.
     const toggleSidebar = React.useCallback(() => {
@@ -120,6 +163,9 @@ function SidebarProvider({
             openMobile,
             setOpenMobile,
             toggleSidebar,
+            width,
+            setWidth,
+            resetWidth,
         }),
         [
             state,
@@ -129,6 +175,9 @@ function SidebarProvider({
             openMobile,
             setOpenMobile,
             toggleSidebar,
+            width,
+            setWidth,
+            resetWidth,
         ],
     );
 
@@ -138,7 +187,7 @@ function SidebarProvider({
                 data-slot="sidebar-wrapper"
                 style={
                     {
-                        '--sidebar-width': SIDEBAR_WIDTH,
+                        '--sidebar-width': `${width}px`,
                         '--sidebar-width-icon': SIDEBAR_WIDTH_ICON,
                         ...style,
                     } as React.CSSProperties
@@ -306,6 +355,136 @@ function SidebarRail({ className, ...props }: React.ComponentProps<'button'>) {
                 'group-data-[collapsible=offcanvas]:translate-x-0 group-data-[collapsible=offcanvas]:after:left-full hover:group-data-[collapsible=offcanvas]:bg-base-200',
                 '[[data-side=left][data-collapsible=offcanvas]_&]:-right-2',
                 '[[data-side=right][data-collapsible=offcanvas]_&]:-left-2',
+                className,
+            )}
+            {...props}
+        />
+    );
+}
+
+/**
+ * The drag handle on the sidebar's right edge (ARCHITECTURE.md §8.3).
+ *
+ * Dragging sets the width between 12rem and 24rem; dragging below the collapse
+ * threshold snaps to the icon rail, which persists through the same
+ * `sidebar_state` cookie the header toggle writes. Double-click — or `Home`
+ * from the keyboard — restores the 16rem default, and the arrow keys nudge it,
+ * so the preference is reachable without a pointer.
+ *
+ * While the pointer is down the width is written straight onto the wrapper's
+ * CSS variable, so a drag does not re-render the tree; the value is committed
+ * to React state, and persisted, when the pointer is released.
+ */
+function SidebarResizeHandle({
+    className,
+    ...props
+}: React.ComponentProps<'button'>) {
+    const { width, setWidth, setOpen, state, isMobile } = useSidebar();
+    const ref = React.useRef<HTMLButtonElement>(null);
+    const [dragging, setDragging] = React.useState(false);
+
+    const wrapper = () =>
+        ref.current?.closest<HTMLElement>('[data-slot="sidebar-wrapper"]') ??
+        null;
+
+    const paint = (value: number) => {
+        wrapper()?.style.setProperty('--sidebar-width', `${value}px`);
+    };
+
+    const widthFor = (clientX: number) => {
+        const left = wrapper()?.getBoundingClientRect().left ?? 0;
+
+        return clientX - left;
+    };
+
+    const handlePointerDown = (
+        event: React.PointerEvent<HTMLButtonElement>,
+    ) => {
+        if (event.button !== 0) {
+            return;
+        }
+
+        event.preventDefault();
+        event.currentTarget.setPointerCapture(event.pointerId);
+        setDragging(true);
+    };
+
+    const handlePointerMove = (
+        event: React.PointerEvent<HTMLButtonElement>,
+    ) => {
+        if (!dragging) {
+            return;
+        }
+
+        const next = widthFor(event.clientX);
+
+        if (next >= SIDEBAR_COLLAPSE_THRESHOLD) {
+            paint(
+                Math.min(SIDEBAR_WIDTH_MAX, Math.max(SIDEBAR_WIDTH_MIN, next)),
+            );
+        }
+    };
+
+    const handlePointerUp = (event: React.PointerEvent<HTMLButtonElement>) => {
+        if (!dragging) {
+            return;
+        }
+
+        event.currentTarget.releasePointerCapture(event.pointerId);
+        setDragging(false);
+
+        const next = widthFor(event.clientX);
+
+        if (next < SIDEBAR_COLLAPSE_THRESHOLD) {
+            paint(width);
+            setOpen(false);
+
+            return;
+        }
+
+        setWidth(next);
+    };
+
+    const handleKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+        if (event.key === 'ArrowLeft') {
+            event.preventDefault();
+            setWidth(width - SIDEBAR_WIDTH_STEP);
+        } else if (event.key === 'ArrowRight') {
+            event.preventDefault();
+            setWidth(width + SIDEBAR_WIDTH_STEP);
+        } else if (event.key === 'Home') {
+            event.preventDefault();
+            setWidth(SIDEBAR_WIDTH_DEFAULT);
+        }
+    };
+
+    if (isMobile || state === 'collapsed') {
+        return null;
+    }
+
+    return (
+        <button
+            ref={ref}
+            type="button"
+            data-slot="sidebar-resize-handle"
+            data-sidebar="resize-handle"
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize sidebar"
+            aria-valuenow={width}
+            aria-valuemin={SIDEBAR_WIDTH_MIN}
+            aria-valuemax={SIDEBAR_WIDTH_MAX}
+            title="Drag to resize — double-click to reset"
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onDoubleClick={() => setWidth(SIDEBAR_WIDTH_DEFAULT)}
+            onKeyDown={handleKeyDown}
+            className={cn(
+                'absolute inset-y-0 right-0 z-20 hidden w-1 cursor-col-resize touch-none ring-primary outline-hidden focus-visible:ring-2 md:block',
+                'after:absolute after:-inset-x-1 after:inset-y-0 after:content-[""]',
+                'hover:bg-primary/40',
+                dragging && 'bg-primary/60',
                 className,
             )}
             {...props}
@@ -731,6 +910,7 @@ export {
     SidebarMenuSubItem,
     SidebarProvider,
     SidebarRail,
+    SidebarResizeHandle,
     SidebarSeparator,
     SidebarTrigger,
     useSidebar,

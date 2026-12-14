@@ -77,6 +77,10 @@ export default function DashboardGuide() {
                         bn="কোনো ভাগের নামে ক্লিক করলে সেটি গুটিয়ে যায় বা খুলে যায়। সাইন ইনের পর প্রতিটি ভাগ গোটানো অবস্থায় থাকে, আর আপনি যা খোলেন সাইডবার তা মনে রাখে। হেডারের একদম বাঁ দিকের বোতামটি পুরো সাইডবারকে ছোট করে শুধু আইকনে নিয়ে আসে।"
                     />
                     <Step
+                        en="The sidebar's right edge can be dragged: pull it wider when a long name is cut off, or narrower to leave more room for the screen. Pull it all the way in and the sidebar shrinks to icons. Double-click that edge to put it back to its usual width. Your choice is saved to your account, so the sidebar looks the same on every computer you sign in from."
+                        bn="সাইডবারের ডান পাশের কিনারাটি টেনে সরানো যায়: কোনো লম্বা নাম কেটে গেলে সেটিকে চওড়া করুন, আর স্ক্রিনের জন্য বেশি জায়গা চাইলে সরু করুন। একদম ভেতরে টেনে আনলে সাইডবার ছোট হয়ে শুধু আইকনে নেমে আসে। ওই কিনারায় ডাবল-ক্লিক করলে সেটি আবার স্বাভাবিক মাপে ফিরে যায়। আপনার পছন্দটি আপনার অ্যাকাউন্টে জমা থাকে, তাই যে কম্পিউটার থেকেই সাইন ইন করুন, সাইডবার একই রকম দেখাবে।"
+                    />
+                    <Step
                         en={
                             <>
                                 On any screen, the <Ui>?</Ui> in the header

@@ -30,7 +30,7 @@
 | `dropdown-menu` | popover API, light-dismiss |
 | `combobox` | downshift; single or `multiple`; `searchUrl` for server-side search; single-select `onCreate(query)` adds a `Create "<query>"` row (`data-test="combobox-create"`) when no label matches exactly — an action that selects nothing, the caller creates and then selects; the only picker — **no native `<select>`** |
 | `hover-card` | the permission help cards |
-| `sidebar` | the app sidebar (collapsible to icons) |
+| `sidebar` | the app sidebar (collapsible to icons; **resizable**, 12–24rem — see [The sidebar](#the-sidebar)) |
 | `sonner` | toasts in daisyUI colours |
 
 ## 3. Shared — `components/shared/`
@@ -72,6 +72,7 @@ whose state resets with `formKey`.
 | `useAppearance()` / `useThemeSetting()` | the active theme; persist a choice |
 | `useFlashToast()` | renders `Inertia::flash('toast', …)` (mounted once in `app.tsx`) |
 | `useNavGroups(groups)` | sidebar group and parent-row collapse state (call once, in `app-sidebar.tsx`); a parent row such as Projects → Settings is a `NavParent` ([`ARCHITECTURE.md` §8.3](../ARCHITECTURE.md#83-navigation)) |
+| `useIsTruncated()` | `[ref, truncated]` — whether an element's text is clipped, re-measured on resize; the sidebar's sub-menu rows use it to show a tooltip only when there is something to reveal |
 | `useInitials()` | avatar fallback text |
 | `useUserNotifications(userId, cb)` (`lib/echo.ts`) | live push on the user's private channel |
 
@@ -137,6 +138,29 @@ with `aria-invalid`. `submit` is a Wayfinder `Controller.action.form(id)`.
 The server answers every write with `back()` and `Inertia::flash('toast', ['type', 'message'])`:
 `success`, `warning` (refused, you can fix the cause), `error` (refused by a rule), `info`. Do not
 show your own success messages from the client.
+
+### 5.4 The sidebar
+
+The sidebar's right edge is a **drag handle** (`SidebarResizeHandle`, rendered last inside
+`<Sidebar>` in `app-sidebar.tsx`). The rules:
+
+- **Drag** sets the width between **12rem and 24rem**; 16rem is the default. While the pointer is
+  down the width is written straight onto the wrapper's `--sidebar-width`, so a drag re-renders
+  nothing; it is committed to state, and saved, on release.
+- **Drag past the minimum** (below 10rem) snaps to the 3rem icon rail and **persists** that collapse
+  through the same `sidebar_state` cookie the header toggle writes. The saved width is kept for when
+  it is expanded again.
+- **Double-click** the handle, or press **Home**, restores 16rem; **←/→** nudge it by 16px. The
+  handle is focusable and announces itself as a separator with its value and bounds.
+- The chosen width is saved **per user** — `PATCH settings/sidebar-width`
+  ([`settings.md` §5](settings.md#5-sidebar-width--the-drag-handle)) — and reaches the shell as the
+  `sidebarWidth` shared prop. `AppShell` owns that one request; nothing else writes it.
+- The handle is **desktop only** and hidden while the sidebar is collapsed.
+
+**A clipped nav label owes a tooltip.** A sub-menu row's label truncates, so `NavChildItem` measures
+it with `useIsTruncated()` and wraps the row in daisyUI's `tooltip`/`data-tip` **only when the text
+actually overflows** — short labels stay quiet. Top-level rows keep their existing behaviour: a
+tooltip in the icon rail only, where the label is hidden outright.
 
 ## 6. Theming
 

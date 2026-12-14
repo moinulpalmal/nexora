@@ -14,7 +14,51 @@ import {
     useSidebar,
 } from '@/components/ui/sidebar';
 import { useCurrentUrl } from '@/hooks/use-current-url';
+import { useIsTruncated } from '@/hooks/use-is-truncated';
 import type { NavItem, NavParent } from '@/types';
+
+/**
+ * One link under a parent row.
+ *
+ * A sub-menu row is indented twice over and still truncates its label at a
+ * narrow sidebar — "Certification Categories" does not fit at the 16rem
+ * default. It carries a tooltip only when the label is actually clipped, so
+ * short names such as "Clients" stay quiet (ARCHITECTURE.md §8.3). The user
+ * can also widen the sidebar with its drag handle.
+ */
+function NavChildItem({
+    item,
+    isActive,
+}: {
+    item: NavItem;
+    isActive: boolean;
+}) {
+    const [labelRef, truncated] = useIsTruncated();
+
+    const button = (
+        <SidebarMenuSubButton asChild isActive={isActive}>
+            <Link href={item.href} prefetch>
+                {item.icon && <item.icon />}
+                <span ref={labelRef}>{item.title}</span>
+            </Link>
+        </SidebarMenuSubButton>
+    );
+
+    return (
+        <SidebarMenuSubItem>
+            {truncated ? (
+                <span
+                    className="tooltip tooltip-right block w-full"
+                    data-tip={item.title}
+                >
+                    {button}
+                </span>
+            ) : (
+                button
+            )}
+        </SidebarMenuSubItem>
+    );
+}
 
 /**
  * A row that opens a list of links under it, such as Projects → Settings. It
@@ -51,17 +95,11 @@ function NavParentItem({
 
             <SidebarMenuSub id={contentId} hidden={!expanded}>
                 {item.items.map((child) => (
-                    <SidebarMenuSubItem key={child.title}>
-                        <SidebarMenuSubButton
-                            asChild
-                            isActive={isCurrentUrl(child.href)}
-                        >
-                            <Link href={child.href} prefetch>
-                                {child.icon && <child.icon />}
-                                <span>{child.title}</span>
-                            </Link>
-                        </SidebarMenuSubButton>
-                    </SidebarMenuSubItem>
+                    <NavChildItem
+                        key={child.title}
+                        item={child}
+                        isActive={isCurrentUrl(child.href)}
+                    />
                 ))}
             </SidebarMenuSub>
         </SidebarMenuItem>

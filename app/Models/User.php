@@ -52,7 +52,7 @@ use Spatie\Permission\Traits\HasRoles;
  * @property Carbon|null $updated_at
  * @property Carbon|null $deleted_at
  */
-#[Fillable(['name', 'username', 'email', 'password', 'phone', 'employee_code', 'status', 'theme'])]
+#[Fillable(['name', 'username', 'email', 'password', 'phone', 'employee_code', 'status', 'theme', 'sidebar_width'])]
 #[Hidden(['password', 'remember_token'])]
 #[Appends(['avatar_url'])]
 #[ObservedBy(ActorObserver::class)]

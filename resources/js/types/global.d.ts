@@ -16,6 +16,8 @@ declare module '@inertiajs/core' {
             branding: { logo: string | null; favicon: string | null };
             auth: Auth;
             sidebarOpen: boolean;
+            /** The width the user dragged the sidebar to, in pixels; `null` is the default. */
+            sidebarWidth: number | null;
             /** `['*']` straight after sign-in means "collapse every group". */
             collapsedNavGroups: string[];
             /** The stored `App\Enums\Theme` value for this request. */

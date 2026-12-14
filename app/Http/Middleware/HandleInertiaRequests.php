@@ -74,6 +74,12 @@ class HandleInertiaRequests extends Middleware
                 ...$this->companiesFor($request->user()),
             ]),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+            /*
+             * The width the user dragged the sidebar to, or `null` for the
+             * default. Read once when `SidebarProvider` mounts, like
+             * `sidebarOpen`, so it need not be `always`.
+             */
+            'sidebarWidth' => $request->user()?->sidebar_width,
             'collapsedNavGroups' => $this->collapsedNavGroups($request),
             'theme' => Theme::forRequest($request)->value,
             'passwordPolicy' => $this->passwordPolicy(),

@@ -39,6 +39,7 @@ import {
     SidebarMenu,
     SidebarMenuButton,
     SidebarMenuItem,
+    SidebarResizeHandle,
 } from '@/components/ui/sidebar';
 import { useCan } from '@/hooks/use-can';
 import { navParentKey, useNavGroups } from '@/hooks/use-nav-groups';
@@ -377,6 +378,8 @@ export function AppSidebar() {
             <SidebarFooter>
                 <NavUser />
             </SidebarFooter>
+
+            <SidebarResizeHandle />
         </Sidebar>
     );
 }
