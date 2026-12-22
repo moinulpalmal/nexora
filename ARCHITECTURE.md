@@ -45,7 +45,7 @@ their **email or username** (owner, 2026-10-26).
 | Live push | Laravel Reverb + `@laravel/echo-react` | The notification bell ([§9.7](#97-notifications--broadcasting)) |
 | Spreadsheets | `phpoffice/phpspreadsheet` (read), `openspout/openspout` (write) | The mapped-import engine ([§9.13](#913-spreadsheet-imports)) — reading every worksheet of an `.xlsx`/`.xls`, and writing the template and rejected-rows workbooks (owner, 2026-10-28) |
 | Database | MySQL (development, `nexora`), in-memory SQLite (tests) | [§13.1](#131-the-suite-never-touches-the-development-database) |
-| Build | Vite 8, ESLint 9, Prettier 3 | Standard Vite rather than the starter's vite-plus, to match compozit (owner, 2026-10-26) |
+| Build | Vite 8, ESLint 9, Prettier 3 | Standard Vite rather than the starter's vite-plus, to match compozit (owner, 2026-10-26). `vite.config.ts` splits React and Inertia into their own long-cached chunks (owner, 2026-12-22) |
 | Tests | Pest 5 (+ browser plugin), PHPStan level 7 (Larastan), Pint | [§13](#13-commands) |
 
 ## 3. Top-level layout
@@ -729,7 +729,9 @@ when there is none, and `app.blade.php` links the uploaded favicon (falling back
   notification's data is generic — `title`, `body`, `url`, `tone` — so the bell needs nothing per type.
 - Live push: Reverb, private channel `App.Models.User.{id}` (`routes/channels.php`). The Echo client
   (`lib/echo.ts`) is configured **at runtime from the `broadcasting` prop**, not from `VITE_*`, so
-  moving Reverb needs no rebuild. A push reloads only `notifications` and shows a toast.
+  moving Reverb needs no rebuild. It is also **loaded lazily** (`import('@laravel/echo-react')` once a
+  connection is wanted), so guest pages and installations without Reverb never download Echo or
+  pusher-js (owner, 2026-12-22). A push reloads only `notifications` and shows a toast.
 - `AccountChanged` tells a user when an administrator changes their roles or resets their password —
   best effort, never undoing the change.
 - Development ports: Reverb listens on **6001** (`REVERB_SERVER_PORT`); 8080 is Laragon's Apache.

@@ -1,5 +1,5 @@
 import { usePage } from '@inertiajs/react';
-import { configureEcho, echo } from '@laravel/echo-react';
+import type * as EchoReact from '@laravel/echo-react';
 import type { ChannelAuthorizationCallback } from 'pusher-js';
 import { useEffect, useRef } from 'react';
 
@@ -14,6 +14,20 @@ import { useEffect, useRef } from 'react';
 
 type Broadcasting = { key: string; host: string; port: number; scheme: string };
 
+/**
+ * Echo and pusher-js are loaded only once a connection is wanted, so a page
+ * with no Reverb — and every guest page — never downloads them.
+ */
+type EchoModule = typeof EchoReact;
+
+let echoModule: Promise<EchoModule> | null = null;
+
+function loadEcho(): Promise<EchoModule> {
+    echoModule ??= import('@laravel/echo-react');
+
+    return echoModule;
+}
+
 let configuredFor: string | null = null;
 
 /** The XSRF cookie Laravel sets, for the channel-authorisation POST. */
@@ -23,7 +37,7 @@ function xsrfToken(): string {
     return match === null ? '' : decodeURIComponent(match[1]);
 }
 
-function connect(settings: Broadcasting): void {
+function connect({ configureEcho }: EchoModule, settings: Broadcasting): void {
     const signature = `${settings.key}@${settings.scheme}://${settings.host}:${settings.port}`;
 
     if (configuredFor === signature) {
@@ -101,15 +115,26 @@ export function useUserNotifications(
             return;
         }
 
-        connect(JSON.parse(signature) as Broadcasting);
-
-        const channel = echo().private(`App.Models.User.${userId}`);
         const listener = (payload: unknown) => handler.current(payload);
+        let cancelled = false;
+        let stop: (() => void) | null = null;
 
-        channel.notification(listener);
+        void loadEcho().then((module) => {
+            if (cancelled) {
+                return;
+            }
+
+            connect(module, JSON.parse(signature) as Broadcasting);
+
+            const channel = module.echo().private(`App.Models.User.${userId}`);
+
+            channel.notification(listener);
+            stop = () => channel.stopListeningForNotification(listener);
+        });
 
         return () => {
-            channel.stopListeningForNotification(listener);
+            cancelled = true;
+            stop?.();
         };
     }, [signature, userId]);
 }

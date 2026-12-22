@@ -28,6 +28,28 @@ export default defineConfig({
             formVariants: true,
         }),
     ],
+    build: {
+        rolldownOptions: {
+            output: {
+                /**
+                 * Libraries change less often than our code, so they get their
+                 * own chunks: a deploy then re-downloads only `app-*.js`.
+                 */
+                codeSplitting: {
+                    groups: [
+                        {
+                            name: 'react',
+                            test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/,
+                        },
+                        {
+                            name: 'inertia',
+                            test: /node_modules[\\/](@inertiajs|laravel-precognition|es-toolkit)[\\/]/,
+                        },
+                    ],
+                },
+            },
+        },
+    },
     server: {
         watch: {
             ignored: [
