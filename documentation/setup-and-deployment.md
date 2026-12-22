@@ -52,6 +52,11 @@ npx playwright install chromium # only for the browser test suite
 Sign in with the username or the email. Turn on Admin → Application Settings → Quick Login for
 one-click buttons on the login page (local/testing only).
 
+Outside production, `db:seed` also runs `DemoProjectDataSeeder`, which fills Projects → Settings with
+invented clients, products, suppliers, supplier categories, tender types and verification items for
+every existing company ([`projects.md`](projects.md#demo-data-development-only)). It is idempotent;
+production never runs it.
+
 ## 3. Running it
 
 ```bash

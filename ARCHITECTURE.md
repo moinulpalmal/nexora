@@ -132,7 +132,8 @@ database/
   seeders/Admin/              RolePermissionSeeder, SuperAdminSeeder, DemoUserSeeder, CountrySeeder
   seeders/ProjectManagement/  UnitSeeder (the standard units of measure), CertificationCategorySeeder,
                               CertificationSeeder (the standard certifications), ProductCategorySeeder
-                              (back-fills each company's starter set) — §9.14
+                              (back-fills each company's starter set) — §9.14;
+                              DemoProjectDataSeeder (invented sample rows, non-production only)
 public/
   images/training/            guide screenshots, {key}/{shot}.png, committed. Never public/training/:
                               Apache would serve that folder instead of the /training route
@@ -895,6 +896,14 @@ company as above. The categories then block the company's deletion like any comp
 company made on screen is deleted only after its categories are permanently deleted — the owner's
 choice over removing them with it. Add another seeded master only on the owner's word, and name it
 here.
+
+**Demo data is not a seeded master** (owner, 2026-12-22). `ProjectManagement\DemoProjectDataSeeder`
+fills the Projects → Settings lists (supplier categories, tender types, and per company the
+starter categories, clients, products, suppliers, verification items) with invented, organization-neutral
+rows, so developers can try the screens. `DatabaseSeeder` calls it only outside production, beside
+`DemoUserSeeder`; it is idempotent and additive like the seeded masters, inserts with an explicit
+`company_id` (the seeder runs without model events), and is a console write, so unaudited. A table is
+not "seeded" in the sense above because this seeder fills it.
 
 ## 10. Adding a feature to an existing module
 

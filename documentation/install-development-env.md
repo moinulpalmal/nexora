@@ -58,6 +58,9 @@ Seeded accounts (non-production), all with the password `password`:
 | `admin` | admin |
 | `viewer` | viewer |
 
+`migrate --seed` also adds sample data to Projects → Settings (clients, products, suppliers and the
+like) for each existing company; see [`projects.md`](projects.md#demo-data-development-only).
+
 ## 5. Before every push
 
 ```bash

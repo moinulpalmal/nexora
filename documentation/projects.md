@@ -228,7 +228,8 @@ or name in another company is fine.
   ([above](#product-categories--built)); a company that still has products, deleted ones included,
   cannot be deleted ([`admin.md` §10.1](admin.md#101-the-company-master--admin--companies)).
 - **No spreadsheet import and no seed** (owner, 2026-11-03): products are entered by hand, and a new
-  company starts with none.
+  company starts with none — in production. Outside it, the [demo seeder](#demo-data-development-only)
+  adds sample products.
 - **Roles:** `project-manager` holds every `projects.settings.products.*` by rule — per-company data, so no
   `ROLE_EXCLUSIONS` entry — `viewer` the `.view`; the `admin` role holds none.
 
@@ -265,7 +266,8 @@ description, and guarded like HRM → Designations.
   instead." as a `warning` toast. Bulk delete removes the free categories and names the kept ones.
   **Deactivating a category in use is allowed** (owner, 2026-11-02).
 - **No spreadsheet import and no seed** (owner, 2026-11-02): a handful of rows entered by hand; a new
-  installation starts with none, so categories must be made before the first supplier.
+  installation starts with none, so categories must be made before the first supplier. Outside
+  production the [demo seeder](#demo-data-development-only) adds sample categories.
 - **Roles:** `project-manager` holds every `projects.settings.supplier-categories.*` by rule — unlike tender
   types, there is no `ROLE_EXCLUSIONS` entry (owner, 2026-11-02, "mapped like Clients") — `viewer` the
   `.view`; the `admin` role holds none.
@@ -343,7 +345,8 @@ every company shares, with no `company_id` — the second ERP exception to
   table adds `tender_type_id` with `restrictOnDelete()` and a `TenderTypeDeletionGuard`
   clause ([ARCHITECTURE §9.14](../ARCHITECTURE.md#914-master-data-and-deletion-guards)).
 - **No spreadsheet import and no seed** (owner, 2026-11-02): the list is a handful of rows entered by
-  hand, so there is no bulk-load path, and a new installation starts with none.
+  hand, so there is no bulk-load path, and a new installation starts with none. Outside production
+  the [demo seeder](#demo-data-development-only) adds sample tender types.
 - **Roles:** `project-manager` holds `projects.settings.tender-types.{view,create,update}` but not
   `delete`, `restore` or `force-delete` (`ROLE_EXCLUSIONS`, owner, 2026-11-02): the list is shared by
   every company, so removing a tender type stays with super-admin — the rule HR officers follow for
@@ -483,7 +486,8 @@ and the same name in another company is fine.
   creating a duplicate says to restore it instead.
 - **The list** shows name and status. It filters by name (contains) and status; it sorts by name,
   status and created date.
-- **No starter set** — the list starts empty.
+- **No starter set** — the list starts empty (the development-only
+  [demo seeder](#demo-data-development-only) adds sample items).
 - **No deletion guard yet**: nothing points at an item. The first table with a
   `verification_item_id` adds `restrictOnDelete()` and a `VerificationItemDeletionGuard`
   clause ([ARCHITECTURE §9.14](../ARCHITECTURE.md#914-master-data-and-deletion-guards)).
@@ -496,6 +500,32 @@ and the same name in another company is fine.
 
 Tests: `tests/Feature/ProjectManagement/VerificationItemTest.php` (and the company-side rule in
 `tests/Feature/Admin/CompanyTest.php`). Guide: Projects → Settings → Verification items.
+
+### Demo data (development only)
+
+*Added 2026-12-22 (owner).* `Database\Seeders\ProjectManagement\DemoProjectDataSeeder` fills the setup
+lists with **invented** rows so the screens can be tried: group-wide, 8 supplier categories and 6
+tender types; for **every existing company**, the 13-row product-category starter set (the same
+`AddProductCategoryStarterSetCommand`, so a company that predates it gets it back-filled), 10 clients,
+10 products spread over the starter categories, 10 suppliers spread over the supplier categories and
+9 verification items. A few rows in each list are **Inactive** (to try the status filter), none are
+deleted, and a few clients and suppliers carry only their required fields. Every name, address, phone,
+TIN/BIN and bank detail is made up and organization-neutral
+([ARCHITECTURE §1](../ARCHITECTURE.md#1-what-this-application-is)).
+
+- **Development only.** `DatabaseSeeder` calls it beside `DemoUserSeeder`, inside the
+  `! app()->isProduction()` guard, so `migrate:fresh --seed` fills it and production never does. It is
+  **not** one of the seeded masters of [ARCHITECTURE §9.14](../ARCHITECTURE.md#914-master-data-and-deletion-guards):
+  those are standard lists every installation needs; this is sample data.
+- **Idempotent and additive**, like `UnitSeeder`: a row whose code or name is already taken (per company
+  for the company-scoped lists, anywhere for the group-wide ones, a deleted row included, ignoring
+  case) is skipped, so a re-run never overwrites an edit. A product or supplier whose category is
+  missing or inactive is skipped. With no company, only the two group-wide lists are filled.
+- **A console write**: no audit rows and no `inserted_by` (§9.3). Run it alone with
+  `php artisan db:seed --class="Database\Seeders\ProjectManagement\DemoProjectDataSeeder"`.
+
+Tests: `tests/Feature/ProjectManagement/DemoProjectDataSeederTest.php`. No screen changes, so no guide
+changes.
 
 ### Project stages
 
