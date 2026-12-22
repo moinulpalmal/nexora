@@ -3,11 +3,15 @@
 namespace Database\Seeders\ProjectManagement;
 
 use App\Commands\ProjectManagement\AddProductCategoryStarterSetCommand;
+use App\Enums\ProjectManagement\ProjectBillingMethod;
+use App\Enums\ProjectManagement\ProjectStage;
 use App\Enums\RecordStatus;
 use App\Models\Admin\Company;
+use App\Models\Hrm\Employee;
 use App\Models\ProjectManagement\Client;
 use App\Models\ProjectManagement\Product;
 use App\Models\ProjectManagement\ProductCategory;
+use App\Models\ProjectManagement\Project;
 use App\Models\ProjectManagement\Supplier;
 use App\Models\ProjectManagement\SupplierCategory;
 use App\Models\ProjectManagement\TenderType;
@@ -145,6 +149,44 @@ class DemoProjectDataSeeder extends Seeder
     ];
 
     /**
+     * Per company: three projects in each of the six Management lists, so every
+     * stage list, filter and the Deleted tab has something to show (owner,
+     * 2026-12-22). `client` and `tender` are codes of {@see self::CLIENTS} and
+     * {@see self::TENDER_TYPES}; `start` and `end` are months from today (`null`
+     * leaves the date empty); the manager is one of the company's active
+     * employees, taken in turn. A key left out is stored empty, and a row
+     * flagged `deleted` is soft-deleted so the Deleted tab has a row.
+     *
+     * @var list<array{name: string, stage: ProjectStage, client: string, tender?: string, billing: ProjectBillingMethod, currency: string, start?: int, end?: int, budget?: string, description?: string, status?: string, deleted?: bool}>
+     */
+    public const array PROJECTS = [
+        ['name' => 'Riverside Community Centre', 'stage' => ProjectStage::Upcoming, 'client' => 'CLI-003', 'tender' => 'OPEN', 'billing' => ProjectBillingMethod::Milestone, 'currency' => 'BDT', 'start' => 2, 'end' => 14, 'budget' => '48500000.00', 'description' => 'Two-storey community building; tender awarded, mobilisation next quarter.'],
+        ['name' => 'Harbor Light Warehouse Fit-out', 'stage' => ProjectStage::Upcoming, 'client' => 'CLI-001', 'billing' => ProjectBillingMethod::TimeAndMaterials, 'currency' => 'BDT', 'start' => 1, 'budget' => '9200000.00'],
+        ['name' => 'Lakeview Guest Wing Refurbishment', 'stage' => ProjectStage::Upcoming, 'client' => 'CLI-005', 'tender' => 'RFQ', 'billing' => ProjectBillingMethod::Milestone, 'currency' => 'USD', 'start' => 3, 'end' => 9],
+
+        ['name' => 'Greenfield Distribution Hub', 'stage' => ProjectStage::Evaluation, 'client' => 'CLI-002', 'tender' => 'LIMITED', 'billing' => ProjectBillingMethod::Milestone, 'currency' => 'BDT', 'budget' => '31000000.00', 'description' => 'Bid submitted; waiting for the client evaluation committee.'],
+        ['name' => 'Metro Education Lab Upgrade', 'stage' => ProjectStage::Evaluation, 'client' => 'CLI-006', 'tender' => 'OPEN', 'billing' => ProjectBillingMethod::Milestone, 'currency' => 'BDT', 'start' => 4, 'end' => 12, 'budget' => '15750000.00'],
+        ['name' => 'Orchard Foods Cold Store Study', 'stage' => ProjectStage::Evaluation, 'client' => 'CLI-009', 'billing' => ProjectBillingMethod::TimeAndMaterials, 'currency' => 'EUR'],
+
+        ['name' => 'Summit Tower Structural Works', 'stage' => ProjectStage::Running, 'client' => 'CLI-004', 'tender' => 'OPEN', 'billing' => ProjectBillingMethod::Milestone, 'currency' => 'BDT', 'start' => -5, 'end' => 7, 'budget' => '86000000.00', 'description' => 'Foundation complete; superstructure under way.'],
+        ['name' => 'Pioneer Port Link Road', 'stage' => ProjectStage::Running, 'client' => 'CLI-007', 'tender' => 'FRAMEWORK', 'billing' => ProjectBillingMethod::TimeAndMaterials, 'currency' => 'BDT', 'start' => -3, 'end' => 9, 'budget' => '24500000.00'],
+        ['name' => 'Sunrise Clinic Electrical Rewiring', 'stage' => ProjectStage::Running, 'client' => 'CLI-008', 'tender' => 'DIRECT', 'billing' => ProjectBillingMethod::Milestone, 'currency' => 'BDT', 'start' => -2, 'end' => 2, 'budget' => '3800000.00'],
+        ['name' => 'Orchard Foods Loading Bay (duplicate entry)', 'stage' => ProjectStage::Running, 'client' => 'CLI-009', 'billing' => ProjectBillingMethod::Milestone, 'currency' => 'BDT', 'start' => -1, 'end' => 5, 'description' => 'Entered twice by mistake; kept for the Deleted tab.', 'deleted' => true],
+
+        ['name' => 'Riverside Embankment Phase 2', 'stage' => ProjectStage::OnHold, 'client' => 'CLI-003', 'tender' => 'OPEN', 'billing' => ProjectBillingMethod::Milestone, 'currency' => 'BDT', 'start' => -8, 'end' => 4, 'budget' => '62000000.00', 'description' => 'Paused until the monsoon season ends.'],
+        ['name' => 'Greenfield Packaging Line Install', 'stage' => ProjectStage::OnHold, 'client' => 'CLI-002', 'billing' => ProjectBillingMethod::TimeAndMaterials, 'currency' => 'USD', 'start' => -4, 'end' => 3, 'budget' => '420000.00', 'description' => 'Waiting on imported equipment clearing customs.'],
+        ['name' => 'Metro Annex Shopfront Renewal', 'stage' => ProjectStage::OnHold, 'client' => 'CLI-006', 'billing' => ProjectBillingMethod::Milestone, 'currency' => 'BDT', 'start' => -6, 'status' => 'I'],
+
+        ['name' => 'Harbor Light Office Interiors', 'stage' => ProjectStage::Completed, 'client' => 'CLI-001', 'tender' => 'RFQ', 'billing' => ProjectBillingMethod::Milestone, 'currency' => 'BDT', 'start' => -14, 'end' => -3, 'budget' => '12400000.00'],
+        ['name' => 'Lakeview Kitchen Equipment Supply', 'stage' => ProjectStage::Completed, 'client' => 'CLI-005', 'tender' => 'DIRECT', 'billing' => ProjectBillingMethod::TimeAndMaterials, 'currency' => 'GBP', 'start' => -10, 'end' => -2, 'budget' => '86000.00'],
+        ['name' => 'Metro Library Shelving', 'stage' => ProjectStage::Completed, 'client' => 'CLI-006', 'billing' => ProjectBillingMethod::Milestone, 'currency' => 'BDT', 'start' => -9, 'end' => -4],
+
+        ['name' => 'Summit Annex Extension', 'stage' => ProjectStage::Cancelled, 'client' => 'CLI-004', 'tender' => 'LIMITED', 'billing' => ProjectBillingMethod::Milestone, 'currency' => 'BDT', 'start' => -7, 'end' => 2, 'budget' => '27000000.00', 'description' => 'Cancelled by the client before work began.'],
+        ['name' => 'Pioneer Warehouse Racking', 'stage' => ProjectStage::Cancelled, 'client' => 'CLI-007', 'billing' => ProjectBillingMethod::TimeAndMaterials, 'currency' => 'BDT', 'start' => -5],
+        ['name' => 'Sunrise Ambulance Bay', 'stage' => ProjectStage::Cancelled, 'client' => 'CLI-008', 'tender' => 'LIMITED', 'billing' => ProjectBillingMethod::Milestone, 'currency' => 'EUR', 'description' => 'Funding withdrawn at the evaluation stage.'],
+    ];
+
+    /**
      * Fill the group-wide lists, then each company's own.
      */
     public function run(AddProductCategoryStarterSetCommand $starterSet): void
@@ -201,6 +243,88 @@ class DemoProjectDataSeeder extends Seeder
         ], $scope);
 
         $this->insertFree(VerificationItem::class, self::VERIFICATION_ITEMS, ['description' => null], $scope, hasCode: false);
+
+        $this->seedProjects($company);
+    }
+
+    /**
+     * Insert the demo projects whose name is still free in the company.
+     *
+     * A project needs a manager, so a company with no active employee gets
+     * none; a row whose client or tender type is not active is skipped, as the
+     * form would not offer it. Codes follow the repository's
+     * `{COMPANY}-PRJ-{YYYY}-{0001}` scheme, continuing after the highest number
+     * the company already holds this year, deleted rows counted.
+     */
+    private function seedProjects(Company $company): void
+    {
+        $managers = Employee::query()
+            ->withoutGlobalScopes()
+            ->where('company_id', $company->id)
+            ->whereNull('deleted_at')
+            ->where('status', RecordStatus::Active->value)
+            ->orderBy('id')
+            ->pluck('id')
+            ->all();
+
+        if ($managers === []) {
+            return;
+        }
+
+        $clients = Client::query()
+            ->withoutGlobalScopes()
+            ->where('company_id', $company->id)
+            ->whereNull('deleted_at')
+            ->where('status', RecordStatus::Active->value)
+            ->pluck('id', 'code')
+            ->all();
+        $tenderTypes = TenderType::query()->active()->pluck('id', 'code')->all();
+
+        $existing = Project::query()->withoutGlobalScopes()->where('company_id', $company->id)->get(['name', 'code']);
+        $names = $existing->pluck('name')->mapWithKeys(fn (string $name): array => [mb_strtolower($name) => true])->all();
+
+        $prefix = sprintf('%s-PRJ-%d-', $company->short_code, now()->year);
+        $sequence = $existing
+            ->filter(fn (Project $project): bool => str_starts_with($project->code, $prefix))
+            ->map(fn (Project $project): int => (int) substr($project->code, strlen($prefix)))
+            ->max() ?? 0;
+
+        $now = now();
+        $insert = [];
+
+        foreach (self::PROJECTS as $index => $row) {
+            if (isset($names[mb_strtolower($row['name'])]) || ! isset($clients[$row['client']])) {
+                continue;
+            }
+
+            if (isset($row['tender']) && ! isset($tenderTypes[$row['tender']])) {
+                continue;
+            }
+
+            $sequence++;
+
+            $insert[] = [
+                'company_id' => $company->id,
+                'code' => $prefix.str_pad((string) $sequence, 4, '0', STR_PAD_LEFT),
+                'name' => $row['name'],
+                'client_id' => $clients[$row['client']],
+                'tender_type_id' => isset($row['tender']) ? $tenderTypes[$row['tender']] : null,
+                'manager_employee_id' => $managers[$index % count($managers)],
+                'billing_method' => $row['billing']->value,
+                'currency' => $row['currency'],
+                'start_date' => isset($row['start']) ? $now->copy()->addMonths($row['start'])->toDateString() : null,
+                'end_date' => isset($row['end']) ? $now->copy()->addMonths($row['end'])->toDateString() : null,
+                'budget' => $row['budget'] ?? null,
+                'description' => $row['description'] ?? null,
+                'stage' => $row['stage']->value,
+                'status' => $row['status'] ?? RecordStatus::Active->value,
+                'created_at' => $now,
+                'updated_at' => $now,
+                'deleted_at' => ($row['deleted'] ?? false) ? $now : null,
+            ];
+        }
+
+        Project::query()->insert($insert);
     }
 
     /**

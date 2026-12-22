@@ -1,11 +1,14 @@
 <?php
 
 use App\Commands\ProjectManagement\AddProductCategoryStarterSetCommand;
+use App\Enums\ProjectManagement\ProjectStage;
 use App\Enums\RecordStatus;
 use App\Models\Admin\Company;
+use App\Models\Hrm\Employee;
 use App\Models\ProjectManagement\Client;
 use App\Models\ProjectManagement\Product;
 use App\Models\ProjectManagement\ProductCategory;
+use App\Models\ProjectManagement\Project;
 use App\Models\ProjectManagement\Supplier;
 use App\Models\ProjectManagement\SupplierCategory;
 use App\Models\ProjectManagement\TenderType;
@@ -165,5 +168,70 @@ test('the sample values satisfy the same rules the forms enforce', function () {
             ->and($supplier['bin'] ?? '1')->toMatch('/^[0-9]+(?:-[0-9]+)*$/')
             ->and($supplier['bank_account_number'] ?? 'A1')->toMatch('/^[A-Z0-9\-\s]*$/')
             ->and($supplier['bank_routing_number'] ?? '1')->toMatch('/^[0-9]+$/');
+    }
+});
+
+test('every Management stage list gets projects, each with a company manager and a generated code', function () {
+    $company = Company::factory()->create(['short_code' => 'DEMO']);
+    $manager = Employee::factory()->create(['company_id' => $company->id]);
+
+    $this->seed(DemoProjectDataSeeder::class);
+
+    $projects = Project::query()->withoutGlobalScopes()->where('company_id', $company->id);
+
+    expect((clone $projects)->count())->toBe(count(DemoProjectDataSeeder::PROJECTS));
+
+    foreach (ProjectStage::cases() as $stage) {
+        expect((clone $projects)->where('stage', $stage->value)->count())->toBeGreaterThanOrEqual(3);
+    }
+
+    $year = now()->year;
+
+    expect((clone $projects)->pluck('manager_employee_id')->unique()->all())->toBe([$manager->id])
+        ->and((clone $projects)->orderBy('id')->first()->code)->toBe("DEMO-PRJ-{$year}-0001")
+        ->and((clone $projects)->pluck('code')->unique()->count())->toBe(count(DemoProjectDataSeeder::PROJECTS))
+        ->and((clone $projects)->onlyTrashed()->count())->toBe(1)
+        ->and((clone $projects)->where('status', RecordStatus::Inactive->value)->count())->toBeGreaterThan(0);
+});
+
+test('a project is not seeded when the company has no active employee to manage it', function () {
+    $company = Company::factory()->create();
+    Employee::factory()->inactive()->create(['company_id' => $company->id]);
+
+    $this->seed(DemoProjectDataSeeder::class);
+
+    expect(demoRowCount(Project::class, $company))->toBe(0);
+});
+
+test('seeding projects again adds none and the next number continues after them', function () {
+    $company = Company::factory()->create(['short_code' => 'DEMO']);
+    Employee::factory()->create(['company_id' => $company->id]);
+
+    $this->seed(DemoProjectDataSeeder::class);
+    $this->seed(DemoProjectDataSeeder::class);
+
+    expect(demoRowCount(Project::class, $company))->toBe(count(DemoProjectDataSeeder::PROJECTS));
+
+    $last = Project::query()->withoutGlobalScopes()->where('company_id', $company->id)->orderByDesc('id')->first();
+
+    expect($last->code)->toBe(sprintf('DEMO-PRJ-%d-%04d', now()->year, count(DemoProjectDataSeeder::PROJECTS)));
+});
+
+test('every demo project names a client and tender type the seeder also creates', function () {
+    $clientCodes = array_column(DemoProjectDataSeeder::CLIENTS, 'code');
+    $inactiveClients = array_column(array_filter(DemoProjectDataSeeder::CLIENTS, fn (array $row): bool => ($row['status'] ?? 'A') === 'I'), 'code');
+    $tenderCodes = array_column(array_filter(DemoProjectDataSeeder::TENDER_TYPES, fn (array $row): bool => ($row['status'] ?? 'A') === 'A'), 'code');
+
+    foreach (DemoProjectDataSeeder::PROJECTS as $project) {
+        expect($clientCodes)->toContain($project['client'])
+            ->and($inactiveClients)->not->toContain($project['client']);
+
+        if (isset($project['tender'])) {
+            expect($tenderCodes)->toContain($project['tender']);
+        }
+
+        if (isset($project['start'], $project['end'])) {
+            expect($project['end'])->toBeGreaterThanOrEqual($project['start']);
+        }
     }
 });

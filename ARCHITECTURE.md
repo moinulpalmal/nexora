@@ -947,8 +947,9 @@ here.
 
 **Demo data is not a seeded master** (owner, 2026-12-22). `ProjectManagement\DemoProjectDataSeeder`
 fills the Projects → Settings lists (supplier categories, tender types, and per company the
-starter categories, clients, products, suppliers, verification items) with invented, organization-neutral
-rows, so developers can try the screens. `DatabaseSeeder` calls it only outside production, beside
+starter categories, clients, products, suppliers, verification items) and the six Management → Projects
+stage lists (three projects each, managed by the company's active employees; none where a company has
+none) with invented, organization-neutral rows, so developers can try the screens. `DatabaseSeeder` calls it only outside production, beside
 `DemoUserSeeder`; it is idempotent and additive like the seeded masters, inserts with an explicit
 `company_id` (the seeder runs without model events), and is a console write, so unaudited. A table is
 not "seeded" in the sense above because this seeder fills it.

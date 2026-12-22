@@ -598,8 +598,10 @@ lists with **invented** rows so the screens can be tried: group-wide, 8 supplier
 tender types; for **every existing company**, the 13-row product-category starter set (the same
 `AddProductCategoryStarterSetCommand`, so a company that predates it gets it back-filled), 10 clients,
 10 products spread over the starter categories, 10 suppliers spread over the supplier categories and
-9 verification items. A few rows in each list are **Inactive** (to try the status filter), none are
-deleted, and a few clients and suppliers carry only their required fields. Every name, address, phone,
+9 verification items, and **19 projects — three in each of the six Management lists** (Upcoming,
+Evaluation, Running, On Hold, Completed, Cancelled), plus one soft-deleted Running project for the Deleted
+tab (owner, 2026-12-22). A few rows in each list are **Inactive** (to try the status filter), and a few
+clients and suppliers carry only their required fields. Every name, address, phone,
 TIN/BIN and bank detail is made up and organization-neutral
 ([ARCHITECTURE §1](../ARCHITECTURE.md#1-what-this-application-is)).
 
@@ -611,6 +613,13 @@ TIN/BIN and bank detail is made up and organization-neutral
   for the company-scoped lists, anywhere for the group-wide ones, a deleted row included, ignoring
   case) is skipped, so a re-run never overwrites an edit. A product or supplier whose category is
   missing or inactive is skipped. With no company, only the two group-wide lists are filled.
+- **Demo projects** mix both billing methods and the BDT, USD, EUR and GBP currencies, with and without a
+  tender type, dates (relative to the day it runs) and budget. A project needs a manager, so each is given one
+  of the company's **active employees, in turn**; **a company with no active employee gets no projects**
+  (create employees first, then re-run). A project is matched by name per company, so a re-run adds none.
+  Codes use the app's own `{COMPANY}-PRJ-{YYYY}-{0001}` scheme and continue after the highest number the
+  company already holds this year, deleted rows counted, so the next project made on screen follows on.
+  Rows naming an inactive client or tender type are never used, as the form would not offer them.
 - **A console write**: no audit rows and no `inserted_by` (§9.3). Run it alone with
   `php artisan db:seed --class="Database\Seeders\ProjectManagement\DemoProjectDataSeeder"`.
 
