@@ -13,7 +13,9 @@ use Illuminate\Support\Facades\DB;
  * Delete for good, recording who the employee was first. The account is closed
  * and stays in Admin, unlinked.
  *
- * Refused when that account may not be closed ({@see EmployeeAccountGuard}).
+ * Refused while a project names them as its manager, deleted projects
+ * included ({@see EmployeeDeletionGuard}), and when that account may not be
+ * closed ({@see EmployeeAccountGuard}).
  */
 class ForceDeleteEmployeeCommand
 {
@@ -22,11 +24,12 @@ class ForceDeleteEmployeeCommand
         private readonly EmployeeAccount $account,
         private readonly EmployeeAccountGuard $guard,
         private readonly AuditRecorder $audits,
+        private readonly EmployeeDeletionGuard $deletionGuard,
     ) {}
 
     public function handle(Employee $employee): CommandResult
     {
-        $blocker = $this->guard->blocker($employee, false);
+        $blocker = $this->deletionGuard->blocker($employee) ?? $this->guard->blocker($employee, false);
 
         if ($blocker !== null) {
             return CommandResult::refused($blocker);

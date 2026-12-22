@@ -215,6 +215,22 @@ export const SHEET_FILE_TYPE_LABELS: Record<SheetFileType, string> = {
     xls: 'XLS',
 };
 
+export const PROJECT_BILLING_METHOD = {
+    Milestone: 'milestone',
+    TimeAndMaterials: 'time-and-materials',
+} as const;
+
+export type ProjectBillingMethod =
+    (typeof PROJECT_BILLING_METHOD)[keyof typeof PROJECT_BILLING_METHOD];
+
+export const PROJECT_BILLING_METHOD_LABELS: Record<
+    ProjectBillingMethod,
+    string
+> = {
+    milestone: 'Milestone billing',
+    'time-and-materials': 'Time and materials',
+};
+
 export const PROJECT_STAGE = {
     Upcoming: 'upcoming',
     Evaluation: 'evaluation',

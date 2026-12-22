@@ -13,17 +13,25 @@ use App\Services\Admin\AuditRecorder;
  * a force delete, so {@see AuditRecorder} writes the row (ARCHITECTURE.md
  * §9.3).
  *
- * Nothing references the table yet, so there is no deletion guard (§9.14).
+ * Refused while a project names it, deleted projects included
+ * ({@see ClientDeletionGuard}).
  */
 class ForceDeleteClientCommand
 {
     public function __construct(
         private readonly ClientRepository $clients,
         private readonly AuditRecorder $audits,
+        private readonly ClientDeletionGuard $guard,
     ) {}
 
     public function handle(Client $client): CommandResult
     {
+        $blocker = $this->guard->blocker($client);
+
+        if ($blocker !== null) {
+            return CommandResult::refused($blocker);
+        }
+
         $this->audits->record($client, AuditEvent::ForceDeleted, [
             'code' => $client->code,
             'name' => $client->name,

@@ -1,6 +1,7 @@
 # Projects Module — Reference
 
-> **📋 Planned — built so far: the project stage enum ([§4](#project-stages)), Clients
+> **📋 Planned — built so far: Projects → Management → the six project stage lists
+> ([§4](#projects--built)), the project stage enum ([§4](#project-stages)), Clients
 > ([§4](#clients--built)), Product Categories ([§4](#product-categories--built)), Products ([§4](#products--built)), Supplier Categories ([§4](#supplier-categories--built)), Suppliers
 > ([§4](#suppliers--built)), Tender Types ([§4](#tender-types--built)), Units of Measure
 > ([§4](#units-of-measure--built)), Certification Categories
@@ -48,27 +49,25 @@ under Projects. A new setup list goes under Settings; the working screens to com
 **Management** (below). The permissions were renamed by a migration, so what a role already holds is
 kept ([ARCHITECTURE §6.2](../ARCHITECTURE.md#62-routes-and-permissions)).
 
-### Management (agreed 2026-12-22, nothing built yet)
+### Management (agreed 2026-12-22; Projects built 2026-12-22)
 
 *(owner, 2026-12-22)* **Projects → Management** is the second section of the module, beside Settings: where
 Settings holds the reference data a project manager sets up once, Management holds the records they create
 and run. Like Settings it is a sidebar row that opens its links and has no page of its own; its URL is
-`projects/management/`, its route and permission names `projects.management.{resource}.{action}`, its
+`projects/management/`, its permission names `projects.management.{resource}.{action}`, its
 pages `pages/projects/management/*`. It reverses the 2026-11-04 rule that a working screen stays beside
-Settings. The planned links, none built yet — each arrives as its own slice and adds its own section here:
+Settings. The agreed links — each arrives as its own slice and adds its own section here:
 
-| Link | What it will be |
+| Link | What it is |
 | --- | --- |
-| Projects | A client project from contract to completion, carrying the `ProjectStage` lifecycle |
+| **Projects** — **built**: Upcoming, Evaluation, Running, On Hold, Completed, Cancelled | A client project from lead to completion, carrying the `ProjectStage` lifecycle: **six lists over one table** ([§4](#projects--built)) |
 | Milestones | The dated deliverables of a project |
 | Tasks | The work items under a milestone |
 | Members | The employees on a project, each with a per-contract billing rate |
 | Timesheets | Hours worked against a project, submitted and approved (ARCHITECTURE §9.11) |
 | Billing Requests | What Projects raises for Accounting to invoice (ARCHITECTURE §9.12) |
 
-Until the first of them lands there is no Management route, permission or menu row: the parent row is hidden
-while none of its links is visible, exactly as Settings is. `RbacTest` already accepts the
-`projects.management.` names.
+The menu row is hidden while none of its links is visible, exactly as Settings is.
 
 **Every record belongs to a company** ([ARCHITECTURE §9.10](../ARCHITECTURE.md#910-multi-company)).
 A user works in one selected company at a time and sees only that company's projects.
@@ -122,6 +121,70 @@ modules:
   in the project currency, and a status (ready to invoice, invoiced, cancelled). Once invoiced it
   links to the Accounting invoice.
 
+### Projects — built
+
+*Built 2026-12-22 (owner). Projects → Management → Upcoming, Evaluation, Running, On Hold, Completed
+and Cancelled — **six lists over one table**, one per [`ProjectStage`](#project-stages). Guide: Projects
+→ Management (one shared guide, `projects/projects`, registered once per list).*
+
+A **project** is company-scoped and restorable, laid out as a client ([§4](#clients--built)) with
+the `ProjectStage` on top. Model `Project`, table `projects`; the page `pages/projects/management/projects/index.tsx`
+serves all six lists, fed the stage by the route.
+
+- **Fields:** a generated **project number**, a **name**, a **client** (this company's, active), a
+  **project manager** (an active employee of this company), an optional **tender type**, a **billing
+  method** ([`ProjectBillingMethod`](#billing-method) — milestone or time and materials), a **currency**,
+  optional **start and end dates**, an optional **budget**, a **description** and the Active/Inactive
+  **status**. Required: name, client, manager, billing method and currency. The end date cannot be before
+  the start date; the budget takes at most two decimals.
+- **The number** is `{COMPANY short code}-PRJ-{YYYY}-{0001}`, for example `ATL-PRJ-2027-0001`: made when
+  the project is saved, never edited, unique across the whole table, counting up per company and per
+  year, deleted projects included so a number is never reused.
+- **The currency** is one of the distinct currency codes of the **active countries** (Admin →
+  Countries); there is no currency master. It starts as BDT, and a project keeps its currency even if
+  no active country uses it any more.
+- **Created only on Upcoming** (`ProjectStage::initial()`). Every other list has no *New project*
+  button and no create route; a project gets there through *Change stage*.
+- **Change stage** is a row action and a bulk action, each project written one at a time so every move
+  has its own audit row (the **stage history is the audit trail**, not a table). Any stage may move to any
+  other, forward or back; moving to the stage it is already in is refused. **Leaving Completed or
+  Cancelled is a reopen**: it needs `reopen` as well as `change-stage`, and the move is refused with a
+  warning when the actor lacks it. The permission is passed to `ChangeProjectStageCommand` as a flag —
+  commands never read the request.
+- **A Completed or Cancelled project cannot be edited** — `UpdateProjectCommand` refuses with a
+  warning until it is reopened. The edit button is not drawn on those lists either.
+- **Deleting** is restorable, as Clients: *Delete* moves a project to the Deleted tab of its list, where
+  it can be restored (in the stage it was deleted from) or permanently deleted, singly or ticked
+  together. Nothing references a project yet, so it has no deletion guard.
+- **Routes:** the list of each stage is `projects.management.{stage}` at `projects/management/{stage}`
+  (`on-hold` is the URL segment of On Hold); its writes are `projects.management.{stage}.update`,
+  `.destroy`, `.stage`, `.bulk-stage`, `.restore`, `.force-delete`, `.bulk-destroy` and
+  `.bulk-force-delete`, plus `.store` on `upcoming` only. **A project reached from another stage's route
+  is a 404** — `{project}` is bound inside the route's stage
+  (`AppServiceProvider::configureRouteBindings()`), so a project someone else moved meanwhile cannot be
+  edited by a stale page ([ARCHITECTURE §6.2](../ARCHITECTURE.md#62-routes-and-permissions)).
+- **Each list** filters by number (starts with), name (contains), client, manager, billing method and
+  status, and sorts by number, name, start date, end date, budget and created date; it has the
+  Active/Deleted tabs and bulk actions as Clients. The stage is the list, not a filter.
+- **What a project holds** (guards, [ARCHITECTURE §9.14](../ARCHITECTURE.md#914-master-data-and-deletion-guards)):
+  `client_id`, `tender_type_id` and `manager_employee_id` restrict on delete, and `ClientDeletionGuard`,
+  `TenderTypeDeletionGuard` and `Hrm\EmployeeDeletionGuard` refuse the delete, permanent delete and both
+  bulk verbs while a project — a deleted one included — names the row. A company that still has projects
+  cannot be deleted either (`CompanyDeletionGuard`).
+- **No spreadsheet import.** Milestones, tasks, members, timesheets and billing requests are the next
+  Management slices and are not built.
+
+Tests: `tests/Feature/ProjectManagement/ProjectTest.php` (access, each stage's list, scoping, the
+generated number, validation, stage changes and the reopen rule, delete/restore/bulk, and the three
+deletion guards), `tests/Unit/Commands/ProjectManagement/ProjectCommandsTest.php` (the rules against
+doubles) and `tests/Feature/Repositories/ProjectManagement/ProjectRepositoryTest.php`.
+
+#### Billing method
+
+`App\Enums\ProjectManagement\ProjectBillingMethod` (id `project-billing-method`): **Milestone billing**
+(`milestone`) — a fixed amount per milestone, billed when it is complete — and **Time and materials**
+(`time-and-materials`) — approved hours at each member's billing rate (§2). Only the choice exists so far.
+
 ### Clients — built
 
 *Built 2026-11-02 (owner's decisions of that day).* **Projects → Settings → Clients** (`projects/settings/clients`,
@@ -153,9 +216,11 @@ is built ([`accounting.md`](accounting.md)).
 - **Bulk delete** on both tabs ([ARCHITECTURE §8.6](../ARCHITECTURE.md#86-every-list-is-paginated-sortable-and-filtered-per-column)).
 - **The list** filters by code (starts with), name, contact person and email (contains), phone
   (starts with) and status; it sorts by code and name.
-- **No deletion guard yet**: nothing points at a client until projects are built. The projects
-  table adds `client_id` with `restrictOnDelete()` and a `ClientDeletionGuard`
-  ([ARCHITECTURE §9.14](../ARCHITECTURE.md#914-master-data-and-deletion-guards)).
+- **Deletion guard** (since projects, 2026-12-22): a client a project still names — a deleted project
+  included — cannot be deleted or permanently deleted: *"Used by 3 projects. Move them to another
+  client, or deactivate this client instead."* `projects.client_id` is `restrictOnDelete()`, and
+  `ClientDeletionGuard` is injected by the delete and permanent-delete commands (so the two bulk
+  verbs too) ([ARCHITECTURE §9.14](../ARCHITECTURE.md#914-master-data-and-deletion-guards)).
 - **Outward guard:** a company that still has clients, deleted ones included, cannot be deleted
   ([`admin.md` §10.1](admin.md#101-the-company-master--admin--companies)).
 - **No spreadsheet import** (owner, 2026-11-02): clients are entered by hand, so there is no
@@ -363,9 +428,12 @@ every company shares, with no `company_id` — the second ERP exception to
 - **Bulk delete** on both tabs ([ARCHITECTURE §8.6](../ARCHITECTURE.md#86-every-list-is-paginated-sortable-and-filtered-per-column)).
 - **The list** filters by code (starts with), name (contains) and status; it sorts by code, name,
   status and created date, by code by default.
-- **No deletion guard yet**: nothing points at a tender type until projects are built. The projects
-  table adds `tender_type_id` with `restrictOnDelete()` and a `TenderTypeDeletionGuard`
-  clause ([ARCHITECTURE §9.14](../ARCHITECTURE.md#914-master-data-and-deletion-guards)).
+- **Deletion guard** (since projects, 2026-12-22): a tender type a project still names — a deleted
+  project included, in any company, because the list is group-wide — cannot be deleted or
+  permanently deleted: *"Used by one project. Move it to another tender type, or deactivate this one
+  instead."* `projects.tender_type_id` is `restrictOnDelete()`, and `TenderTypeDeletionGuard` is
+  injected by the delete and permanent-delete commands
+  ([ARCHITECTURE §9.14](../ARCHITECTURE.md#914-master-data-and-deletion-guards)).
 - **No spreadsheet import and no seed** (owner, 2026-11-02): the list is a handful of rows entered by
   hand, so there is no bulk-load path, and a new installation starts with none. Outside production
   the [demo seeder](#demo-data-development-only) adds sample tender types.
@@ -551,8 +619,8 @@ changes.
 
 ### Project stages
 
-*Built 2026-11-02 as `App\Enums\ProjectManagement\ProjectStage` (id `project-stage`). The projects
-table that will use it is not built yet.* The organizations using Nexora deliver projects for client
+*Built 2026-11-02 as `App\Enums\ProjectManagement\ProjectStage` (id `project-stage`); used by the
+projects table since 2026-12-22 ([above](#projects--built)).* The organizations using Nexora deliver projects for client
 companies, and every project passes through these stages (owner, 2026-11-02):
 
 | Stage | Stored | Means |
@@ -568,8 +636,9 @@ companies, and every project passes through these stages (owner, 2026-11-02):
   Upcoming → Evaluation → Running → Completed, but a project may move from any stage to any other,
   forward or back.
 - **Reopening is a separate permission.** Moving a project *out* of a closed stage (Completed or
-  Cancelled) needs `projects.projects.reopen` ([§6](#6-draft-permission-catalogue)). The guard will
-  live in the project service; the enum only answers `isClosed()`.
+  Cancelled) needs `projects.management.projects.reopen` ([§6](#6-draft-permission-catalogue)), on top
+  of `change-stage`. The guard lives in `ChangeProjectStageCommand`; the enum only answers `isClosed()`.
+  A closed project is also read-only until it is reopened.
 - **Stage is not the Active/Inactive status.** A project also carries the standard status flag
   ([ARCHITECTURE §9.3.1](../ARCHITECTURE.md#931-activeinactive-status)). Inactive *archives* a
   project at any stage: it is kept and still reported on, but no longer offered when logging hours,
@@ -607,7 +676,7 @@ approving command that stops anyone approving their own record.
 
 ## 6. Draft permission catalogue
 
-*Draft — not seeded*, except `projects.settings.clients.*`, `projects.settings.product-categories.*`, `projects.settings.products.*`, `projects.settings.supplier-categories.*`,
+*Draft — not seeded*, except `projects.management.projects.*` (the eight actions below), `projects.settings.clients.*`, `projects.settings.product-categories.*`, `projects.settings.products.*`, `projects.settings.supplier-categories.*`,
 `projects.settings.suppliers.*`, `projects.settings.tender-types.*`, `projects.settings.units.*`,
 `projects.settings.certification-categories.*` and `projects.settings.certifications.*`
 (`{view,create,update,delete,restore,force-delete}` each), which shipped with their screens ([§4](#4-main-entities)). Names follow `{module}.{resource}.{action}`, with `settings` added before the resource of a setup list ([ARCHITECTURE
@@ -626,8 +695,9 @@ and `PermissionDescriptions` when its screen is built.
 | `projects.settings.certification-categories.{view,create,update,delete,restore,force-delete}` | **Built.** Manage the certification categories every company shares |
 | `projects.settings.certifications.{view,create,update,delete,restore,force-delete}` | **Built.** Manage the catalogue of certifications every company shares |
 | `projects.settings.verification-items.{view,create,update,delete,restore,force-delete}` | **Built.** Manage the selected company's verification items |
-| `projects.projects.{view,create,update,delete}` | Manage projects and their contract terms |
-| `projects.projects.reopen` | Move a project out of Completed or Cancelled ([§4](#project-stages)) |
+| `projects.management.projects.{view,create,update,delete,restore,force-delete}` | **Built.** Manage the selected company's projects — one set behind all six stage lists |
+| `projects.management.projects.change-stage` | **Built.** Move projects between stages, singly or ticked together |
+| `projects.management.projects.reopen` | **Built.** Also needed to move a project out of Completed or Cancelled ([§4](#project-stages)) |
 | `projects.milestones.{view,create,update,delete}` | Manage milestones |
 | `projects.tasks.{view,create,update,delete}` | Manage tasks |
 | `projects.members.{view,manage}` | Staff a project and set billing rates |
@@ -647,13 +717,14 @@ and `PermissionDescriptions` when its screen is built.
 
 ## 8. Open decisions
 
-- Is moving a project between stages part of `projects.projects.update`, or its own permission?
-- Is a dated history of stage changes kept, or is the audit trail enough?
-- The badge colour of each stage on the list and board.
+- *Settled 2026-12-22:* moving a project between stages is its own permission (`change-stage`, with
+  `reopen` to leave a closed stage), and the audit trail is the stage history — no history table.
+- The badge colour of each stage on the board (the lists have no stage badge: the list is the stage).
 - Can a member see tasks across the whole project, or only their own?
 - Who can see the cost rate and the profitability report? This is salary-derived data, so the
   likely answer is a separate permission.
-- Project codes and billing-request numbering: the format, and whether it is per company.
+- Billing-request numbering: the format, and whether it is per company. (Project numbers are settled:
+  `{COMPANY}-PRJ-{YYYY}-{0001}`, [§4](#projects--built).)
 - Is there a weekly timesheet lock, and how late can hours be logged?
 - Does a project in a foreign currency convert its budget into BDT for reporting? This depends on
   Accounting's exchange-rate source.

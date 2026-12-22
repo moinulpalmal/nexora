@@ -9,16 +9,23 @@ use App\Repositories\ProjectManagement\ClientRepository;
 /**
  * Soft delete a client: it moves to Deleted and keeps its values reserved.
  *
- * Nothing references the table yet, so there is no deletion guard (§9.14).
+ * Refused while a project names it ({@see ClientDeletionGuard}).
  */
 class DeleteClientCommand
 {
     public function __construct(
         private readonly ClientRepository $clients,
+        private readonly ClientDeletionGuard $guard,
     ) {}
 
     public function handle(Client $client): CommandResult
     {
+        $blocker = $this->guard->blocker($client);
+
+        if ($blocker !== null) {
+            return CommandResult::refused($blocker);
+        }
+
         $this->clients->delete($client);
 
         return CommandResult::ok($client);

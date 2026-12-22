@@ -207,6 +207,11 @@ export default function CountriesGuide() {
             <GuideSection kind="mistakes">
                 <Callout
                     tone="warn"
+                    en="The currency codes of the active countries are what a project's Currency is chosen from (Projects → Management). Deactivating or deleting the only country that uses a code removes it from that choice for new projects; projects that already hold it keep it."
+                    bn="সক্রিয় দেশগুলোর মুদ্রার কোড থেকেই প্রকল্পের Currency বেছে নেওয়া হয় (Projects → Management)। কোনো কোডের একমাত্র দেশটিকে নিষ্ক্রিয় বা মুছে ফেললে নতুন প্রকল্পের জন্য সেই কোড আর পাওয়া যায় না; যেসব প্রকল্পে আগে থেকেই আছে সেগুলোতে থেকে যায়।"
+                />
+                <Callout
+                    tone="warn"
                     en="Deactivate a country rather than deleting it. A country deleted for good is added back the next time the database seeder runs; an inactive one stays as you left it."
                     bn="দেশ মুছে না ফেলে নিষ্ক্রিয় করুন। চিরতরে মোছা দেশ পরের বার ডেটাবেস seeder চালালে আবার যোগ হয়ে যায়; নিষ্ক্রিয় দেশ যেমন রেখেছেন তেমনই থাকে।"
                 />

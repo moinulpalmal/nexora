@@ -209,6 +209,11 @@ export default function ClientsGuide() {
                     bn="ফোন নম্বরে এমন অক্ষর আছে যা ফোন নম্বরে থাকতে পারে না, যেমন কোনো বর্ণ।"
                 />
                 <Message
+                    text="Used by 3 projects. Move them to another client, or deactivate this client instead."
+                    en="A project still names this client — a deleted project counts too — so the client cannot be deleted, not even permanently. Move those projects to another client (Projects → Management), or make the client Inactive."
+                    bn="একটি প্রকল্প এখনো এই ক্লায়েন্টের নাম ধরে রেখেছে — মুছে ফেলা প্রকল্পও গোনা হয় — তাই ক্লায়েন্টটি মোছা যায় না, চিরতরেও না। ওই প্রকল্পগুলোকে অন্য ক্লায়েন্টে সরান (Projects → Management), অথবা ক্লায়েন্টটিকে Inactive করুন।"
+                />
+                <Message
                     text="Select a company in the header before adding a client."
                     en="No company is selected. Choose one from the switcher and try again."
                     bn="কোনো কোম্পানি বেছে নেওয়া হয়নি। সুইচার থেকে একটি বেছে নিয়ে আবার চেষ্টা করুন।"
@@ -220,6 +225,11 @@ export default function ClientsGuide() {
                     tone="danger"
                     en="Adding clients while the wrong company is selected puts them in that company — nothing warns you. Look at the switcher and the page description before saving."
                     bn="ভুল কোম্পানি বেছে নেওয়া অবস্থায় ক্লায়েন্ট যোগ করলে সেগুলো সেই কোম্পানিতেই চলে যায় — কোনো সতর্কবার্তা আসে না। সেভ করার আগে সুইচার ও পেজের বর্ণনা দেখে নিন।"
+                />
+                <Callout
+                    tone="warn"
+                    en="A client that a project still names cannot be deleted. Projects use the client's name in their lists, so make a client Inactive when you simply stop working with it."
+                    bn="কোনো প্রকল্প যে ক্লায়েন্টের নাম এখনো ধরে রেখেছে তাকে মোছা যায় না। প্রকল্পের তালিকায় ক্লায়েন্টের নাম দেখা যায়, তাই কোনো ক্লায়েন্টের সাথে কাজ বন্ধ হলে তাকে Inactive করুন।"
                 />
                 <Callout
                     tone="warn"

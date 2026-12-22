@@ -4,6 +4,12 @@ import {
     Boxes,
     Briefcase,
     Building2,
+    CalendarClock,
+    CircleCheck,
+    CirclePause,
+    CirclePlay,
+    CircleX,
+    ClipboardCheck,
     FolderKanban,
     Gavel,
     Globe,
@@ -23,6 +29,7 @@ import {
     Settings,
     ShieldCheck,
     SlidersHorizontal,
+    SquareKanban,
     Tags,
     Truck,
     Users,
@@ -59,6 +66,14 @@ import { index as departmentsIndex } from '@/routes/hrm/departments';
 import { index as designationsIndex } from '@/routes/hrm/designations';
 import { index as employeesIndex } from '@/routes/hrm/employees';
 import { dashboard as projectsDashboard } from '@/routes/projects';
+import {
+    cancelled as managementCancelled,
+    completed as managementCompleted,
+    evaluation as managementEvaluation,
+    onHold as managementOnHold,
+    running as managementRunning,
+    upcoming as managementUpcoming,
+} from '@/routes/projects/management';
 import { index as certificationCategoriesIndex } from '@/routes/projects/settings/certification-categories';
 import { index as certificationsIndex } from '@/routes/projects/settings/certifications';
 import { index as clientsIndex } from '@/routes/projects/settings/clients';
@@ -108,6 +123,7 @@ export function AppSidebar() {
     const canViewQuickLogin = useCan('admin.quick-login.view');
 
     const canViewProjects = useCan('projects.dashboard.view');
+    const canViewProjectRecords = useCan('projects.management.projects.view');
     const canViewClients = useCan('projects.settings.clients.view');
     const canViewProductCategories = useCan(
         'projects.settings.product-categories.view',
@@ -264,6 +280,43 @@ export function AppSidebar() {
         .filter((link) => link.visible)
         .map(({ title, href, icon }) => ({ title, href, icon }));
 
+    // Projects → Management holds the module's working screens (owner,
+    // 2026-12-22): one list per project stage, all behind one permission.
+    const projectsManagementItems: NavItem[] = canViewProjectRecords
+        ? [
+              {
+                  title: 'Upcoming',
+                  href: managementUpcoming(),
+                  icon: CalendarClock,
+              },
+              {
+                  title: 'Evaluation',
+                  href: managementEvaluation(),
+                  icon: ClipboardCheck,
+              },
+              {
+                  title: 'Running',
+                  href: managementRunning(),
+                  icon: CirclePlay,
+              },
+              {
+                  title: 'On Hold',
+                  href: managementOnHold(),
+                  icon: CirclePause,
+              },
+              {
+                  title: 'Completed',
+                  href: managementCompleted(),
+                  icon: CircleCheck,
+              },
+              {
+                  title: 'Cancelled',
+                  href: managementCancelled(),
+                  icon: CircleX,
+              },
+          ]
+        : [];
+
     const projectsNavItems: NavGroup['items'] = [
         ...(canViewProjects
             ? [
@@ -271,6 +324,15 @@ export function AppSidebar() {
                       title: 'Overview',
                       href: projectsDashboard(),
                       icon: FolderKanban,
+                  },
+              ]
+            : []),
+        ...(projectsManagementItems.length > 0
+            ? [
+                  {
+                      title: 'Management',
+                      icon: SquareKanban,
+                      items: projectsManagementItems,
                   },
               ]
             : []),

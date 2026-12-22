@@ -3,6 +3,7 @@
 namespace App\Repositories\Admin;
 
 use App\Data\Admin\CountryData;
+use App\Enums\RecordStatus;
 use App\Models\Admin\Country;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
@@ -42,6 +43,21 @@ class EloquentCountryRepository implements CountryRepository
     public function trashedByIds(array $ids): Collection
     {
         return Country::onlyTrashed()->whereKey($ids)->get();
+    }
+
+    public function activeCurrencyCodes(): array
+    {
+        $codes = Country::query()
+            ->where('status', RecordStatus::Active->value)
+            ->whereNotNull('currency_code')
+            ->where('currency_code', '!=', '')
+            ->distinct()
+            ->orderBy('currency_code')
+            ->pluck('currency_code')
+            ->map(fn (mixed $code): string => (string) $code)
+            ->all();
+
+        return array_values($codes);
     }
 
     public function create(CountryData $data): Country

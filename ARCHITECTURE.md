@@ -69,7 +69,7 @@ app/
   Enums/                      FilterType, RecordStatus, Theme, EnumRegistry (module-less)
   Enums/Admin/                AuditEvent, MailEncryption, MailTransport
   Enums/Imports/              DuplicateAction, ImportStatus, SheetFileType (§9.13)
-  Enums/ProjectManagement/    ProjectStage (the project lifecycle; documentation/projects.md §4)
+  Enums/ProjectManagement/    ProjectStage (the project lifecycle), ProjectBillingMethod (documentation/projects.md §4)
   Exceptions/Admin/           MailNotConfiguredException
   Exceptions/Imports/         SheetImportException
   Http/Controllers/           HomeController, NotificationController (module-less)
@@ -102,7 +102,8 @@ app/
                               company — §9.14), Product (company-scoped, in its company's
                               ProductCategory), SupplierCategory, TenderType, Unit,
                               CertificationCategory, Certification (group-wide, §9.10),
-                              VerificationItem (company-scoped, no code)
+                              VerificationItem (company-scoped, no code), Project (company-scoped,
+                              one table behind the six Management stage lists, §5)
   Notifications/Admin/        AccountChanged
   Observers/                  ActorObserver
   Providers/                  AppServiceProvider, FortifyServiceProvider, RepositoryServiceProvider
@@ -153,7 +154,8 @@ resources/
     components/{projects,accounting,hrm}/   sample-data.ts for each 🧪 POC overview;
                               projects/ also the client, product category, product, supplier, supplier
                               category, tender type, unit, certification category,
-                              certification and verification item form dialogs;
+                              certification, verification item and project form dialogs, the
+                              project stage dialog and `project-stage-routes.ts`;
                               hrm/ also the department, designation and employee form dialogs
     components/training/      the manual: vocabulary, guide loader, language toggle, the header's ?,
                               table of contents; guides/{general,admin,settings,projects,hrm,shared}/
@@ -175,7 +177,8 @@ routes/
   projects.php, accounting.php, hrm.php   the ERP modules (🧪 POC: an overview each; projects.php
                               also, under projects/settings/, clients, product categories, products, suppliers, supplier categories, tender types, units, certification categories,
                               certifications, verification items, and a projects/management/ group
-                              agreed (§5, §6.2) but not yet present; hrm.php also departments,
+                              of the six project stage lists, looped over `ProjectStage` (§5, §6.2);
+                              hrm.php also departments,
                               designations, employees and their imports)
   channels.php                private broadcast channels
 tests/
@@ -324,8 +327,21 @@ import and no starter set; what will use an item is still the owner's to name, s
 deletion guard yet.
 **Projects has two sections** (§6.2): **Settings**, the setup lists above, and **Management**
 (owner, 2026-12-22), where the working screens go — agreed to hold **Projects, Milestones, Tasks,
-Members, Timesheets and Billing Requests**, none built yet. Management is Projects' section alone for
-now; it reverses the 2026-11-04 rule that a working screen sits beside Settings.
+Members, Timesheets and Billing Requests**. Management is Projects' section alone for now; it
+reverses the 2026-11-04 rule that a working screen sits beside Settings.
+**Management → Projects is built (owner, 2026-12-22): six lists over one table** — Upcoming,
+Evaluation, Running, On Hold, Completed and Cancelled, one per `ProjectStage`, the menu reading
+Projects → Management → Upcoming (`projects/management/upcoming`). A `Project` is company-scoped and
+restorable, belongs to a client and a project manager (an Employee), may name a tender type, and
+carries a billing method, a currency (one of the active countries' currency codes — there is no
+currency master), dates, a budget, a status and its stage. Its **code is generated**
+(`{COMPANY}-PRJ-{YYYY}-{0001}`, per company and year, deleted rows counted) and it is **created only on
+Upcoming**; it reaches the other lists through *Change stage* (`change-stage`; leaving Completed or
+Cancelled also needs `reopen`), and a Completed or Cancelled project cannot be edited until reopened.
+One controller, one page and one permission set (`projects.management.projects.*`) serve all six:
+see §6.2 for how the routes are named and bound. Stage history is the audit trail, not a table. A
+client, a tender type and an employee are now guarded against deletion while a project names them
+(§9.14), and so is the company.
 The module stays 🧪 while its overview still shows sample data; the sidebar group is already a
 list of links, each behind its own `useCan`. Reference:
 [`documentation/projects.md`](documentation/projects.md).
@@ -395,11 +411,21 @@ Create files with `php artisan make:* --no-interaction`.
   screens) — and `RbacTest` (`PERMISSION_NAME_PATTERN`) is the one place that enforces it. A section
   is a sidebar parent row, a URL segment, a route-name segment and a permission segment: the menu
   reads Projects → Settings → Clients, the URL `projects/settings/clients`, the route name
-  `projects.settings.clients.index`, the permission `projects.settings.clients.view`; likewise
-  Projects → Management → Projects is `projects/management/projects`,
-  `projects.management.projects.index`, `projects.management.projects.view`. The resource of such a
-  permission is `settings.clients` / `management.projects` (`PermissionDescriptions::resourceOf()`);
-  the page is `pages/projects/management/projects/index.tsx` ([§6.4](#64-frontend-pages)). Classes
+  `projects.settings.clients.index`, the permission `projects.settings.clients.view`. The resource
+  of such a permission is `settings.clients` / `management.projects`
+  (`PermissionDescriptions::resourceOf()`). **Management → Projects is the one screen that is
+  several lists** (owner, 2026-12-22): one table cut by stage, so the menu reads Projects →
+  Management → Upcoming, the URL is `projects/management/{stage}`, the list's route name
+  `projects.management.{stage}` (no `.index`) and its writes `projects.management.{stage}.{verb}`
+  (`update`, `destroy`, `stage`, `bulk-stage`, `restore`, `force-delete`, `bulk-destroy`,
+  `bulk-force-delete`; `store` on `upcoming` only), while the six lists share **one** permission set,
+  `projects.management.projects.{view,create,update,delete,restore,force-delete,change-stage,reopen}`,
+  one controller (`ProjectController`) and one page (`pages/projects/management/projects/index.tsx`,
+  [§6.4](#64-frontend-pages)). `routes/projects.php` loops over `ProjectStage::cases()` and gives each
+  route a `stage` default; `AppServiceProvider::configureRouteBindings()` resolves `{project}` only
+  **inside that stage** (soft-deleted rows only on restore and permanent delete), so a project moved
+  elsewhere meanwhile is a 404, like another company's row. The page picks its routes from
+  `components/projects/project-stage-routes.ts`. Classes
   stay one level deep in the module folder ([§4](#4-the-organizing-rule)). **A section has no page of
   its own**, and a module has at most one segment of this kind per permission. **Settings holds setup
   lists, Management holds the working screens**: the 2026-11-04 rule that a working screen "stays
@@ -500,7 +526,8 @@ link is convenience, not authorization.** A group's item may be a **parent row**
 Projects → Settings, owner, 2026-11-04): it links nowhere, opens its links under it and is hidden
 when none of them are visible. Its open state shares the groups' set and cookie under the key
 `Projects/Settings`; Projects → Management (owner, 2026-12-22, [§6.2](#62-routes-and-permissions)) is
-the second parent row, keyed `Projects/Management`, and arrives with its first screen. `SidebarMenuSub` is `display: none` in the icon rail, so `NavMain` draws a
+the second parent row, keyed `Projects/Management`, built with the six project stage lists (it sits
+above Settings and shows when `projects.management.projects.view` passes). `SidebarMenuSub` is `display: none` in the icon rail, so `NavMain` draws a
 parent's links flat there. The one exception is **Training** (Platform, under
 Dashboard), which has no `useCan` because the manual is open to everyone. The header's **?**
 (`TrainingHelpButton`, beside the bell in `app-sidebar-header.tsx`) is not a nav item; it renders only
@@ -881,7 +908,10 @@ builds them.
   sentence that names what still uses the row ("Used by 3 employees. Move them first.") — so a person
   is told which table to go and fix, as a `warning` toast, instead of being shown a constraint error.
   The delete, permanent-delete and two bulk commands all inject that guard (owner, 2026-12-14; it was
-  `{Resource}Service::deletionBlocker()` before).
+  `{Resource}Service::deletionBlocker()` before). **Projects is the newest referencing table**
+  (owner, 2026-12-22): `ClientDeletionGuard`, `TenderTypeDeletionGuard` and `Hrm\EmployeeDeletionGuard`
+  (a project's manager; it sits beside `EmployeeAccountGuard`, which protects the sign-in account)
+  each count through `ProjectRepository`, and `CompanyDeletionGuard` has a projects clause first.
 
 The guard counts through the *referencing* table's repository (`EmployeeRepository::countInDepartment()`),
 which counts with every global scope removed and deleted rows included: whether a row is in use is a

@@ -135,7 +135,7 @@ its sentence, and the code that checks it — `PermissionDescriptionsTest` fails
 | `admin.users.assign-companies` | change the companies another user may work in ([§10.2](#102-user--company-access)) |
 | `admin.companies.view` / `create` / `update` / `delete` / `restore` / `force-delete` | the Company master ([§10.1](#101-the-company-master--admin--companies)) |
 | `admin.roles.view` / `create` / `update` / `delete` | roles |
-| `admin.permissions.view` | the catalogue |
+| `admin.permissions.view` | the catalogue (it now also lists `projects.management.projects.*`, including `change-stage` and `reopen`, each with its sentence) |
 | `admin.enums.view` | the enum catalogue ([§3.4](#34-the-enum-catalogue)) |
 | `admin.audit-logs.view` ★ | the audit trail |
 | `admin.mail-settings.view` / `update` ★ | Mail Server tab, test mail |
@@ -323,9 +323,10 @@ the company list because it is master data every module needs and no one busines
   `CreateCompanyCommand` adds the 13 categories of `AddProductCategoryStarterSetCommand::STARTER` in the same
   transaction, each an audited create ([`projects.md` §4](projects.md#product-categories--built)).
 - **Deletion guard:** `Commands/Admin/CompanyDeletionGuard` refuses delete and permanent delete while
-  any department, employee, Projects client, Projects supplier, Projects product, Projects product
-  category or Projects verification item belongs to the company, deleted ones included (the counts
-  drop the company scope) — departments are checked first, then employees, then clients, then
+  any Projects project, department, employee, Projects client, Projects supplier, Projects product,
+  Projects product category or Projects verification item belongs to the company, deleted ones
+  included (the counts drop the company scope) — projects are checked first (a project holds a client
+  and an employee, 2026-12-22), then departments, then employees, then clients, then
   suppliers, then products (a product holds its category, so products must go first), then product
   categories, then verification items, and the sentence names which. The button is disabled with the reason on hover; the server answers a `warning` toast.
   Deactivating is the normal way to retire a company. **Because every company made on this screen has
@@ -397,6 +398,10 @@ tables (Projects → Settings → Product Categories is seeded too, but per comp
   (contains) and status; sorts on everything but nationality.
 - **No deletion guard yet**: nothing references a country. The first table with a `country_id` adds
   a `CountryDeletionGuard` with its `restrictOnDelete()` foreign key (ARCHITECTURE §9.14).
+- **Currencies:** the distinct, non-empty currency codes of the **active** countries are what a
+  project's *Currency* is picked from (Projects → Management, [`projects.md` §4](projects.md#projects--built);
+  `CountryRepository::activeCurrencyCodes()`). Deactivating or deleting the only country that uses a code
+  takes it off that list for new choices; projects already holding it keep it.
 - No spreadsheet import — the seeder is the bulk-load path.
 - Permissions: `admin.countries.{view,create,update,delete,restore,force-delete}` — the `admin` role
   receives them by rule, `viewer` the `.view`; no ERP role.

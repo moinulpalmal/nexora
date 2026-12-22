@@ -44,6 +44,11 @@ class EloquentTenderTypeRepository implements TenderTypeRepository
         return TenderType::onlyTrashed()->whereKey($ids)->get();
     }
 
+    public function allForOptions(): Collection
+    {
+        return TenderType::query()->orderBy('name')->get(['id', 'code', 'name', 'status']);
+    }
+
     public function create(TenderTypeData $data): TenderType
     {
         return TenderType::create($data->attributes());

@@ -78,6 +78,7 @@ test('the model type filter is the morph map, never hand-listed', function () {
             ['value' => 'permission', 'label' => 'Permission'],
             ['value' => 'product', 'label' => 'Product'],
             ['value' => 'product-category', 'label' => 'Product category'],
+            ['value' => 'project', 'label' => 'Project'],
             ['value' => 'quick-login-setting', 'label' => 'Quick login setting'],
             ['value' => 'role', 'label' => 'Role'],
             ['value' => 'sheet-import', 'label' => 'Sheet import'],

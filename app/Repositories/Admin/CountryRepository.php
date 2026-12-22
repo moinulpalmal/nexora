@@ -48,6 +48,15 @@ interface CountryRepository
     public function trashedByIds(array $ids): Collection;
 
     /**
+     * The distinct ISO 4217 currency codes of the active, undeleted countries,
+     * in alphabetical order — what a project's currency is picked from
+     * (owner, 2026-12-22; there is no currency master).
+     *
+     * @return list<string>
+     */
+    public function activeCurrencyCodes(): array;
+
+    /**
      * Write a new country. Group-wide: no company is stamped (§9.10).
      */
     public function create(CountryData $data): Country;

@@ -73,6 +73,9 @@ class RolePermissionSeeder extends Seeder
         // Group-wide (§9.10): one catalogue of standards and its categories, seeded (owner, 2026-11-02).
         'projects.settings.certification-categories' => ['view', 'create', 'update', 'delete', 'restore', 'force-delete'],
         'projects.settings.certifications' => ['view', 'create', 'update', 'delete', 'restore', 'force-delete'],
+        // Projects → Management (owner, 2026-12-22): one permission set behind all six stage lists.
+        // `change-stage` moves a project between lists; `reopen` is the extra word to leave Completed or Cancelled.
+        'projects.management.projects' => ['view', 'create', 'update', 'delete', 'restore', 'force-delete', 'change-stage', 'reopen'],
         'accounting.dashboard' => ['view'],
         'hrm.dashboard' => ['view'],
         'hrm.departments' => ['view', 'create', 'update', 'delete', 'restore', 'force-delete', 'import'],

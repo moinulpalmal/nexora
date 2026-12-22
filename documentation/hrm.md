@@ -221,8 +221,14 @@ account is left as it is):
   refused with `UserGuards`' own sentence, which `Commands\Hrm\EmployeeAccountGuard::blocker()`
   defers to so the two screens cannot disagree.
 
-- **No deletion guard of its own yet**: nothing references an employee. Projects members and
-  timesheets will bring the first clause.
+- **Deletion guard** (since projects, 2026-12-22): an employee who is the **project manager** of any
+  project — a deleted project included — cannot be deleted or permanently deleted, singly or in bulk:
+  *"Manages 2 projects. Give them another manager first, or deactivate this employee instead."*
+  `Commands\Hrm\EmployeeDeletionGuard` (counting through `ProjectRepository::countManagedBy()`;
+  `projects.manager_employee_id` is `restrictOnDelete()`) is checked before the account guard above.
+  Project members and timesheets will add their clauses.
+- **Used by Projects:** the *Project manager* combobox of a project lists this company's employees,
+  inactive ones marked and not offered for a new choice ([`projects.md` §4](projects.md#projects--built)).
 - **Import** (`hrm.employees.import`; `Hrm\EmployeeImportBlueprint`, a row writer): columns Employee
   ID, Name, Email, Department code, Designation code, optional mobiles, joining date (date cell or
   text), status, and monthly salary for an uploader with `view-compensation`. A row matches on its

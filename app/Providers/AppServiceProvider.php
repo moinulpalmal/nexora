@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Enums\ProjectManagement\ProjectStage;
 use App\Models\Admin\BrandingSetting;
 use App\Models\Admin\Company;
 use App\Models\Admin\Country;
@@ -18,6 +19,7 @@ use App\Models\ProjectManagement\CertificationCategory;
 use App\Models\ProjectManagement\Client;
 use App\Models\ProjectManagement\Product;
 use App\Models\ProjectManagement\ProductCategory;
+use App\Models\ProjectManagement\Project;
 use App\Models\ProjectManagement\Supplier;
 use App\Models\ProjectManagement\SupplierCategory;
 use App\Models\ProjectManagement\TenderType;
@@ -34,6 +36,7 @@ use Illuminate\Mail\MailManager;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Symfony\Component\Mailer\Transport\TransportInterface;
@@ -59,6 +62,7 @@ class AppServiceProvider extends ServiceProvider
         'designation' => Designation::class,
         'employee' => Employee::class,
         'client' => Client::class,
+        'project' => Project::class,
         'product-category' => ProductCategory::class,
         'product' => Product::class,
         'verification-item' => VerificationItem::class,
@@ -91,6 +95,7 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->configureDefaults();
         $this->configureMorphMap();
+        $this->configureRouteBindings();
         $this->configureAuthorization();
         $this->configureDevCommands();
         $this->configureMailer();
@@ -115,6 +120,31 @@ class AppServiceProvider extends ServiceProvider
     protected function configureMorphMap(): void
     {
         Relation::enforceMorphMap(self::MORPH_MAP);
+    }
+
+    /**
+     * `{project}` on the Projects → Management routes resolves only **within the
+     * stage of the route it was reached from** (owner, 2026-12-22): a project
+     * that was moved to another stage meanwhile is a 404, like another company's
+     * row. Each stage's routes carry a `stage` default. Soft-deleted rows are
+     * found only on the restore and permanent-delete routes, as
+     * `Route::...->withTrashed()` does for the settings lists.
+     *
+     * Registered here and not in the route file, so it survives `route:cache`.
+     */
+    private function configureRouteBindings(): void
+    {
+        Route::bind('project', function (string $value, \Illuminate\Routing\Route $route): Project {
+            $stage = ProjectStage::from((string) ($route->defaults['stage'] ?? ''));
+
+            $query = Project::query()->inStage($stage);
+
+            if (in_array($route->getActionMethod(), ['restore', 'forceDelete'], true)) {
+                $query->withTrashed();
+            }
+
+            return $query->findOrFail($value);
+        });
     }
 
     /**

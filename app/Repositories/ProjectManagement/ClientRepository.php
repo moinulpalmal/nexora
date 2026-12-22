@@ -58,6 +58,16 @@ interface ClientRepository
     public function countInCompany(int $id): int;
 
     /**
+     * Every client of the selected company a picker may offer, inactive ones
+     * included and ordered by name — the form offers the active ones plus the
+     * row already chosen, the list filter all of them. Shaped by
+     * `ClientOptionsQuery`.
+     *
+     * @return Collection<int, Client>
+     */
+    public function allForOptions(): Collection;
+
+    /**
      * Write a new client into the given company — the actor's selected
      * company from the form, never a value a browser sent (§9.10).
      */

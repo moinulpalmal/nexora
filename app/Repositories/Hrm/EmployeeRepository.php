@@ -95,4 +95,13 @@ interface EmployeeRepository
      * `Admin\DeleteCompanyCommand`.
      */
     public function countInCompany(int $companyId): int;
+
+    /**
+     * Every employee of the selected company a project's manager may be picked
+     * from, inactive ones included and ordered by name — the form offers the
+     * active ones plus the row already chosen. Shaped by `ManagerOptionsQuery`.
+     *
+     * @return Collection<int, Employee>
+     */
+    public function allForManagerOptions(): Collection;
 }

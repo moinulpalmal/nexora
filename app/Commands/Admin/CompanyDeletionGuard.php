@@ -9,6 +9,7 @@ use App\Repositories\Hrm\EmployeeRepository;
 use App\Repositories\ProjectManagement\ClientRepository;
 use App\Repositories\ProjectManagement\ProductCategoryRepository;
 use App\Repositories\ProjectManagement\ProductRepository;
+use App\Repositories\ProjectManagement\ProjectRepository;
 use App\Repositories\ProjectManagement\SupplierRepository;
 use App\Repositories\ProjectManagement\VerificationItemRepository;
 
@@ -33,6 +34,7 @@ use App\Repositories\ProjectManagement\VerificationItemRepository;
 class CompanyDeletionGuard
 {
     public function __construct(
+        private readonly ProjectRepository $projects,
         private readonly DepartmentRepository $departments,
         private readonly EmployeeRepository $employees,
         private readonly ClientRepository $clients,
@@ -52,6 +54,10 @@ class CompanyDeletionGuard
     public function blocker(Company $company): ?string
     {
         $checks = [
+            // Before the clients and employees: a project holds both.
+            [$this->projects->countInCompany($company->id),
+                '{1} One project belongs to this company. Deactivate the company instead, or delete that project for good first.'
+                .'|[2,*] :count projects belong to this company. Deactivate the company instead, or delete them for good first.'],
             [$this->departments->countInCompany($company->id),
                 '{1} One department belongs to this company. Deactivate the company instead, or delete that department for good first.'
                 .'|[2,*] :count departments belong to this company. Deactivate the company instead, or delete them for good first.'],

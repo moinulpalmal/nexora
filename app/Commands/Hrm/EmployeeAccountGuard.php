@@ -14,9 +14,8 @@ use App\Models\Hrm\Employee;
  * It defers to {@see UserGuards::statusBlocker()} rather than restating those
  * rules, so the two screens can never disagree about them.
  *
- * This is **not** a `{Resource}DeletionGuard`: nothing references an employee
- * yet (§9.14), so there is no "still in use" sentence. Projects members and
- * timesheets will bring the first one.
+ * This is **not** a `{Resource}DeletionGuard`: the "still in use" sentence
+ * (a project's manager) is {@see EmployeeDeletionGuard}'s.
  */
 class EmployeeAccountGuard
 {

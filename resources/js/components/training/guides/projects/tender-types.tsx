@@ -187,6 +187,11 @@ export default function TenderTypesGuide() {
                     bn="মুছে ফেলা একটি দরপত্রের ধরনের এখনো এই নামটি আছে। দ্বিতীয়টি না বানিয়ে সেটিকেই ফিরিয়ে আনুন।"
                 />
                 <Message
+                    text="Used by one project. Move it to another tender type, or deactivate this one instead."
+                    en="A project — of any company, a deleted one included — still names this tender type, so it cannot be deleted, not even permanently. Move the project to another tender type (Projects → Management), or make this one Inactive."
+                    bn="কোনো কোম্পানির একটি প্রকল্প — মুছে ফেলা হলেও — এখনো এই দরপত্রের ধরনের নাম ধরে রেখেছে, তাই এটি মোছা যায় না, চিরতরেও না। প্রকল্পটিকে অন্য দরপত্রের ধরনে সরান (Projects → Management), অথবা এটিকে Inactive করুন।"
+                />
+                <Message
                     text='Use letters and digits, optionally joined by single hyphens or underscores, e.g. "OTM".'
                     en="The code holds a space or a symbol. Use letters and digits only, joined by single hyphens or underscores."
                     bn="কোডে ফাঁকা জায়গা বা কোনো চিহ্ন আছে। শুধু অক্ষর ও সংখ্যা ব্যবহার করুন, একক হাইফেন বা আন্ডারস্কোর দিয়ে যুক্ত।"

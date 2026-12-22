@@ -10,6 +10,7 @@ use App\Enums\Admin\MailTransport;
 use App\Enums\Imports\DuplicateAction;
 use App\Enums\Imports\ImportStatus;
 use App\Enums\Imports\SheetFileType;
+use App\Enums\ProjectManagement\ProjectBillingMethod;
 use App\Enums\ProjectManagement\ProjectStage;
 use InvalidArgumentException;
 
@@ -54,6 +55,7 @@ final class EnumRegistry
         SheetFileType::class,
 
         // ProjectManagement
+        ProjectBillingMethod::class,
         ProjectStage::class,
     ];
 

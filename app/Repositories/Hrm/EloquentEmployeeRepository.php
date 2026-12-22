@@ -93,4 +93,9 @@ class EloquentEmployeeRepository implements EmployeeRepository
     {
         return Employee::withoutGlobalScopes()->where('company_id', $companyId)->count();
     }
+
+    public function allForManagerOptions(): Collection
+    {
+        return Employee::query()->orderBy('name')->get(['id', 'employee_code', 'name', 'status']);
+    }
 }

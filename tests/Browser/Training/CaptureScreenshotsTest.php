@@ -3,6 +3,8 @@
 use App\Commands\ProjectManagement\AddProductCategoryStarterSetCommand;
 use App\Enums\Admin\MailEncryption;
 use App\Enums\Admin\MailTransport;
+use App\Enums\ProjectManagement\ProjectBillingMethod;
+use App\Enums\ProjectManagement\ProjectStage;
 use App\Listeners\Admin\RecordSentMail;
 use App\Mail\Admin\MailSettingTestMail;
 use App\Mail\Admin\UserPasswordResetMail;
@@ -20,6 +22,7 @@ use App\Models\Hrm\Employee;
 use App\Models\ProjectManagement\Client;
 use App\Models\ProjectManagement\Product;
 use App\Models\ProjectManagement\ProductCategory;
+use App\Models\ProjectManagement\Project;
 use App\Models\ProjectManagement\Supplier;
 use App\Models\ProjectManagement\SupplierCategory;
 use App\Models\ProjectManagement\TenderType;
@@ -326,6 +329,59 @@ test('projects.settings.verification-items', function () {
     $page->click('[data-test="new-verification-item"]')->assertVisible('dialog[open]');
     captureTrainingShot($page, $key, 'form');
 });
+
+test('projects.management', function (ProjectStage $stage) {
+    $key = 'projects.management.'.$stage->value;
+    $actor = trainingActor();
+    $companies = trainingCompanies();
+    $actor->forceFill(['selected_company_id' => $companies['atl']->id])->saveQuietly();
+
+    $clients = [];
+    foreach ([['NRT', 'Northwind Retail Ltd.'], ['BLU', 'Blue Harbour Shipping'], ['GRN', 'Greenfield Foods Ltd.']] as [$code, $name]) {
+        $clients[$code] = Client::factory()->for($companies['atl'])->create(['code' => $code, 'name' => $name]);
+    }
+
+    $managers = [];
+    foreach ([['E1001', 'Rafiq Islam'], ['E1002', 'Ayesha Rahman']] as [$code, $name]) {
+        $managers[$code] = Employee::factory()->for($companies['atl'])->create(['employee_code' => $code, 'name' => $name]);
+    }
+
+    $rows = [
+        [ProjectStage::Upcoming, 'Riverside Warehouse Fit-out', 'NRT', 'E1001', ProjectBillingMethod::Milestone, '12500000.00'],
+        [ProjectStage::Upcoming, 'Harbour Office Refurbishment', 'BLU', 'E1002', ProjectBillingMethod::TimeAndMaterials, null],
+        [ProjectStage::Evaluation, 'Cold Storage Extension', 'GRN', 'E1001', ProjectBillingMethod::Milestone, '34000000.00'],
+        [ProjectStage::Evaluation, 'Retail Branch Roll-out', 'NRT', 'E1002', ProjectBillingMethod::TimeAndMaterials, '8200000.00'],
+        [ProjectStage::Running, 'Packaging Line Installation', 'GRN', 'E1001', ProjectBillingMethod::Milestone, '21000000.00'],
+        [ProjectStage::Running, 'Dock Systems Upgrade', 'BLU', 'E1002', ProjectBillingMethod::TimeAndMaterials, '9600000.00'],
+        [ProjectStage::OnHold, 'Staff Canteen Build', 'NRT', 'E1002', ProjectBillingMethod::Milestone, '4500000.00'],
+        [ProjectStage::OnHold, 'Solar Roof Study', 'GRN', 'E1001', ProjectBillingMethod::TimeAndMaterials, null],
+        [ProjectStage::Completed, 'Head Office Network Refresh', 'BLU', 'E1001', ProjectBillingMethod::TimeAndMaterials, '3100000.00'],
+        [ProjectStage::Completed, 'Showroom Lighting', 'NRT', 'E1002', ProjectBillingMethod::Milestone, '1750000.00'],
+        [ProjectStage::Cancelled, 'Airport Kiosk Tender', 'BLU', 'E1002', ProjectBillingMethod::Milestone, '6400000.00'],
+        [ProjectStage::Cancelled, 'Depot Relocation', 'GRN', 'E1001', ProjectBillingMethod::TimeAndMaterials, null],
+    ];
+
+    foreach ($rows as $number => [$rowStage, $name, $client, $manager, $billing, $budget]) {
+        Project::factory()->for($companies['atl'])->inStage($rowStage)->create([
+            'code' => sprintf('ATL-PRJ-2027-%04d', $number + 1),
+            'name' => $name,
+            'client_id' => $clients[$client]->id,
+            'manager_employee_id' => $managers[$manager]->id,
+            'billing_method' => $billing,
+            'budget' => $budget,
+            'start_date' => '2027-02-01',
+            'end_date' => '2027-08-31',
+        ]);
+    }
+
+    $first = collect($rows)->first(fn (array $row): bool => $row[0] === $stage)[1];
+
+    $page = visitForTraining(route("projects.management.{$stage->value}", absolute: false))->assertSee($first);
+    captureTrainingShot($page, $key, 'overview');
+
+    $page->click('tbody tr:first-child [data-test="stage-project"]')->assertVisible('dialog[open]');
+    captureTrainingShot($page, $key, 'stage');
+})->with(ProjectStage::cases());
 
 test('projects.settings.products', function () {
     $key = 'projects.settings.products';

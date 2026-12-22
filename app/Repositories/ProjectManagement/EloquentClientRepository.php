@@ -49,6 +49,11 @@ class EloquentClientRepository implements ClientRepository
         return Client::withoutGlobalScopes()->where('company_id', $id)->count();
     }
 
+    public function allForOptions(): Collection
+    {
+        return Client::query()->orderBy('name')->get(['id', 'code', 'name', 'status']);
+    }
+
     public function create(int $companyId, ClientData $data): Client
     {
         $client = new Client($data->attributes());

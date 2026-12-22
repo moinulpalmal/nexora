@@ -83,6 +83,61 @@ export type ProductFilters = ListFilters & {
     view: 'active' | 'trashed';
 };
 
+/** One row of a Projects → Management stage list, as `ProjectController::index()` projects it. */
+export type ProjectListItem = {
+    id: number;
+    /** Generated: `{COMPANY}-PRJ-{YYYY}-{0001}`. Never edited. */
+    code: string;
+    name: string;
+    client_id: number;
+    client_name: string;
+    tender_type_id: number | null;
+    manager_employee_id: number;
+    manager_name: string;
+    /** `App\Enums\ProjectManagement\ProjectBillingMethod`. */
+    billing_method: string;
+    /** ISO 4217 code. */
+    currency: string;
+    start_date: string | null;
+    end_date: string | null;
+    /** A decimal string, two places — `null` when none is set. */
+    budget: string | null;
+    description: string | null;
+    /** `App\Enums\ProjectManagement\ProjectStage` — which list the row is in. */
+    stage: string;
+    /** `App\Enums\RecordStatus` — `'A'` or `'I'`. Not a deletion. */
+    status: string;
+    created_at: string | null;
+    deleted_at: string | null;
+};
+
+export type ProjectFilters = ListFilters & {
+    /** Which record set is listed — a tab, not a column filter. */
+    view: 'active' | 'trashed';
+};
+
+/** A client, tender type or manager a project's combobox offers. */
+export type ProjectPickerOption = {
+    value: number;
+    label: string;
+    /** The code (the employee ID, for a manager), shown after the name. */
+    hint: string;
+    /** `App\Enums\RecordStatus`. */
+    status: string;
+};
+
+/** A currency code the project's currency combobox offers. */
+export type CurrencyOption = {
+    value: string;
+    label: string;
+};
+
+/** A choice from a labelled enum — a stage or a billing method. */
+export type EnumOption = {
+    value: string;
+    label: string;
+};
+
 /** One row of the tender types list, as `TenderTypeController::index()` projects it. */
 export type TenderTypeListItem = {
     id: number;

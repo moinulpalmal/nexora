@@ -1,11 +1,13 @@
 <?php
 
+use App\Enums\ProjectManagement\ProjectStage;
 use App\Http\Controllers\ProjectManagement\CertificationCategoryController;
 use App\Http\Controllers\ProjectManagement\CertificationController;
 use App\Http\Controllers\ProjectManagement\ClientController;
 use App\Http\Controllers\ProjectManagement\DashboardController;
 use App\Http\Controllers\ProjectManagement\ProductCategoryController;
 use App\Http\Controllers\ProjectManagement\ProductController;
+use App\Http\Controllers\ProjectManagement\ProjectController;
 use App\Http\Controllers\ProjectManagement\SupplierCategoryController;
 use App\Http\Controllers\ProjectManagement\SupplierController;
 use App\Http\Controllers\ProjectManagement\TenderTypeController;
@@ -308,5 +310,75 @@ Route::middleware(['auth', 'auth.session'])
                 ->withTrashed()
                 ->middleware('permission:projects.settings.verification-items.force-delete')
                 ->name('verification-items.force-delete');
+        });
+
+        // The module's working screens (owner, 2026-12-22): Projects → Management →
+        // one list per project stage. Six lists over one table, so one controller
+        // and one permission set (`projects.management.projects.*`); every route
+        // carries its `stage` as a default, and `{project}` resolves only inside
+        // that stage (AppServiceProvider::configureRouteBindings()), so a project
+        // moved elsewhere meanwhile is a 404. The URL is `management/{stage}`, the
+        // list's route name `projects.management.{stage}`, its writes
+        // `projects.management.{stage}.{verb}`. A project is created on Upcoming only.
+        // There is no page at projects/management itself.
+        Route::prefix('management')->name('management.')->group(function (): void {
+            foreach (ProjectStage::cases() as $stage) {
+                $slug = $stage->value;
+
+                Route::get($slug, [ProjectController::class, 'index'])
+                    ->defaults('stage', $slug)
+                    ->middleware('permission:projects.management.projects.view')
+                    ->name($slug);
+
+                Route::name($slug.'.')->prefix($slug)->group(function () use ($slug, $stage): void {
+                    if ($stage === ProjectStage::initial()) {
+                        Route::post('/', [ProjectController::class, 'store'])
+                            ->defaults('stage', $slug)
+                            ->middleware('permission:projects.management.projects.create')
+                            ->name('store');
+                    }
+
+                    // Before `{project}`, so `bulk` is not read as a project id.
+                    Route::delete('bulk', [ProjectController::class, 'bulkDestroy'])
+                        ->defaults('stage', $slug)
+                        ->middleware('permission:projects.management.projects.delete')
+                        ->name('bulk-destroy');
+
+                    Route::delete('bulk/force', [ProjectController::class, 'bulkForceDelete'])
+                        ->defaults('stage', $slug)
+                        ->middleware('permission:projects.management.projects.force-delete')
+                        ->name('bulk-force-delete');
+
+                    Route::patch('bulk/stage', [ProjectController::class, 'bulkStage'])
+                        ->defaults('stage', $slug)
+                        ->middleware('permission:projects.management.projects.change-stage')
+                        ->name('bulk-stage');
+
+                    Route::put('{project}', [ProjectController::class, 'update'])
+                        ->defaults('stage', $slug)
+                        ->middleware('permission:projects.management.projects.update')
+                        ->name('update');
+
+                    Route::delete('{project}', [ProjectController::class, 'destroy'])
+                        ->defaults('stage', $slug)
+                        ->middleware('permission:projects.management.projects.delete')
+                        ->name('destroy');
+
+                    Route::patch('{project}/stage', [ProjectController::class, 'stage'])
+                        ->defaults('stage', $slug)
+                        ->middleware('permission:projects.management.projects.change-stage')
+                        ->name('stage');
+
+                    Route::put('{project}/restore', [ProjectController::class, 'restore'])
+                        ->defaults('stage', $slug)
+                        ->middleware('permission:projects.management.projects.restore')
+                        ->name('restore');
+
+                    Route::delete('{project}/force', [ProjectController::class, 'forceDelete'])
+                        ->defaults('stage', $slug)
+                        ->middleware('permission:projects.management.projects.force-delete')
+                        ->name('force-delete');
+                });
+            }
         });
     });

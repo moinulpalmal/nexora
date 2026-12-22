@@ -380,6 +380,11 @@ export default function EmployeesGuide() {
                     bn="কোনো কোম্পানি বেছে নেওয়া হয়নি। সুইচার থেকে একটি বেছে নিয়ে আবার চেষ্টা করুন।"
                 />
                 <Message
+                    text="Manages 2 projects. Give them another manager first, or deactivate this employee instead."
+                    en="The employee is the project manager of one or more projects — deleted projects count too — so they cannot be deleted, not even permanently. Give those projects another manager (Projects → Management), or make the employee Inactive."
+                    bn="কর্মচারী এক বা একাধিক প্রকল্পের প্রকল্প ম্যানেজার — মুছে ফেলা প্রকল্পও গোনা হয় — তাই তাঁকে মোছা যায় না, চিরতরেও না। ওই প্রকল্পগুলোকে অন্য ম্যানেজার দিন (Projects → Management), অথবা কর্মচারীকে Inactive করুন।"
+                />
+                <Message
                     text='No active department of this company has the code "PROD".'
                     en="An import row names a department code the selected company does not have, or one that is inactive."
                     bn="ইমপোর্টের একটি সারিতে এমন বিভাগ কোড আছে যা বেছে নেওয়া কোম্পানিতে নেই, অথবা নিষ্ক্রিয়।"

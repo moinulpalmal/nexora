@@ -48,6 +48,14 @@ interface TenderTypeRepository
     public function trashedByIds(array $ids): Collection;
 
     /**
+     * Every tender type a picker may offer, inactive ones included and ordered
+     * by name. Shaped by `TenderTypeOptionsQuery`.
+     *
+     * @return Collection<int, TenderType>
+     */
+    public function allForOptions(): Collection;
+
+    /**
      * Write a new tenderType. Group-wide: no company is stamped (§9.10).
      */
     public function create(TenderTypeData $data): TenderType;

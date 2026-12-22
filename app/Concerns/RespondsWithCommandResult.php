@@ -31,14 +31,18 @@ trait RespondsWithCommandResult
     /**
      * Flash a bulk result: the count in `$doneMessage` (a `trans_choice`
      * string with `:count`), and, when a guard kept rows back, each reason
-     * after it in one `warning`.
+     * after it in one `warning`. A write that is not a delete names its
+     * own lead (a translation key holding `:reasons`) and the replacements its
+     * `$doneMessage` needs beyond `:count`.
+     *
+     * @param  array<string, string>  $replace
      */
-    protected function respondToBulk(CommandResult $result, string $doneMessage): RedirectResponse
+    protected function respondToBulk(CommandResult $result, string $doneMessage, string $refusedLead = 'Not deleted — :reasons', array $replace = []): RedirectResponse
     {
-        $message = trans_choice($doneMessage, $result->done, ['count' => $result->done]);
+        $message = trans_choice($doneMessage, $result->done, ['count' => $result->done, ...$replace]);
 
         if ($result->refused !== []) {
-            $message .= ' '.__('Not deleted — :reasons', ['reasons' => implode(' ', $result->refused)]);
+            $message .= ' '.__($refusedLead, ['reasons' => implode(' ', $result->refused)]);
         }
 
         Inertia::flash('toast', ['type' => $result->type, 'message' => $message]);

@@ -128,6 +128,38 @@ return [
             'title_en' => 'Projects overview', 'title_bn' => 'প্রকল্পের সারসংক্ষেপ', 'status' => 'pending',
             'shots' => [],
         ],
+        // The six Management lists are one screen cut by stage (owner, 2026-12-22):
+        // one shared guide, an entry — and its screenshots — per list.
+        'projects.management.upcoming' => [
+            'route' => 'projects.management.upcoming', 'guide' => 'projects/projects', 'section' => 'projects', 'sort' => 12,
+            'title_en' => 'Projects — Upcoming', 'title_bn' => 'প্রকল্প — আসন্ন', 'status' => 'written',
+            'shots' => ['overview' => 'The Upcoming projects of an invented company', 'stage' => 'The Change stage dialog'],
+        ],
+        'projects.management.evaluation' => [
+            'route' => 'projects.management.evaluation', 'guide' => 'projects/projects', 'section' => 'projects', 'sort' => 13,
+            'title_en' => 'Projects — Evaluation', 'title_bn' => 'প্রকল্প — মূল্যায়ন', 'status' => 'written',
+            'shots' => ['overview' => 'The projects under evaluation of an invented company', 'stage' => 'The Change stage dialog'],
+        ],
+        'projects.management.running' => [
+            'route' => 'projects.management.running', 'guide' => 'projects/projects', 'section' => 'projects', 'sort' => 14,
+            'title_en' => 'Projects — Running', 'title_bn' => 'প্রকল্প — চলমান', 'status' => 'written',
+            'shots' => ['overview' => 'The running projects of an invented company', 'stage' => 'The Change stage dialog'],
+        ],
+        'projects.management.on-hold' => [
+            'route' => 'projects.management.on-hold', 'guide' => 'projects/projects', 'section' => 'projects', 'sort' => 15,
+            'title_en' => 'Projects — On Hold', 'title_bn' => 'প্রকল্প — স্থগিত', 'status' => 'written',
+            'shots' => ['overview' => 'The projects on hold of an invented company', 'stage' => 'The Change stage dialog'],
+        ],
+        'projects.management.completed' => [
+            'route' => 'projects.management.completed', 'guide' => 'projects/projects', 'section' => 'projects', 'sort' => 16,
+            'title_en' => 'Projects — Completed', 'title_bn' => 'প্রকল্প — সম্পন্ন', 'status' => 'written',
+            'shots' => ['overview' => 'The completed projects of an invented company', 'stage' => 'The Change stage dialog, which reopens a project'],
+        ],
+        'projects.management.cancelled' => [
+            'route' => 'projects.management.cancelled', 'guide' => 'projects/projects', 'section' => 'projects', 'sort' => 17,
+            'title_en' => 'Projects — Cancelled', 'title_bn' => 'প্রকল্প — বাতিল', 'status' => 'written',
+            'shots' => ['overview' => 'The cancelled projects of an invented company', 'stage' => 'The Change stage dialog, which reopens a project'],
+        ],
         'projects.settings.clients' => [
             'route' => 'projects.settings.clients.index', 'guide' => 'projects/clients', 'section' => 'projects', 'sort' => 20,
             'title_en' => 'Clients', 'title_bn' => 'ক্লায়েন্ট', 'status' => 'written',

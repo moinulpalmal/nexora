@@ -111,8 +111,8 @@ export default function CompaniesGuide() {
                         bn="কোনো কোম্পানিকে অবসরে পাঠাতে এটি সম্পাদনা করে অবস্থা Inactive করুন। তখন আর কেউ এটি বেছে নিতে পারবেন না, তবে এর রেকর্ডগুলো থেকে যাবে।"
                     />
                     <Step
-                        en="To delete several at once, tick their rows — the box in the heading ticks every row on the page — and press Delete in the bar that appears. A company that departments, employees, clients, suppliers, products, product categories or verification items belong to cannot be ticked."
-                        bn="একসাথে কয়েকটি মুছতে সারিগুলোতে টিক দিন — শিরোনামের বক্সটি পেজের সব সারিতে টিক দেয় — তারপর যে বারটি দেখা যায় তাতে Delete চাপুন। যে কোম্পানির অধীনে বিভাগ, কর্মচারী, ক্লায়েন্ট, সরবরাহকারী, পণ্য, পণ্যের শ্রেণি বা যাচাইয়ের বিষয় আছে সেটিতে টিক দেওয়া যায় না।"
+                        en="To delete several at once, tick their rows — the box in the heading ticks every row on the page — and press Delete in the bar that appears. A company that projects, departments, employees, clients, suppliers, products, product categories or verification items belong to cannot be ticked."
+                        bn="একসাথে কয়েকটি মুছতে সারিগুলোতে টিক দিন — শিরোনামের বক্সটি পেজের সব সারিতে টিক দেয় — তারপর যে বারটি দেখা যায় তাতে Delete চাপুন। যে কোম্পানির অধীনে প্রকল্প, বিভাগ, কর্মচারী, ক্লায়েন্ট, সরবরাহকারী, পণ্য, পণ্যের শ্রেণি বা যাচাইয়ের বিষয় আছে সেটিতে টিক দেওয়া যায় না।"
                     />
                     <Step
                         en="A deleted company waits on the Deleted tab, where it can be restored or deleted for good — one at a time, or ticked together and removed with Delete permanently."
@@ -160,8 +160,8 @@ export default function CompaniesGuide() {
                 />
                 <Bullets>
                     <Bullet
-                        en="The delete button is disabled while any department, employee, client, supplier, product, product category or verification item belongs to the company; point at it to read why."
-                        bn="কোম্পানির অধীনে কোনো বিভাগ, কর্মচারী, ক্লায়েন্ট, সরবরাহকারী, পণ্য, পণ্যের শ্রেণি বা যাচাইয়ের বিষয় থাকলে মোছার বোতাম বন্ধ থাকে; কারণ জানতে এর ওপর মাউস রাখুন।"
+                        en="The delete button is disabled while any project, department, employee, client, supplier, product, product category or verification item belongs to the company; point at it to read why."
+                        bn="কোম্পানির অধীনে কোনো প্রকল্প, বিভাগ, কর্মচারী, ক্লায়েন্ট, সরবরাহকারী, পণ্য, পণ্যের শ্রেণি বা যাচাইয়ের বিষয় থাকলে মোছার বোতাম বন্ধ থাকে; কারণ জানতে এর ওপর মাউস রাখুন।"
                     />
                 </Bullets>
                 <ListBasics deletedTab />
@@ -182,6 +182,11 @@ export default function CompaniesGuide() {
                     text='The short code "ATL" is already taken.'
                     en="Another company uses this short code. Choose another."
                     bn="অন্য কোনো কোম্পানি এই সংক্ষিপ্ত কোড ব্যবহার করছে। অন্যটি বেছে নিন।"
+                />
+                <Message
+                    text="2 projects belong to this company. Deactivate the company instead, or delete them for good first."
+                    en="The same rule for Projects → Management projects, checked first because a project holds a client and an employee — deleted projects count too."
+                    bn="Projects → Management-এর প্রকল্পের জন্যও একই নিয়ম, এটি আগে যাচাই হয় কারণ একটি প্রকল্প ক্লায়েন্ট ও কর্মচারী ধরে রাখে — মুছে ফেলা প্রকল্পও গোনা হয়।"
                 />
                 <Message
                     text="3 departments belong to this company. Deactivate the company instead, or delete them for good first."

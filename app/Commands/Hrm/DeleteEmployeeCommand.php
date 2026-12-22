@@ -11,7 +11,9 @@ use Illuminate\Support\Facades\DB;
  * Soft delete: the employee moves to Deleted, keeps their code and email
  * reserved, and their account stops signing in.
  *
- * Refused when that account may not be closed ({@see EmployeeAccountGuard}).
+ * Refused while a project names them as its manager
+ * ({@see EmployeeDeletionGuard}), and when that account may not be closed
+ * ({@see EmployeeAccountGuard}).
  */
 class DeleteEmployeeCommand
 {
@@ -19,11 +21,12 @@ class DeleteEmployeeCommand
         private readonly EmployeeRepository $employees,
         private readonly EmployeeAccount $account,
         private readonly EmployeeAccountGuard $guard,
+        private readonly EmployeeDeletionGuard $deletionGuard,
     ) {}
 
     public function handle(Employee $employee): CommandResult
     {
-        $blocker = $this->guard->blocker($employee, false);
+        $blocker = $this->deletionGuard->blocker($employee) ?? $this->guard->blocker($employee, false);
 
         if ($blocker !== null) {
             return CommandResult::refused($blocker);

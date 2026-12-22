@@ -13,17 +13,25 @@ use App\Services\Admin\AuditRecorder;
  * a force delete, so {@see AuditRecorder} writes the row (ARCHITECTURE.md
  * §9.3).
  *
- * Nothing references the table yet, so there is no deletion guard (§9.14).
+ * Refused while a project names it, deleted projects included
+ * ({@see TenderTypeDeletionGuard}).
  */
 class ForceDeleteTenderTypeCommand
 {
     public function __construct(
         private readonly TenderTypeRepository $tenderTypes,
         private readonly AuditRecorder $audits,
+        private readonly TenderTypeDeletionGuard $guard,
     ) {}
 
     public function handle(TenderType $tenderType): CommandResult
     {
+        $blocker = $this->guard->blocker($tenderType);
+
+        if ($blocker !== null) {
+            return CommandResult::refused($blocker);
+        }
+
         $this->audits->record($tenderType, AuditEvent::ForceDeleted, [
             'code' => $tenderType->code,
             'name' => $tenderType->name,
