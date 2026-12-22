@@ -44,9 +44,31 @@ invoices ([§7](#7-links-to-other-modules)).
 **Every list built so far is a setup list under Settings** (owner, 2026-11-04). Settings is a row that
 opens its links in the sidebar and has no page of its own, so `/projects/settings` is a 404, and the
 old addresses (`/projects/clients` and so on) are gone, with no redirects. Overview stays directly
-under Projects. A new setup list goes under Settings; the working screens to come (projects, tasks,
-timesheets) go beside it. The permissions were renamed by a migration, so what a role already holds is
+under Projects. A new setup list goes under Settings; the working screens to come go under
+**Management** (below). The permissions were renamed by a migration, so what a role already holds is
 kept ([ARCHITECTURE §6.2](../ARCHITECTURE.md#62-routes-and-permissions)).
+
+### Management (agreed 2026-12-22, nothing built yet)
+
+*(owner, 2026-12-22)* **Projects → Management** is the second section of the module, beside Settings: where
+Settings holds the reference data a project manager sets up once, Management holds the records they create
+and run. Like Settings it is a sidebar row that opens its links and has no page of its own; its URL is
+`projects/management/`, its route and permission names `projects.management.{resource}.{action}`, its
+pages `pages/projects/management/*`. It reverses the 2026-11-04 rule that a working screen stays beside
+Settings. The planned links, none built yet — each arrives as its own slice and adds its own section here:
+
+| Link | What it will be |
+| --- | --- |
+| Projects | A client project from contract to completion, carrying the `ProjectStage` lifecycle |
+| Milestones | The dated deliverables of a project |
+| Tasks | The work items under a milestone |
+| Members | The employees on a project, each with a per-contract billing rate |
+| Timesheets | Hours worked against a project, submitted and approved (ARCHITECTURE §9.11) |
+| Billing Requests | What Projects raises for Accounting to invoice (ARCHITECTURE §9.12) |
+
+Until the first of them lands there is no Management route, permission or menu row: the parent row is hidden
+while none of its links is visible, exactly as Settings is. `RbacTest` already accepts the
+`projects.management.` names.
 
 **Every record belongs to a company** ([ARCHITECTURE §9.10](../ARCHITECTURE.md#910-multi-company)).
 A user works in one selected company at a time and sees only that company's projects.

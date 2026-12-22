@@ -174,8 +174,9 @@ routes/
   training.php                the in-app manual (ungated)
   projects.php, accounting.php, hrm.php   the ERP modules (🧪 POC: an overview each; projects.php
                               also, under projects/settings/, clients, product categories, products, suppliers, supplier categories, tender types, units, certification categories,
-                              certifications, verification items; hrm.php also departments, designations, employees and
-                              their imports)
+                              certifications, verification items, and a projects/management/ group
+                              agreed (§5, §6.2) but not yet present; hrm.php also departments,
+                              designations, employees and their imports)
   channels.php                private broadcast channels
 tests/
   Feature/                    root: apparatus tests (Listable, EnumRegistry, PasswordPolicy, …)
@@ -321,6 +322,10 @@ that do.
 restorable in the Product Categories shape, **with no code** (name, description, status only), no
 import and no starter set; what will use an item is still the owner's to name, so it has no
 deletion guard yet.
+**Projects has two sections** (§6.2): **Settings**, the setup lists above, and **Management**
+(owner, 2026-12-22), where the working screens go — agreed to hold **Projects, Milestones, Tasks,
+Members, Timesheets and Billing Requests**, none built yet. Management is Projects' section alone for
+now; it reverses the 2026-11-04 rule that a working screen sits beside Settings.
 The module stays 🧪 while its overview still shows sample data; the sidebar group is already a
 list of links, each behind its own `useCan`. Reference:
 [`documentation/projects.md`](documentation/projects.md).
@@ -384,13 +389,23 @@ Create files with `php artisan make:* --no-interaction`.
 - **Permission names are `{module}.{resource}.{action}`, kebab-case** — `admin.users.reset-password`.
   The format is enforced by `RbacTest`.
 - URL segments are kebab-case plurals (`admin/audit-logs`, `admin/sent-mails`).
-- **A module's setup lists may sit under a `settings` level** (owner, 2026-11-04; Projects so far):
-  the menu reads Projects → Settings → Clients, the URL `projects/settings/clients`, the route name
-  `projects.settings.clients.index`, the permission `projects.settings.clients.view`. `settings` is
-  the one optional extra segment `RbacTest` allows; the resource of such a permission is
-  `settings.clients` (`PermissionDescriptions::resourceOf()`). Classes stay one level deep in the
-  module folder ([§4](#4-the-organizing-rule)). Settings has no page of its own, and a working screen
-  (projects, tasks, timesheets) stays beside it, not in it.
+- **A module may group its screens under a named section** (`settings` owner, 2026-11-04;
+  `management` owner, 2026-12-22; Projects is the only module that uses either so far). The
+  vocabulary is a **closed allow-list** — `settings` (setup lists) and `management` (working
+  screens) — and `RbacTest` (`PERMISSION_NAME_PATTERN`) is the one place that enforces it. A section
+  is a sidebar parent row, a URL segment, a route-name segment and a permission segment: the menu
+  reads Projects → Settings → Clients, the URL `projects/settings/clients`, the route name
+  `projects.settings.clients.index`, the permission `projects.settings.clients.view`; likewise
+  Projects → Management → Projects is `projects/management/projects`,
+  `projects.management.projects.index`, `projects.management.projects.view`. The resource of such a
+  permission is `settings.clients` / `management.projects` (`PermissionDescriptions::resourceOf()`);
+  the page is `pages/projects/management/projects/index.tsx` ([§6.4](#64-frontend-pages)). Classes
+  stay one level deep in the module folder ([§4](#4-the-organizing-rule)). **A section has no page of
+  its own**, and a module has at most one segment of this kind per permission. **Settings holds setup
+  lists, Management holds the working screens**: the 2026-11-04 rule that a working screen "stays
+  beside Settings, not in it" is superseded (owner, 2026-12-22). **Management is Projects' section
+  alone for now**; another module adopting it, or a third section name, needs the owner's word, an
+  entry in the allow-list and an edit here.
 
 ### 6.3 Database
 
@@ -484,7 +499,8 @@ only when `useCan('{module}.{resource}.view')` passes, and an empty group is not
 link is convenience, not authorization.** A group's item may be a **parent row** (`NavParent`,
 Projects → Settings, owner, 2026-11-04): it links nowhere, opens its links under it and is hidden
 when none of them are visible. Its open state shares the groups' set and cookie under the key
-`Projects/Settings`. `SidebarMenuSub` is `display: none` in the icon rail, so `NavMain` draws a
+`Projects/Settings`; Projects → Management (owner, 2026-12-22, [§6.2](#62-routes-and-permissions)) is
+the second parent row, keyed `Projects/Management`, and arrives with its first screen. `SidebarMenuSub` is `display: none` in the icon rail, so `NavMain` draws a
 parent's links flat there. The one exception is **Training** (Platform, under
 Dashboard), which has no `useCan` because the manual is open to everyone. The header's **?**
 (`TrainingHelpButton`, beside the bell in `app-sidebar-header.tsx`) is not a nav item; it renders only
@@ -981,6 +997,8 @@ Edit this file **in the same change** when:
 | Route file added, prefix or naming changed | §5, §6.2 |
 | Naming/placement convention established or altered | §6 |
 | Cross-cutting mechanism chosen or changed (RBAC, audit, mail, theme, notifications) | §9 |
+| A module's named sections change (the §6.2 allow-list: `settings`, `management`) | §6.2, §5, §8.3 |
+| The way agents are split across a change, or the orchestrator-only file list | §16 |
 | Architecture-shaping dependency added, removed or upgraded | §2 |
 | Layout resolution in `app.tsx` changes | §8.1 |
 | A UI standard changes (lists, dialogs, toasts, forms) | §8 |
@@ -1053,3 +1071,45 @@ updated in the same change as the code they describe ([§10](#10-adding-a-featur
 **TBD** — Nexora's deployment architecture will differ from compozit's `deploy/` supervisor and has
 not been chosen (owner, 2026-10-26). The processes a deployment must run are listed in
 [`documentation/setup-and-deployment.md`](documentation/setup-and-deployment.md).
+
+## 16. Parallel agent work
+
+*(owner, 2026-12-22)* A change that spans many layers may be split across sub-agents to finish
+sooner. This section is the playbook, so the split is the same every time. **A split is worth it only
+when the shape is already decided** — the names, the columns, the permissions — and the pieces share no
+file. A structural or convention change (like adding a section, §6.2) is serial work; do not fan it out.
+
+**1. Fan out read-only first.** `Explore` agents gather facts — where a pattern lives, every caller of
+a symbol, what a sibling screen does — and report conclusions, not file dumps. They write nothing.
+Run independent searches in one turn.
+
+**2. The orchestrator owns the shared files.** Only the orchestrating agent writes these, and never two
+agents at once, because every new surface registers in them:
+
+| File | Why it is shared |
+| --- | --- |
+| `ARCHITECTURE.md` and `documentation/{module}.md` | one voice; the sync hooks read them |
+| `database/seeders/Admin/RolePermissionSeeder.php` (`CATALOGUE`) and `Services/Admin/PermissionDescriptions.php` | every permission, in one catalogue |
+| `Enums/EnumRegistry.php` and `app/Providers/RepositoryServiceProvider.php` | every enum, every repository binding |
+| `Providers/AppServiceProvider.php` (`MORPH_MAP`) | every audited model's alias |
+| `config/training.php` | every screen's guide entry |
+| `resources/js/components/app-sidebar.tsx` | every link |
+| `routes/*.php` | every route |
+
+**3. Layers that split safely**, one agent each, once the registries above exist: migration + model;
+repository interface and Eloquent class with `tests/Feature/Repositories/{Module}/`; commands, the
+deletion guard and `tests/Unit/Commands/{Module}/`; queries and `Http/Resources`; the page and its
+form dialog; the English and the Bangla guides. A brief names the **exact files that agent may write**
+and the sibling it copies (`Department` for a company-scoped table, `Designation` for a group-wide one).
+
+**4. Order.** Registries first (so the agents' code resolves) → the per-layer agents in parallel →
+routes and sidebar → documentation and guides **last**. The `docs-sync` Stop hook reads the working
+tree and `architecture-sync` fires on each edit, so documentation landing last clears both.
+
+**5. Every agent is told to use Serena** for code retrieval and editing (CLAUDE.md), and not to run
+the full suite. **Generated output is nobody's to write**: `resources/js/actions|routes|wayfinder` and
+`lib/enums.ts` are regenerated (`wayfinder:generate`, `enums:sync`) by the orchestrator.
+
+**6. Verification is the orchestrator's.** One `composer ci:check` after the merge, and
+`php artisan training:gaps` — not one per agent. An agent's report is a claim, not proof: read the
+diff before relying on it.

@@ -8,6 +8,14 @@ use Database\Seeders\Admin\RolePermissionSeeder;
 use Database\Seeders\Admin\SuperAdminSeeder;
 use Illuminate\Foundation\Http\Kernel;
 
+/*
+ * module.resource.action, kebab-case, with one optional named section between
+ * the module and the resource. The section vocabulary is a closed allow-list —
+ * `settings` (setup lists) and `management` (working screens) — recorded in
+ * ARCHITECTURE.md §6.2; a new section is an owner decision and an edit here.
+ */
+const PERMISSION_NAME_PATTERN = '/^[a-z0-9]+(?:-[a-z0-9]+)*(?:\.(?:settings|management))?(?:\.[a-z0-9]+(?:-[a-z0-9]+)*){2}$/';
+
 test('the models bound by spatie are the application models', function () {
     expect(config('permission.models.role'))->toBe(Role::class)
         ->and(config('permission.models.permission'))->toBe(Permission::class);
@@ -28,9 +36,16 @@ test('the seeder creates the catalogue and is idempotent', function () {
         ->and(Role::count())->toBe($roles);
 });
 
-test('every catalogued permission name reads module.resource.action in kebab case, with an optional settings segment', function (string $name) {
-    expect($name)->toMatch('/^[a-z0-9]+(?:-[a-z0-9]+)*(?:\.settings)?(?:\.[a-z0-9]+(?:-[a-z0-9]+)*){2}$/');
+test('every catalogued permission name reads module.resource.action in kebab case, with an optional section segment (settings or management)', function (string $name) {
+    expect($name)->toMatch(PERMISSION_NAME_PATTERN);
 })->with(fn () => RolePermissionSeeder::names());
+
+test('the permission grammar accepts the management section and refuses an unlisted one', function () {
+    expect('projects.management.projects.view')->toMatch(PERMISSION_NAME_PATTERN)
+        ->and('projects.settings.clients.view')->toMatch(PERMISSION_NAME_PATTERN)
+        ->and('projects.stuff.projects.view')->not->toMatch(PERMISSION_NAME_PATTERN)
+        ->and('projects.management.settings.projects.view')->not->toMatch(PERMISSION_NAME_PATTERN);
+});
 
 test('super-admin holds the whole catalogue', function () {
     $this->seed(RolePermissionSeeder::class);
