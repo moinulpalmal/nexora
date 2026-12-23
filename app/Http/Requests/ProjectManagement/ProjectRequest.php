@@ -74,6 +74,11 @@ class ProjectRequest extends FormRequest
                     ->whereNull('deleted_at')
                     ->where($activeOrCurrent($current?->tender_type_id)),
             ],
+            // The three tender fields are required once a tender type is chosen
+            // (owner, 2026-12-23); 0 records that no security was asked for.
+            'tender_security_amount' => ['nullable', 'required_with:tender_type_id', 'numeric', 'min:0', 'max:9999999999999.99', 'decimal:0,2'],
+            'tender_submission_at' => ['nullable', 'required_with:tender_type_id', 'date_format:Y-m-d\TH:i'],
+            'tender_description' => ['nullable', 'required_with:tender_type_id', 'string', 'max:5000'],
             'manager_employee_id' => [
                 'required',
                 'integer',
@@ -105,6 +110,11 @@ class ProjectRequest extends FormRequest
         return [
             'client_id.exists' => __('Choose an active client of this company.'),
             'tender_type_id.exists' => __('Choose an active tender type.'),
+            'tender_security_amount.required_with' => __('Enter the tender security amount, because a tender type is chosen. Enter 0 if none was asked for.'),
+            'tender_security_amount.decimal' => __('The tender security amount takes at most two decimal places.'),
+            'tender_submission_at.required_with' => __('Enter the tender submission date and time, because a tender type is chosen.'),
+            'tender_submission_at.date_format' => __('Enter the tender submission as a date and a time.'),
+            'tender_description.required_with' => __('Enter the tender description, because a tender type is chosen.'),
             'manager_employee_id.exists' => __('Choose an active employee of this company.'),
             'currency.in' => __('Choose one of the listed currencies.'),
             'end_date.after_or_equal' => __('The end date cannot be before the start date.'),
@@ -122,6 +132,9 @@ class ProjectRequest extends FormRequest
         return [
             'client_id' => __('client'),
             'tender_type_id' => __('tender type'),
+            'tender_security_amount' => __('tender security amount'),
+            'tender_submission_at' => __('tender submission date'),
+            'tender_description' => __('tender description'),
             'manager_employee_id' => __('project manager'),
             'billing_method' => __('billing method'),
             'start_date' => __('start date'),
@@ -145,6 +158,9 @@ class ProjectRequest extends FormRequest
             billing_method: ProjectBillingMethod::from($this->string('billing_method')->value()),
             currency: $this->string('currency')->value(),
             tender_type_id: $this->filled('tender_type_id') ? $this->integer('tender_type_id') : null,
+            tender_security_amount: $optional('tender_security_amount'),
+            tender_submission_at: $optional('tender_submission_at'),
+            tender_description: $optional('tender_description'),
             start_date: $optional('start_date'),
             end_date: $optional('end_date'),
             budget: $optional('budget'),

@@ -31,6 +31,11 @@ class EloquentProjectRepository implements ProjectRepository
             ->withQueryString();
     }
 
+    public function loadDetails(Project $project): Project
+    {
+        return $project->load(['client', 'tenderType', 'manager.designation', 'insertedBy', 'lastUpdatedBy']);
+    }
+
     public function tabCounts(ProjectStage $stage): array
     {
         return [

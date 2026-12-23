@@ -160,6 +160,38 @@ return [
             'title_en' => 'Projects — Cancelled', 'title_bn' => 'প্রকল্প — বাতিল', 'status' => 'written',
             'shots' => ['overview' => 'The cancelled projects of an invented company', 'stage' => 'The Change stage dialog, which reopens a project'],
         ],
+        // The Project Details page (owner, 2026-12-23): one guide, an entry per
+        // stage because each stage has its own route.
+        'projects.management.upcoming.show' => [
+            'route' => 'projects.management.upcoming.show', 'guide' => 'projects/project-details', 'section' => 'projects', 'sort' => 18,
+            'title_en' => 'Project details — Upcoming', 'title_bn' => 'প্রকল্পের বিবরণ — আসন্ন', 'status' => 'written',
+            'shots' => ['overview' => 'The details page of an invented upcoming project'],
+        ],
+        'projects.management.evaluation.show' => [
+            'route' => 'projects.management.evaluation.show', 'guide' => 'projects/project-details', 'section' => 'projects', 'sort' => 18,
+            'title_en' => 'Project details — Evaluation', 'title_bn' => 'প্রকল্পের বিবরণ — মূল্যায়ন', 'status' => 'written',
+            'shots' => ['overview' => 'The details page of an invented evaluation project'],
+        ],
+        'projects.management.running.show' => [
+            'route' => 'projects.management.running.show', 'guide' => 'projects/project-details', 'section' => 'projects', 'sort' => 18,
+            'title_en' => 'Project details — Running', 'title_bn' => 'প্রকল্পের বিবরণ — চলমান', 'status' => 'written',
+            'shots' => ['overview' => 'The details page of an invented running project'],
+        ],
+        'projects.management.on-hold.show' => [
+            'route' => 'projects.management.on-hold.show', 'guide' => 'projects/project-details', 'section' => 'projects', 'sort' => 18,
+            'title_en' => 'Project details — On Hold', 'title_bn' => 'প্রকল্পের বিবরণ — স্থগিত', 'status' => 'written',
+            'shots' => ['overview' => 'The details page of an invented on hold project'],
+        ],
+        'projects.management.completed.show' => [
+            'route' => 'projects.management.completed.show', 'guide' => 'projects/project-details', 'section' => 'projects', 'sort' => 18,
+            'title_en' => 'Project details — Completed', 'title_bn' => 'প্রকল্পের বিবরণ — সম্পন্ন', 'status' => 'written',
+            'shots' => ['overview' => 'The details page of an invented completed project'],
+        ],
+        'projects.management.cancelled.show' => [
+            'route' => 'projects.management.cancelled.show', 'guide' => 'projects/project-details', 'section' => 'projects', 'sort' => 18,
+            'title_en' => 'Project details — Cancelled', 'title_bn' => 'প্রকল্পের বিবরণ — বাতিল', 'status' => 'written',
+            'shots' => ['overview' => 'The details page of an invented cancelled project'],
+        ],
         'projects.settings.clients' => [
             'route' => 'projects.settings.clients.index', 'guide' => 'projects/clients', 'section' => 'projects', 'sort' => 20,
             'title_en' => 'Clients', 'title_bn' => 'ক্লায়েন্ট', 'status' => 'written',

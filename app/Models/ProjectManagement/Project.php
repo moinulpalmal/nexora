@@ -12,6 +12,7 @@ use App\Enums\ProjectManagement\ProjectBillingMethod;
 use App\Enums\ProjectManagement\ProjectStage;
 use App\Enums\RecordStatus;
 use App\Models\Hrm\Employee;
+use App\Models\User;
 use App\Observers\ActorObserver;
 use Database\Factories\ProjectManagement\ProjectFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -43,6 +44,9 @@ use Illuminate\Support\Carbon;
  * @property string $name
  * @property int $client_id
  * @property int|null $tender_type_id
+ * @property string|null $tender_security_amount In the project's currency.
+ * @property Carbon|null $tender_submission_at A wall-clock value, no time zone.
+ * @property string|null $tender_description
  * @property int $manager_employee_id
  * @property ProjectBillingMethod $billing_method
  * @property string $currency
@@ -60,8 +64,10 @@ use Illuminate\Support\Carbon;
  * @property-read Client $client
  * @property-read TenderType|null $tenderType
  * @property-read Employee $manager
+ * @property-read User|null $insertedBy
+ * @property-read User|null $lastUpdatedBy
  */
-#[Fillable(['name', 'client_id', 'tender_type_id', 'manager_employee_id', 'billing_method', 'currency', 'start_date', 'end_date', 'budget', 'description', 'status'])]
+#[Fillable(['name', 'client_id', 'tender_type_id', 'tender_security_amount', 'tender_submission_at', 'tender_description', 'manager_employee_id', 'billing_method', 'currency', 'start_date', 'end_date', 'budget', 'description', 'status'])]
 #[ObservedBy(ActorObserver::class)]
 class Project extends Model implements Auditable
 {
@@ -91,7 +97,7 @@ class Project extends Model implements Auditable
      *
      * @var list<string>
      */
-    public const array SORTABLE = ['code', 'name', 'start_date', 'end_date', 'budget', 'created_at'];
+    public const array SORTABLE = ['code', 'name', 'tender_submission_at', 'start_date', 'end_date', 'budget', 'created_at'];
 
     /**
      * Get the attributes that should be cast.
@@ -106,6 +112,8 @@ class Project extends Model implements Auditable
             'start_date' => 'date',
             'end_date' => 'date',
             'budget' => 'decimal:2',
+            'tender_security_amount' => 'decimal:2',
+            'tender_submission_at' => 'datetime',
         ];
     }
 
@@ -148,5 +156,23 @@ class Project extends Model implements Auditable
     public function manager(): BelongsTo
     {
         return $this->belongsTo(Employee::class, 'manager_employee_id')->withoutGlobalScope('company')->withTrashed();
+    }
+
+    /**
+     * Who created the row; a deleted account still names its work.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function insertedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'inserted_by')->withTrashed();
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function lastUpdatedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'last_updated_by')->withTrashed();
     }
 }

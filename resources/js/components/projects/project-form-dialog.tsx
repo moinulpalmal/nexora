@@ -43,6 +43,108 @@ function choosable(options: ProjectPickerOption[], current?: number | null) {
 }
 
 /**
+ * The tender type and the three fields it makes required (owner, 2026-12-23).
+ * A component of its own, inside the keyed `<Form>`, so the chosen type starts
+ * afresh whenever the form does ("Save & add another").
+ */
+function TenderFields({
+    project,
+    tenderTypes,
+    errors,
+}: {
+    project?: ProjectListItem;
+    tenderTypes: ProjectPickerOption[];
+    errors: Record<string, string>;
+}) {
+    const [tenderTypeId, setTenderTypeId] = useState<string | number | null>(
+        project?.tender_type_id ?? null,
+    );
+    const required = tenderTypeId !== null && tenderTypeId !== '';
+    const hint = required ? 'Required with a tender type.' : 'Optional.';
+
+    return (
+        <>
+            <div className="field-wide grid content-start gap-1.5">
+                <Label htmlFor="tender_type_id">Tender type</Label>
+                <Combobox
+                    id="tender_type_id"
+                    name="tender_type_id"
+                    defaultValue={project?.tender_type_id ?? undefined}
+                    options={choosable(tenderTypes, project?.tender_type_id)}
+                    onChange={setTenderTypeId}
+                    aria-invalid={Boolean(errors.tender_type_id)}
+                    data-test="project-tender-type"
+                />
+                <p className="text-xs text-base-content/60">
+                    How the project was procured. Optional; choosing one makes
+                    the three tender fields required.
+                </p>
+                <InputError message={errors.tender_type_id} />
+            </div>
+
+            <div className="grid content-start gap-1.5">
+                <Label htmlFor="tender_security_amount">
+                    Tender security amount
+                </Label>
+                <Input
+                    id="tender_security_amount"
+                    name="tender_security_amount"
+                    type="number"
+                    inputMode="decimal"
+                    min={0}
+                    step="0.01"
+                    required={required}
+                    defaultValue={project?.tender_security_amount ?? ''}
+                    placeholder="0.00"
+                    aria-invalid={Boolean(errors.tender_security_amount)}
+                />
+                <p className="text-xs text-base-content/60">
+                    In the project's currency; 0 if none was asked for. {hint}
+                </p>
+                <InputError message={errors.tender_security_amount} />
+            </div>
+
+            <div className="grid content-start gap-1.5">
+                <Label htmlFor="tender_submission_at">
+                    Tender submission date
+                </Label>
+                <Input
+                    id="tender_submission_at"
+                    name="tender_submission_at"
+                    type="datetime-local"
+                    required={required}
+                    defaultValue={project?.tender_submission_at ?? ''}
+                    aria-invalid={Boolean(errors.tender_submission_at)}
+                />
+                <p className="text-xs text-base-content/60">
+                    Date and time, kept exactly as typed. {hint}
+                </p>
+                <InputError message={errors.tender_submission_at} />
+            </div>
+
+            <div className="field-wide grid content-start gap-1.5">
+                <Label htmlFor="tender_description">Tender description</Label>
+                <textarea
+                    id="tender_description"
+                    name="tender_description"
+                    required={required}
+                    defaultValue={project?.tender_description ?? ''}
+                    rows={3}
+                    maxLength={5000}
+                    className={cn(
+                        'textarea w-full',
+                        errors.tender_description && 'textarea-error',
+                    )}
+                    aria-invalid={Boolean(errors.tender_description)}
+                />
+                <p className="text-xs text-base-content/60">{hint}</p>
+                <InputError message={errors.tender_description} />
+            </div>
+        </>
+    );
+}
+
+/**
  * Create or edit a project — the form-modal standard in ARCHITECTURE.md §8.10.
  * Shared by the six Management stage lists, but only Upcoming offers *create*.
  *
@@ -199,32 +301,11 @@ export default function ProjectFormDialog({
                                     />
                                 </div>
 
-                                <div className="grid content-start gap-1.5">
-                                    <Label htmlFor="tender_type_id">
-                                        Tender type
-                                    </Label>
-                                    <Combobox
-                                        id="tender_type_id"
-                                        name="tender_type_id"
-                                        defaultValue={
-                                            project?.tender_type_id ?? undefined
-                                        }
-                                        options={choosable(
-                                            tenderTypes,
-                                            project?.tender_type_id,
-                                        )}
-                                        aria-invalid={Boolean(
-                                            errors.tender_type_id,
-                                        )}
-                                        data-test="project-tender-type"
-                                    />
-                                    <p className="text-xs text-base-content/60">
-                                        How the project was procured. Optional.
-                                    </p>
-                                    <InputError
-                                        message={errors.tender_type_id}
-                                    />
-                                </div>
+                                <TenderFields
+                                    project={project}
+                                    tenderTypes={tenderTypes}
+                                    errors={errors}
+                                />
 
                                 <div className="grid content-start gap-1.5">
                                     <Label htmlFor="billing_method">

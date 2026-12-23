@@ -13,7 +13,10 @@ use App\Http\Controllers\ProjectManagement\SupplierController;
 use App\Http\Controllers\ProjectManagement\TenderTypeController;
 use App\Http\Controllers\ProjectManagement\UnitController;
 use App\Http\Controllers\ProjectManagement\VerificationItemController;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
 
 /*
 |--------------------------------------------------------------------------
@@ -353,6 +356,28 @@ Route::middleware(['auth', 'auth.session'])
                         ->defaults('stage', $slug)
                         ->middleware('permission:projects.management.projects.change-stage')
                         ->name('bulk-stage');
+
+                    // The Project Details page. It finds a project in any stage
+                    // and forwards to its current one; a project that cannot be
+                    // shown at all sends the visitor to this stage's list.
+                    Route::get('{project}', [ProjectController::class, 'show'])
+                        ->defaults('stage', $slug)
+                        ->whereNumber('project')
+                        ->middleware('permission:projects.management.projects.view')
+                        ->missing(function (Request $request) use ($slug): RedirectResponse {
+                            // This runs before the Inertia middleware, so a toast
+                            // already on its way ("Now working in …", "Project
+                            // permanently deleted.") has to be flashed again here.
+                            $flashed = Inertia::getFlashed($request);
+
+                            Inertia::flash($flashed !== [] ? $flashed : ['toast' => [
+                                'type' => 'warning',
+                                'message' => __('That project was not found in the company you are working in.'),
+                            ]]);
+
+                            return to_route("projects.management.{$slug}");
+                        })
+                        ->name('show');
 
                     Route::put('{project}', [ProjectController::class, 'update'])
                         ->defaults('stage', $slug)

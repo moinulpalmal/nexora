@@ -134,8 +134,8 @@ serves all six lists, fed the stage by the route.
 - **Fields:** a generated **project number**, a **name**, a **client** (this company's, active), a
   **project manager** (an active employee of this company), an optional **tender type**, a **billing
   method** ([`ProjectBillingMethod`](#billing-method) — milestone or time and materials), a **currency**,
-  optional **start and end dates**, an optional **budget**, a **description** and the Active/Inactive
-  **status**. Required: name, client, manager, billing method and currency. The end date cannot be before
+  optional **start and end dates**, an optional **budget**, a **description**, the Active/Inactive
+  **status** and the [tender fields](#tender-fields). Required: name, client, manager, billing method and currency. The end date cannot be before
   the start date; the budget takes at most two decimals.
 - **The number** is `{COMPANY short code}-PRJ-{YYYY}-{0001}`, for example `ATL-PRJ-2027-0001`: made when
   the project is saved, never edited, unique across the whole table, counting up per company and per
@@ -159,12 +159,13 @@ serves all six lists, fed the stage by the route.
 - **Routes:** the list of each stage is `projects.management.{stage}` at `projects/management/{stage}`
   (`on-hold` is the URL segment of On Hold); its writes are `projects.management.{stage}.update`,
   `.destroy`, `.stage`, `.bulk-stage`, `.restore`, `.force-delete`, `.bulk-destroy` and
-  `.bulk-force-delete`, plus `.store` on `upcoming` only. **A project reached from another stage's route
-  is a 404** — `{project}` is bound inside the route's stage
+  `.bulk-force-delete`, plus `.store` on `upcoming` only, and `.show`, the [details page](#project-details-page).
+  **A write reached from another stage's route is a 404** — `{project}` is bound inside the route's stage
   (`AppServiceProvider::configureRouteBindings()`), so a project someone else moved meanwhile cannot be
   edited by a stale page ([ARCHITECTURE §6.2](../ARCHITECTURE.md#62-routes-and-permissions)).
 - **Each list** filters by number (starts with), name (contains), client, manager, billing method and
-  status, and sorts by number, name, start date, end date, budget and created date; it has the
+  status, and sorts by number, name, start date, end date, budget and created date (Upcoming and Evaluation
+  also by tender submission); the number and name open the [details page](#project-details-page). It has the
   Active/Deleted tabs and bulk actions as Clients. The stage is the list, not a filter.
 - **What a project holds** (guards, [ARCHITECTURE §9.14](../ARCHITECTURE.md#914-master-data-and-deletion-guards)):
   `client_id`, `tender_type_id` and `manager_employee_id` restrict on delete, and `ClientDeletionGuard`,
@@ -175,9 +176,55 @@ serves all six lists, fed the stage by the route.
   Management slices and are not built.
 
 Tests: `tests/Feature/ProjectManagement/ProjectTest.php` (access, each stage's list, scoping, the
-generated number, validation, stage changes and the reopen rule, delete/restore/bulk, and the three
-deletion guards), `tests/Unit/Commands/ProjectManagement/ProjectCommandsTest.php` (the rules against
+generated number, validation, the tender fields, the details page, stage changes and the reopen rule,
+delete/restore/bulk, and the three deletion guards), `tests/Unit/Commands/ProjectManagement/ProjectCommandsTest.php` (the rules against
 doubles) and `tests/Feature/Repositories/ProjectManagement/ProjectRepositoryTest.php`.
+
+#### Tender fields
+
+*(owner, 2026-12-23)* Three columns on `projects` beside the tender type, all nullable:
+
+| Field | Column | Rule |
+| --- | --- | --- |
+| Tender security amount | `tender_security_amount` `decimal(15,2)` | The security deposited with the bid, **in the project's currency**. At least 0, two decimals. **0 records that none was asked for.** |
+| Tender submission date | `tender_submission_at` `dateTime` | A date **and time**, past dates allowed, **not** checked against the start date. A wall-clock value: stored and shown exactly as typed, never converted between time zones. |
+| Tender description | `tender_description` `text` | Up to 5,000 characters. |
+
+- **All three are required when a tender type is chosen** and optional without one (`required_with`).
+  Without a tender type any values entered are kept.
+- A project saved before these fields existed is left as it is — it still changes stage — and the **next
+  edit** asks for all three.
+- The form places them directly under *Tender type* and marks them required as soon as a type is chosen.
+- **Upcoming** and **Evaluation** carry a sortable *Tender submission* column; the other lists do not. The
+  amount and the description are read on the form and the details page only.
+
+#### Project details page
+
+*Built 2026-12-23 (owner).* `projects/management/{stage}/{project}`
+(`projects.management.{stage}.show`), page `pages/projects/management/projects/show.tsx` — the place every
+operation on one project is done, and where the later slices (milestones, tasks, members, …) will be
+added. It is the application's first details page ([ARCHITECTURE §8.9](../ARCHITECTURE.md#89-a-details-page-shows-one-record-and-everything-done-to-it)).
+Guide: Projects → Management → Project details (`projects/project-details`, registered once per stage).
+
+- **Opened** from the number or name in a list; the row icons stay on the lists. Permission
+  `projects.management.projects.view`, nothing new.
+- **Layout:** a link back to the stage's list; number, stage and status; the name; the actions; then the
+  cards *Overview*, *Tender*, *Client*, *Project manager*, *Description* and *Record*. No tabs until the
+  first later feature needs one.
+- **Contacts:** the client's code, contact person, phone and email; the manager's employee ID,
+  designation, **official** mobile and email. The salary and the personal mobile are never sent.
+- **Actions** are the row's, through the same dialogs and routes, each behind its own permission: *Change
+  stage*, *Edit* (not on a Completed or Cancelled project), *Delete*. A **deleted** project opens read-only
+  with *Restore* and *Delete permanently*. **History** opens the audit history dialog for people with
+  `admin.audit-logs.view`.
+- **Record** shows who created and last changed the project, in the reader's own time. A row no
+  signed-in user wrote (demo data) shows a dash.
+- **After a stage change** the page follows the project: the old address, like any old link, **redirects
+  to the current stage's address**, keeping the toast. Writes are still refused from a stale stage.
+- **A project that cannot be shown** — another company's (switching company while viewing one),
+  permanently deleted, or an unknown number — redirects to that stage's list with *"That project was not
+  found in the company you are working in."*, unless a toast is already on its way.
+- **A new project** still returns to the Upcoming list, as before.
 
 #### Billing method
 
@@ -614,7 +661,8 @@ TIN/BIN and bank detail is made up and organization-neutral
   case) is skipped, so a re-run never overwrites an edit. A product or supplier whose category is
   missing or inactive is skipped. With no company, only the two group-wide lists are filled.
 - **Demo projects** mix both billing methods and the BDT, USD, EUR and GBP currencies, with and without a
-  tender type, dates (relative to the day it runs) and budget. A project needs a manager, so each is given one
+  tender type (a tendered one also has the three [tender fields](#tender-fields), its security 2% of the
+  budget), dates (relative to the day it runs) and budget. A project needs a manager, so each is given one
   of the company's **active employees, in turn**; **a company with no active employee gets no projects**
   (create employees first, then re-run). A project is matched by name per company, so a re-run adds none.
   Codes use the app's own `{COMPANY}-PRJ-{YYYY}-{0001}` scheme and continue after the highest number the

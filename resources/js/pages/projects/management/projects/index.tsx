@@ -1,4 +1,4 @@
-import { Head } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 import { ArrowRightLeft, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import Heading from '@/components/heading';
 import ProjectFormDialog from '@/components/projects/project-form-dialog';
@@ -18,6 +18,7 @@ import { useListFilters } from '@/hooks/use-list-filters';
 import { useRowSelection } from '@/hooks/use-row-selection';
 import { PROJECT_BILLING_METHOD_LABELS, RECORD_STATUS } from '@/lib/enums';
 import type { ProjectStage } from '@/lib/enums';
+import { formatLocalDateTime } from '@/lib/utils';
 import { upcoming as upcomingList } from '@/routes/projects/management';
 import type {
     CompanySummary,
@@ -154,7 +155,12 @@ export default function ProjectsIndex({
         currencies,
     };
 
-    const columns = 8 + (canBulk ? 1 : 0);
+    // The deadline matters while a tender is open, so only these two lists
+    // carry it (owner, 2026-12-23).
+    const showsTender =
+        stage.value === 'upcoming' || stage.value === 'evaluation';
+
+    const columns = 8 + (canBulk ? 1 : 0) + (showsTender ? 1 : 0);
 
     return (
         <>
@@ -337,6 +343,15 @@ export default function ProjectsIndex({
                                         <th>Client</th>
                                         <th>Manager</th>
                                         <th>Billing</th>
+                                        {showsTender && (
+                                            <SortableHeader
+                                                {...sortProps(
+                                                    'tender_submission_at',
+                                                )}
+                                            >
+                                                Tender submission
+                                            </SortableHeader>
+                                        )}
                                         <SortableHeader
                                             {...sortProps('start_date')}
                                         >
@@ -402,6 +417,9 @@ export default function ProjectsIndex({
                                                     ...billingMethods,
                                                 ],
                                             },
+                                            ...(showsTender
+                                                ? [{ type: 'none' as const }]
+                                                : []),
                                             { type: 'none' },
                                             { type: 'none' },
                                             isDeleted
@@ -456,11 +474,26 @@ export default function ProjectsIndex({
                                                 </td>
                                             )}
                                             <td className="font-mono text-xs whitespace-nowrap">
-                                                {project.code}
+                                                <Link
+                                                    href={routes.show(
+                                                        project.id,
+                                                    )}
+                                                    className="link link-hover"
+                                                >
+                                                    {project.code}
+                                                </Link>
                                             </td>
 
                                             <td className="font-medium">
-                                                {project.name}
+                                                <Link
+                                                    href={routes.show(
+                                                        project.id,
+                                                    )}
+                                                    className="link link-hover"
+                                                    data-test="open-project"
+                                                >
+                                                    {project.name}
+                                                </Link>
                                             </td>
 
                                             <td>{project.client_name}</td>
@@ -472,6 +505,17 @@ export default function ProjectsIndex({
                                                     project.billing_method as keyof typeof PROJECT_BILLING_METHOD_LABELS
                                                 ] ?? project.billing_method}
                                             </td>
+
+                                            {showsTender && (
+                                                <td className="text-xs whitespace-nowrap">
+                                                    {project.tender_submission_at ===
+                                                    null
+                                                        ? '—'
+                                                        : formatLocalDateTime(
+                                                              project.tender_submission_at,
+                                                          )}
+                                                </td>
+                                            )}
 
                                             <td className="text-xs whitespace-nowrap">
                                                 {project.start_date ?? '—'}
@@ -591,7 +635,7 @@ export default function ProjectsIndex({
                                                                             project
                                                                         }
                                                                         title={`Edit ${project.code}`}
-                                                                        description="Making a project inactive keeps it on record. Its stage is changed from the list, not here."
+                                                                        description="Making a project inactive keeps it on record. Its stage is changed with Change stage, not here."
                                                                     >
                                                                         <Button
                                                                             variant="ghost"

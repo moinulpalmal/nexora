@@ -45,6 +45,7 @@
 | `confirm-action-dialog` / `confirm-delete-dialog` | a confirmation that submits a Wayfinder form |
 | `form-dialog-footer` | Cancel / Save & add another / Save & close |
 | `password-policy-checklist` | the live password rules (from the `passwordPolicy` shared prop) |
+| `audit-history-dialog` (with `audit-diff-table`) | one record's whole audit history, `type` = morph alias; gate the trigger on `admin.audit-logs.view`. Promoted from `admin/` when the Project Details page became its second module's user |
 | `sheet-import-dialog` | every spreadsheet import's upload → map → confirm dialog; one per list page, never copied ([`ARCHITECTURE.md` §9.13](../ARCHITECTURE.md#913-spreadsheet-imports)) |
 | `pending-import-banner` | reopens or cancels the uploader's staged import |
 | `import-result-panel` / `import-reject-list` | a partial import's rejected rows, with the download |
@@ -132,6 +133,18 @@ const { formKey, formProps, setIntent } = useFormDialog(close);
 
 Fields are uncontrolled (`name` + `defaultValue`) unless the UI reacts to them; mark invalid fields
 with `aria-invalid`. `submit` is a Wayfinder `Controller.action.form(id)`.
+
+### 5.2.1 A details page
+
+Reference: `pages/projects/management/projects/show.tsx` ([`ARCHITECTURE.md` §8.9](../ARCHITECTURE.md#89-a-details-page-shows-one-record-and-everything-done-to-it)).
+
+- A link back to the list, then identity (code, state badges, name) with the actions beside it, then a
+  two-column grid of `Card`s holding `<dl>` label/value pairs; an empty value reads "—".
+- Actions reuse the list's dialogs and routes. No second form for the same write.
+- Breadcrumbs depend on the record, so the page calls `setLayoutProps({ breadcrumbs })`.
+- **A moment in the reader's time zone** (`formatDateTime`) is filled in by the browser only — the
+  server-rendering pass runs in another zone, and the two texts would raise a hydration error.
+- A wall-clock value with no time zone uses `formatLocalDateTime`, never `Date`.
 
 ### 5.3 Feedback
 

@@ -26,12 +26,15 @@ final readonly class ProjectData
         public ?string $budget = null,
         public ?string $description = null,
         public RecordStatus $status = RecordStatus::Active,
+        public ?string $tender_security_amount = null,
+        public ?string $tender_submission_at = null,
+        public ?string $tender_description = null,
     ) {}
 
     /**
      * The columns to write, with the enums back as their stored values.
      *
-     * @return array{name: string, client_id: int, tender_type_id: int|null, manager_employee_id: int, billing_method: string, currency: string, start_date: string|null, end_date: string|null, budget: string|null, description: string|null, status: string}
+     * @return array{name: string, client_id: int, tender_type_id: int|null, tender_security_amount: string|null, tender_submission_at: string|null, tender_description: string|null, manager_employee_id: int, billing_method: string, currency: string, start_date: string|null, end_date: string|null, budget: string|null, description: string|null, status: string}
      */
     public function attributes(): array
     {
@@ -39,6 +42,9 @@ final readonly class ProjectData
             'name' => $this->name,
             'client_id' => $this->client_id,
             'tender_type_id' => $this->tender_type_id,
+            'tender_security_amount' => $this->tender_security_amount,
+            'tender_submission_at' => $this->tender_submission_at,
+            'tender_description' => $this->tender_description,
             'manager_employee_id' => $this->manager_employee_id,
             'billing_method' => $this->billing_method->value,
             'currency' => $this->currency,

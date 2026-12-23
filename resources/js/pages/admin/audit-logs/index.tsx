@@ -1,8 +1,8 @@
 import { Head } from '@inertiajs/react';
 import { Eye, History } from 'lucide-react';
 import AuditDiffDialog from '@/components/admin/audit-diff-dialog';
-import AuditHistoryDialog from '@/components/admin/audit-history-dialog';
 import Heading from '@/components/heading';
+import AuditHistoryDialog from '@/components/shared/audit-history-dialog';
 import ColumnFilterRow from '@/components/shared/column-filter-row';
 import ListToolbar from '@/components/shared/list-toolbar';
 import Pagination from '@/components/shared/pagination';

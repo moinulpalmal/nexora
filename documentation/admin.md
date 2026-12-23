@@ -200,6 +200,10 @@ and — for an enum people pick from on screen — its label. Like the permissio
   that way.
 - The viewer lists newest first, filters by person, event, record type and IP; the eye opens the diff
   and the clock opens the record's whole history. User ids inside values are shown as names.
+- The same history dialog also opens from a record's own page: the
+  [Project Details page](projects.md#project-details-page) has a **History** button, shown only to
+  holders of `admin.audit-logs.view`. The dialog is therefore a shared component
+  (`components/shared/audit-history-dialog.tsx`).
 
 Mechanism: [`ARCHITECTURE.md` §9.3](../ARCHITECTURE.md#93-audit-logging).
 

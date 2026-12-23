@@ -90,6 +90,10 @@ export default function ProjectsGuide() {
                         />
                     </Step>
                     <Step
+                        en="To see everything about one project — its tender, client and manager contacts — press its number or name. Its details page offers the same actions as the row."
+                        bn="একটি প্রকল্পের সবকিছু — টেন্ডার, ক্লায়েন্ট ও ম্যানেজারের যোগাযোগ — দেখতে তার নম্বর বা নামে চাপুন। বিবরণ পেজে সারির কাজগুলোই পাওয়া যায়।"
+                    />
+                    <Step
                         en={
                             <>
                                 To add a project, open <Ui>Upcoming</Ui> — every
@@ -224,8 +228,23 @@ export default function ProjectsGuide() {
                     />
                     <Field
                         label="Tender type"
-                        en="Optional. How the project was procured, from Projects → Settings → Tender Types."
-                        bn="ঐচ্ছিক। প্রকল্পটি কীভাবে সংগ্রহ করা হয়েছিল, Projects → Settings → Tender Types থেকে।"
+                        en="Optional. How the project was procured, from Projects → Settings → Tender Types. Choosing one makes the next three fields required."
+                        bn="ঐচ্ছিক। প্রকল্পটি কীভাবে সংগ্রহ করা হয়েছিল, Projects → Settings → Tender Types থেকে। এটি বেছে নিলে পরের তিনটি ঘর আবশ্যক হয়ে যায়।"
+                    />
+                    <Field
+                        label="Tender security amount"
+                        en="Required with a tender type. The security deposited with the bid, in the project's currency, with at most two decimals. Enter 0 if none was asked for."
+                        bn="টেন্ডার টাইপ থাকলে আবশ্যক। দরপত্রের সাথে জমা দেওয়া জামানত, প্রকল্পের মুদ্রায়, দশমিকের পর সর্বোচ্চ দুই ঘর। জামানত না চাওয়া হলে 0 লিখুন।"
+                    />
+                    <Field
+                        label="Tender submission date"
+                        en="Required with a tender type. The date and time the tender is submitted, kept exactly as typed. It may be in the past. Upcoming and Evaluation show it in a Tender submission column you can sort."
+                        bn="টেন্ডার টাইপ থাকলে আবশ্যক। টেন্ডার জমা দেওয়ার তারিখ ও সময়, যেভাবে লেখেন ঠিক সেভাবে রাখা হয়। আগের তারিখও দেওয়া যায়। Upcoming ও Evaluation তালিকায় Tender submission কলামে এটি দেখা যায় এবং সাজানো যায়।"
+                    />
+                    <Field
+                        label="Tender description"
+                        en="Required with a tender type. What the tender is for, up to 5,000 characters."
+                        bn="টেন্ডার টাইপ থাকলে আবশ্যক। টেন্ডারটি কীসের জন্য, সর্বোচ্চ ৫,০০০ অক্ষর।"
                     />
                     <Field
                         label="Billing method"
@@ -334,6 +353,11 @@ export default function ProjectsGuide() {
                     bn="প্রকল্প ম্যানেজার দেওয়া হয়নি, নিষ্ক্রিয়, মুছে ফেলা, অথবা অন্য কোম্পানির।"
                 />
                 <Message
+                    text="Enter the tender submission date and time, because a tender type is chosen."
+                    en="A tender type needs all three tender fields; the security amount and the description say the same. A project entered before these fields existed asks for them the next time you edit it. If it did not come from a tender, clear the tender type."
+                    bn="টেন্ডার টাইপ থাকলে টেন্ডারের তিনটি ঘরই লাগে; জামানত ও বিবরণের ক্ষেত্রেও একই বার্তা আসে। এই ঘরগুলো চালুর আগে যোগ করা প্রকল্প পরের বার সম্পাদনার সময় এগুলো চাইবে। প্রকল্পটি টেন্ডার থেকে না এলে টেন্ডার টাইপ মুছে দিন।"
+                />
+                <Message
                     text="The end date cannot be before the start date."
                     en="Correct one of the two dates."
                     bn="দুটি তারিখের একটি ঠিক করুন।"
@@ -369,6 +393,11 @@ export default function ProjectsGuide() {
             </GuideSection>
 
             <GuideSection kind="related">
+                <RelatedGuide
+                    to="projects.management.upcoming.show"
+                    en="One project's details page."
+                    bn="একটি প্রকল্পের বিবরণ পেজ।"
+                />
                 <RelatedGuide
                     to="projects.settings.clients"
                     en="The clients projects are for."

@@ -27,6 +27,12 @@ interface ProjectRepository
     public function paginateForList(ProjectStage $stage, array $filters, bool $trashed): LengthAwarePaginator;
 
     /**
+     * One project with everything its details page names: the client, the tender
+     * type, the manager with their designation, and who wrote the row.
+     */
+    public function loadDetails(Project $project): Project;
+
+    /**
      * The two tab counts of one stage's list.
      *
      * @return array{active: int, trashed: int}

@@ -6,6 +6,7 @@ use App\Enums\ProjectManagement\ProjectStage;
 use App\Models\Admin\AuditLog;
 use App\Models\Admin\Company;
 use App\Models\ProjectManagement\Project;
+use App\Models\User;
 use App\Repositories\ProjectManagement\ProjectRepository;
 
 /*
@@ -92,4 +93,18 @@ test('the usage counts ignore every scope and include deleted projects', functio
         ->and($this->projects->countForClient($project->client_id))->toBe(1)
         ->and($this->projects->countManagedBy($project->manager_employee_id))->toBe(1)
         ->and($this->projects->countForTenderType(999))->toBe(0);
+});
+
+test('the details load what the project points at, a deleted writer included', function () {
+    $writer = User::factory()->create(['name' => 'Gone Writer']);
+    $project = Project::factory()->for($this->company)->tendered()->create();
+    $project->forceFill(['inserted_by' => $writer->id])->saveQuietly();
+    $writer->delete();
+
+    $loaded = $this->projects->loadDetails($project->refresh());
+
+    expect($loaded->insertedBy->name)->toBe('Gone Writer')
+        ->and($loaded->relationLoaded('client'))->toBeTrue()
+        ->and($loaded->relationLoaded('tenderType'))->toBeTrue()
+        ->and($loaded->manager->relationLoaded('designation'))->toBeTrue();
 });

@@ -235,3 +235,18 @@ test('every demo project names a client and tender type the seeder also creates'
         }
     }
 });
+
+test('a tendered demo project has the three fields a tender type requires', function () {
+    $company = Company::factory()->create();
+    Employee::factory()->for($company)->create();
+
+    $this->seed(DemoProjectDataSeeder::class);
+
+    $tendered = Project::query()->withoutGlobalScopes()->whereNotNull('tender_type_id')->get();
+
+    expect($tendered)->not->toBeEmpty();
+
+    $tendered->each(fn (Project $project) => expect($project->tender_security_amount)->not->toBeNull()
+        ->and($project->tender_submission_at)->not->toBeNull()
+        ->and($project->tender_description)->not->toBeNull());
+});

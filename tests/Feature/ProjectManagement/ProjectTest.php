@@ -71,7 +71,24 @@ function projectPayload(Company $company, array $overrides = []): array
 }
 
 /**
- * The write routes of one stage, by name suffix.
+ * A chosen tender type with the three fields it makes required.
+ *
+ * @param  array<string, mixed>  $overrides
+ * @return array<string, mixed>
+ */
+function tenderPayload(array $overrides = []): array
+{
+    return [
+        'tender_type_id' => TenderType::factory()->create()->id,
+        'tender_security_amount' => '50000.00',
+        'tender_submission_at' => '2027-01-05T14:00',
+        'tender_description' => 'Open tender.',
+        ...$overrides,
+    ];
+}
+
+/**
+ * The routes of one stage, by name suffix.
  */
 function stageRoute(ProjectStage $stage, string $verb, mixed $project = null): string
 {
@@ -328,6 +345,9 @@ test('a malformed field is refused', function (string $field, mixed $value) {
     'billing method out of range' => ['billing_method', 'barter'],
     'currency not in the countries' => ['currency', 'ZZZ'],
     'end before start' => ['end_date', '2026-01-01'],
+    'negative tender security' => ['tender_security_amount', '-1'],
+    'tender security with three decimals' => ['tender_security_amount', '10.005'],
+    'tender submission without a time' => ['tender_submission_at', '2027-01-05'],
     'budget negative' => ['budget', '-1'],
     'budget with three decimals' => ['budget', '10.123'],
     'status out of range' => ['status', 'X'],
@@ -361,10 +381,10 @@ test('a tender type is optional, and a deleted one is refused', function () {
 
     $this->actingAs(projectActor($company, 'create'));
 
-    $this->post(stageRoute(ProjectStage::Upcoming, 'store'), projectPayload($company, ['tender_type_id' => $live->id]))
+    $this->post(stageRoute(ProjectStage::Upcoming, 'store'), projectPayload($company, tenderPayload(['tender_type_id' => $live->id])))
         ->assertSessionHasNoErrors();
 
-    $this->post(stageRoute(ProjectStage::Upcoming, 'store'), projectPayload($company, ['tender_type_id' => $gone->id]))
+    $this->post(stageRoute(ProjectStage::Upcoming, 'store'), projectPayload($company, tenderPayload(['tender_type_id' => $gone->id])))
         ->assertSessionHasErrors('tender_type_id');
 
     expect(Project::withoutGlobalScopes()->sole()->tender_type_id)->toBe($live->id);
@@ -414,6 +434,171 @@ test('a Completed or Cancelled project cannot be edited until it is reopened', f
 
     expect($project->refresh()->name)->toBe('Locked');
 })->with([ProjectStage::Completed, ProjectStage::Cancelled]);
+
+/*
+| The tender fields
+*/
+
+test('a tender type makes each tender field required', function (string $field) {
+    $company = Company::factory()->create();
+
+    $this->actingAs(projectActor($company, 'create'))
+        ->post(stageRoute(ProjectStage::Upcoming, 'store'), projectPayload($company, tenderPayload([$field => ''])))
+        ->assertSessionHasErrors($field);
+})->with(['tender_security_amount', 'tender_submission_at', 'tender_description']);
+
+test('a tendered project keeps a zero security, its typed time and its description', function () {
+    $company = Company::factory()->create();
+
+    $this->actingAs(projectActor($company, 'create'))
+        ->post(stageRoute(ProjectStage::Upcoming, 'store'), projectPayload($company, tenderPayload(['tender_security_amount' => '0'])))
+        ->assertSessionHasNoErrors();
+
+    $project = Project::withoutGlobalScopes()->sole();
+
+    expect($project->tender_security_amount)->toBe('0.00')
+        ->and($project->tender_submission_at->format('Y-m-d H:i'))->toBe('2027-01-05 14:00')
+        ->and($project->tender_description)->toBe('Open tender.');
+});
+
+test('a tendered project without the fields still moves stage, and needs them on its next edit', function () {
+    $company = Company::factory()->create();
+    $tenderType = TenderType::factory()->create();
+    $project = Project::factory()->for($company)->create(['tender_type_id' => $tenderType->id]);
+
+    $this->actingAs(projectActor($company, 'update', 'change-stage'));
+
+    assertToast($this->patch(stageRoute(ProjectStage::Upcoming, 'stage', $project), ['stage' => 'running']), 'success');
+
+    $this->put(stageRoute(ProjectStage::Running, 'update', $project), projectPayload($company, ['tender_type_id' => $tenderType->id]))
+        ->assertSessionHasErrors(['tender_security_amount', 'tender_submission_at', 'tender_description']);
+});
+
+test('the list sorts by the tender submission date', function () {
+    $company = Company::factory()->create();
+    Project::factory()->for($company)->tendered()->create(['name' => 'Early', 'tender_submission_at' => '2027-01-05 09:00']);
+    Project::factory()->for($company)->tendered()->create(['name' => 'Late', 'tender_submission_at' => '2027-03-01 17:00']);
+
+    $this->actingAs(projectActor($company, 'view'))
+        ->get(route('projects.management.upcoming', ['sort' => 'tender_submission_at', 'direction' => 'desc']))
+        ->assertInertia(fn ($page) => $page
+            ->where('projects.data.0.name', 'Late')
+            ->where('projects.data.0.tender_submission_at', '2027-03-01T17:00'),
+        );
+});
+
+/*
+| The details page
+*/
+
+test('a guest is sent to the login page from a project', function () {
+    $project = Project::factory()->create();
+
+    $this->get(stageRoute(ProjectStage::Upcoming, 'show', $project))->assertRedirect(route('login'));
+});
+
+test('a project is refused without the view permission', function () {
+    $company = Company::factory()->create();
+    $project = Project::factory()->for($company)->create();
+
+    $this->actingAs(projectActor($company, 'update'))
+        ->get(stageRoute(ProjectStage::Upcoming, 'show', $project))
+        ->assertForbidden();
+});
+
+test('the details page shows the project with its contacts, never the manager\'s pay', function () {
+    $company = Company::factory()->create();
+    $client = Client::factory()->for($company)->create(['contact_person' => 'Nadia', 'email' => 'nadia@client.test']);
+    $manager = Employee::factory()->for($company)->create([
+        'official_mobile_no' => '01700000000',
+        'personal_mobile_no' => '01800000000',
+        'monthly_salary' => '99999.00',
+    ]);
+    $project = Project::factory()->for($company)->tendered()->create([
+        'client_id' => $client->id,
+        'manager_employee_id' => $manager->id,
+    ]);
+
+    $this->actingAs(projectActor($company, 'view'))
+        ->get(stageRoute(ProjectStage::Upcoming, 'show', $project))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page
+            ->component('projects/management/projects/show')
+            ->where('project.code', $project->code)
+            ->where('project.tender_type_name', $project->tenderType->name)
+            ->where('project.tender_submission_at', '2027-01-05T14:00')
+            ->where('project.client.contact_person', 'Nadia')
+            ->where('project.client.email', 'nadia@client.test')
+            ->where('project.manager', [
+                'employee_code' => $manager->employee_code,
+                'name' => $manager->name,
+                'designation' => $manager->designation->name,
+                'phone' => '01700000000',
+                'email' => $manager->email,
+            ]),
+        );
+});
+
+test('an old link forwards to the stage the project is in now', function () {
+    $company = Company::factory()->create();
+    $project = Project::factory()->for($company)->inStage(ProjectStage::Running)->create();
+
+    $this->actingAs(projectActor($company, 'view'))
+        ->get(stageRoute(ProjectStage::Upcoming, 'show', $project))
+        ->assertRedirect(stageRoute(ProjectStage::Running, 'show', $project));
+});
+
+test('a deleted project still opens', function () {
+    $company = Company::factory()->create();
+    $project = Project::factory()->for($company)->create();
+    $project->delete();
+
+    $this->actingAs(projectActor($company, 'view'))
+        ->get(stageRoute(ProjectStage::Upcoming, 'show', $project))
+        ->assertOk()
+        ->assertInertia(fn ($page) => $page->whereNot('project.deleted_at', null));
+});
+
+test('a project that cannot be shown sends the visitor to the stage\'s list with a warning', function (bool $otherCompany) {
+    $company = Company::factory()->create();
+    $project = $otherCompany ? Project::factory()->create()->id : 999999;
+
+    $response = $this->actingAs(projectActor($company, 'view'))
+        ->get(stageRoute(ProjectStage::Upcoming, 'show', $project));
+
+    assertToast($response->assertRedirect(route('projects.management.upcoming')), 'warning');
+})->with(['another company\'s' => true, 'an unknown number' => false]);
+
+test('a stage change made on the page follows the project, toast included', function () {
+    $company = Company::factory()->create();
+    $project = Project::factory()->for($company)->create();
+    $page = stageRoute(ProjectStage::Upcoming, 'show', $project);
+
+    $this->actingAs(projectActor($company, 'view', 'change-stage'));
+
+    $this->from($page)
+        ->patch(stageRoute(ProjectStage::Upcoming, 'stage', $project), ['stage' => 'running'])
+        ->assertRedirect($page);
+
+    assertToast($this->get($page)->assertRedirect(stageRoute(ProjectStage::Running, 'show', $project)), 'success');
+});
+
+test('a permanent delete made on the page ends on the list, keeping its own message', function () {
+    $company = Company::factory()->create();
+    $project = Project::factory()->for($company)->create();
+    $project->delete();
+    $page = stageRoute(ProjectStage::Upcoming, 'show', $project);
+
+    $this->actingAs(projectActor($company, 'view', 'force-delete'));
+
+    $this->from($page)
+        ->delete(stageRoute(ProjectStage::Upcoming, 'force-delete', $project))
+        ->assertRedirect($page);
+
+    $this->get($page)
+        ->assertRedirect(route('projects.management.upcoming'))
+        ->assertSessionHas('inertia.flash_data.toast.message', 'Project permanently deleted.');
+});
 
 /*
 | Changing the stage

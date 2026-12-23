@@ -92,6 +92,11 @@ export type ProjectListItem = {
     client_id: number;
     client_name: string;
     tender_type_id: number | null;
+    /** A decimal string in the project's currency; `'0.00'` = none asked. */
+    tender_security_amount: string | null;
+    /** `YYYY-MM-DDTHH:mm`, a wall-clock value with no time zone. */
+    tender_submission_at: string | null;
+    tender_description: string | null;
     manager_employee_id: number;
     manager_name: string;
     /** `App\Enums\ProjectManagement\ProjectBillingMethod`. */
@@ -109,6 +114,33 @@ export type ProjectListItem = {
     status: string;
     created_at: string | null;
     deleted_at: string | null;
+};
+
+/**
+ * One project as `ProjectController::show()` gives it to its details page: the
+ * list row plus what it points at. `created_at` and `updated_at` are moments
+ * here, not the list's plain dates.
+ */
+export type ProjectDetails = ProjectListItem & {
+    tender_type_name: string | null;
+    client: {
+        code: string;
+        name: string;
+        contact_person: string | null;
+        phone: string | null;
+        email: string | null;
+    };
+    manager: {
+        employee_code: string;
+        name: string;
+        designation: string;
+        phone: string | null;
+        email: string;
+    };
+    updated_at: string | null;
+    /** `null` for a row no signed-in user wrote, such as seeded data. */
+    created_by: string | null;
+    updated_by: string | null;
 };
 
 export type ProjectFilters = ListFilters & {

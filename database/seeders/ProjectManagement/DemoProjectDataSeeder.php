@@ -309,6 +309,12 @@ class DemoProjectDataSeeder extends Seeder
                 'name' => $row['name'],
                 'client_id' => $clients[$row['client']],
                 'tender_type_id' => isset($row['tender']) ? $tenderTypes[$row['tender']] : null,
+                // A tender type makes these three required on the form, so a
+                // tendered demo row has them: a 2% security, submitted before
+                // the work starts.
+                'tender_security_amount' => isset($row['tender']) ? number_format((float) ($row['budget'] ?? 0) * 0.02, 2, '.', '') : null,
+                'tender_submission_at' => isset($row['tender']) ? $now->copy()->addMonths(($row['start'] ?? 2) - 2)->setTime(14, 0)->toDateTimeString() : null,
+                'tender_description' => isset($row['tender']) ? "Tender for {$row['name']}." : null,
                 'manager_employee_id' => $managers[$index % count($managers)],
                 'billing_method' => $row['billing']->value,
                 'currency' => $row['currency'],

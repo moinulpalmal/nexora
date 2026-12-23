@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import AuditDiffTable from '@/components/admin/audit-diff-table';
+import AuditDiffTable from '@/components/shared/audit-diff-table';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,

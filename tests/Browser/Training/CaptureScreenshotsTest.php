@@ -38,6 +38,7 @@ use Database\Seeders\ProjectManagement\CertificationSeeder;
 use Database\Seeders\ProjectManagement\UnitSeeder;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Str;
 use Pest\Browser\Support\Screenshot;
 use Spatie\Permission\PermissionRegistrar;
 
@@ -337,14 +338,29 @@ test('projects.management', function (ProjectStage $stage) {
     $actor->forceFill(['selected_company_id' => $companies['atl']->id])->saveQuietly();
 
     $clients = [];
-    foreach ([['NRT', 'Northwind Retail Ltd.'], ['BLU', 'Blue Harbour Shipping'], ['GRN', 'Greenfield Foods Ltd.']] as [$code, $name]) {
-        $clients[$code] = Client::factory()->for($companies['atl'])->create(['code' => $code, 'name' => $name]);
+    foreach ([
+        ['NRT', 'Northwind Retail Ltd.', 'Tanvir Hossain', '01712-345678', 'projects@northwind.example.com'],
+        ['BLU', 'Blue Harbour Shipping', 'Nadia Karim', '01812-223344', 'works@blueharbour.example.com'],
+        ['GRN', 'Greenfield Foods Ltd.', 'Imran Chowdhury', '01912-556677', 'facilities@greenfield.example.com'],
+    ] as [$code, $name, $contact, $phone, $email]) {
+        $clients[$code] = Client::factory()->for($companies['atl'])->create([
+            'code' => $code, 'name' => $name, 'contact_person' => $contact, 'phone' => $phone, 'email' => $email,
+        ]);
     }
 
+    $designation = Designation::factory()->create(['code' => 'PM', 'name' => 'Project Manager']);
     $managers = [];
-    foreach ([['E1001', 'Rafiq Islam'], ['E1002', 'Ayesha Rahman']] as [$code, $name]) {
-        $managers[$code] = Employee::factory()->for($companies['atl'])->create(['employee_code' => $code, 'name' => $name]);
+    foreach ([['E1001', 'Rafiq Islam', '01711-000101'], ['E1002', 'Ayesha Rahman', '01711-000102']] as [$code, $name, $mobile]) {
+        $managers[$code] = Employee::factory()->for($companies['atl'])->create([
+            'employee_code' => $code,
+            'name' => $name,
+            'email' => Str::slug($name, '.').'@example.com',
+            'official_mobile_no' => $mobile,
+            'designation_id' => $designation->id,
+        ]);
     }
+
+    $openTender = TenderType::factory()->create(['code' => 'OPEN', 'name' => 'Open Tender']);
 
     $rows = [
         [ProjectStage::Upcoming, 'Riverside Warehouse Fit-out', 'NRT', 'E1001', ProjectBillingMethod::Milestone, '12500000.00'],
@@ -371,6 +387,14 @@ test('projects.management', function (ProjectStage $stage) {
             'budget' => $budget,
             'start_date' => '2027-02-01',
             'end_date' => '2027-08-31',
+            'description' => "{$name} for ".rtrim($clients[$client]->name, '.').'.',
+            // The first project of each stage came from a tender.
+            ...($number % 2 === 0 ? [
+                'tender_type_id' => $openTender->id,
+                'tender_security_amount' => '250000.00',
+                'tender_submission_at' => '2027-01-14 14:00:00',
+                'tender_description' => 'Open tender for design, supply and installation.',
+            ] : []),
         ]);
     }
 
@@ -381,6 +405,12 @@ test('projects.management', function (ProjectStage $stage) {
 
     $page->click('tbody tr:first-child [data-test="stage-project"]')->assertVisible('dialog[open]');
     captureTrainingShot($page, $key, 'stage');
+
+    // Taller, so every card of the details page is in the picture.
+    $project = Project::query()->where('name', $first)->sole();
+    $details = visitForTraining(route("projects.management.{$stage->value}.show", $project, absolute: false), height: 1250)
+        ->assertSee('Open Tender');
+    captureTrainingShot($details, "{$key}.show", 'overview');
 })->with(ProjectStage::cases());
 
 test('projects.settings.products', function () {

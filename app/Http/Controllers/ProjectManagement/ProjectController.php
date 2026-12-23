@@ -25,6 +25,7 @@ use App\Models\ProjectManagement\Project;
 use App\Queries\ProjectManagement\ClientOptionsQuery;
 use App\Queries\ProjectManagement\CurrencyOptionsQuery;
 use App\Queries\ProjectManagement\ManagerOptionsQuery;
+use App\Queries\ProjectManagement\ProjectDetailsQuery;
 use App\Queries\ProjectManagement\ProjectListQuery;
 use App\Queries\ProjectManagement\TenderTypeOptionsQuery;
 use App\Repositories\ProjectManagement\ProjectRepository;
@@ -43,7 +44,8 @@ use Inertia\Response;
  * elsewhere meanwhile is a 404.
  *
  * Laid out as {@see ClientController}: one index page with Active/Deleted tabs,
- * every write arriving from a dialog on it and answering `back()` with a toast.
+ * plus a details page per project (owner, 2026-12-23). Every write arrives from
+ * a dialog on one of the two and answers `back()` with a toast.
  * A project is created only on Upcoming, and reaches the other lists through
  * the change-stage action.
  *
@@ -63,10 +65,6 @@ class ProjectController extends Controller
         ProjectIndexRequest $request,
         ProjectListQuery $list,
         ProjectRepository $projects,
-        ClientOptionsQuery $clientOptions,
-        TenderTypeOptionsQuery $tenderTypeOptions,
-        ManagerOptionsQuery $managerOptions,
-        CurrencyOptionsQuery $currencyOptions,
     ): Response {
         $stage = $this->listStage($request);
         $filters = $request->filters();
@@ -80,18 +78,31 @@ class ProjectController extends Controller
                 'short_code' => $company->short_code,
             ],
             'stage' => ['value' => $stage->value, 'label' => $stage->label()],
-            'stages' => ProjectStage::options(),
-            'statuses' => RecordStatus::options(),
-            'billingMethods' => ProjectBillingMethod::options(),
-            'clients' => $company === null ? [] : $clientOptions->handle(),
-            'managers' => $company === null ? [] : $managerOptions->handle(),
-            'tenderTypes' => $tenderTypeOptions->handle(),
-            'currencies' => $currencyOptions->handle(),
+            ...$this->formOptions($company !== null),
             'sortable' => Project::SORTABLE,
             'filterable' => Project::FILTERABLE,
             'perPageOptions' => ProjectIndexRequest::PER_PAGE_OPTIONS,
             'filters' => $filters,
             'counts' => $projects->tabCounts($stage),
+        ]);
+    }
+
+    /**
+     * The Project Details page. The project is found in any stage, so an old
+     * link — and the `back()` after a stage change made on this page — is
+     * forwarded to the address of the stage the project is in now.
+     */
+    public function show(Request $request, Project $project, ProjectDetailsQuery $details): Response|RedirectResponse
+    {
+        if ($project->stage !== $this->listStage($request)) {
+            return to_route("projects.management.{$project->stage->value}.show", $project);
+        }
+
+        return Inertia::render('projects/management/projects/show', [
+            'project' => $details->handle($project),
+            'stage' => ['value' => $project->stage->value, 'label' => $project->stage->label()],
+            // A project was found, so a company is selected.
+            ...$this->formOptions(true),
         ]);
     }
 
@@ -181,6 +192,26 @@ class ProjectController extends Controller
     private function listStage(Request $request): ProjectStage
     {
         return ProjectStage::from((string) $request->route()?->defaults['stage']);
+    }
+
+    /**
+     * What the project form and the stage dialog offer, on the lists and on the
+     * details page alike. Clients and managers are a company's, so there are
+     * none without one.
+     *
+     * @return array<string, mixed>
+     */
+    private function formOptions(bool $hasCompany): array
+    {
+        return [
+            'stages' => ProjectStage::options(),
+            'statuses' => RecordStatus::options(),
+            'billingMethods' => ProjectBillingMethod::options(),
+            'clients' => $hasCompany ? app(ClientOptionsQuery::class)->handle() : [],
+            'managers' => $hasCompany ? app(ManagerOptionsQuery::class)->handle() : [],
+            'tenderTypes' => app(TenderTypeOptionsQuery::class)->handle(),
+            'currencies' => app(CurrencyOptionsQuery::class)->handle(),
+        ];
     }
 
     private function mayReopen(Request $request): bool

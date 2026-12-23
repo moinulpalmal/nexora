@@ -26,6 +26,10 @@ class ProjectResource extends JsonResource
             'client_id' => $this->client_id,
             'client_name' => $this->client->name,
             'tender_type_id' => $this->tender_type_id,
+            'tender_security_amount' => $this->tender_security_amount,
+            // As `datetime-local` takes it: the typed value, never shifted by a zone.
+            'tender_submission_at' => $this->tender_submission_at?->format('Y-m-d\TH:i'),
+            'tender_description' => $this->tender_description,
             'manager_employee_id' => $this->manager_employee_id,
             'manager_name' => $this->manager->name,
             'billing_method' => $this->billing_method->value,

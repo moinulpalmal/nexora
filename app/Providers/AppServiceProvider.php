@@ -123,23 +123,33 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * `{project}` on the Projects → Management routes resolves only **within the
-     * stage of the route it was reached from** (owner, 2026-12-22): a project
+     * `{project}` on the Projects → Management **writes** resolves only within
+     * the stage of the route it was reached from (owner, 2026-12-22): a project
      * that was moved to another stage meanwhile is a 404, like another company's
      * row. Each stage's routes carry a `stage` default. Soft-deleted rows are
      * found only on the restore and permanent-delete routes, as
-     * `Route::...->withTrashed()` does for the settings lists.
+     * `Route::...->withTrashed()` does for the settings lists — and on `show`,
+     * the one read, which finds a project in any stage (owner, 2026-12-23).
      *
      * Registered here and not in the route file, so it survives `route:cache`.
      */
     private function configureRouteBindings(): void
     {
         Route::bind('project', function (string $value, \Illuminate\Routing\Route $route): Project {
+            $method = $route->getActionMethod();
+
+            // The details page finds the project whatever its stage, deleted or
+            // not: the controller forwards an old link to the current stage
+            // (ARCHITECTURE.md §8.9). The company scope still applies.
+            if ($method === 'show') {
+                return Project::query()->withTrashed()->findOrFail($value);
+            }
+
             $stage = ProjectStage::from((string) ($route->defaults['stage'] ?? ''));
 
             $query = Project::query()->inStage($stage);
 
-            if (in_array($route->getActionMethod(), ['restore', 'forceDelete'], true)) {
+            if (in_array($method, ['restore', 'forceDelete'], true)) {
                 $query->withTrashed();
             }
 

@@ -36,6 +36,16 @@ export function formatDateTime(value: string | number | Date): string {
 }
 
 /**
+ * A wall-clock value (`2027-01-05T14:00`, no time zone) as it was typed:
+ * "2027-01-05 14:00". **Never through `Date`**, which would read it in one zone
+ * and could show another hour — use this, not {@link formatDateTime}, for a
+ * time that must read the same everywhere.
+ */
+export function formatLocalDateTime(value: string): string {
+    return value.replace('T', ' ');
+}
+
+/**
  * How many rows a block of `rowCount` rows claims inside a `field-grid`.
  *
  * Bucketed rather than exact, because Tailwind cannot generate a class from a
