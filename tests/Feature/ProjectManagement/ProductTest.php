@@ -5,6 +5,8 @@ use App\Models\Admin\AuditLog;
 use App\Models\Admin\Company;
 use App\Models\ProjectManagement\Product;
 use App\Models\ProjectManagement\ProductCategory;
+use App\Models\ProjectManagement\Project;
+use App\Models\ProjectManagement\TenderProduct;
 use App\Models\User;
 use Database\Seeders\Admin\RolePermissionSeeder;
 
@@ -401,4 +403,47 @@ test('bulk permanent delete removes the ticked deleted products and records each
 
     expect(Product::withoutGlobalScopes()->withTrashed()->count())->toBe(0)
         ->and(AuditLog::where('event', 'force-deleted')->where('auditable_type', 'product')->count())->toBe(2);
+});
+
+/*
+| A product on a project's tender list cannot be deleted (§9.14)
+*/
+
+test('a product used on a tender product line is refused, softly and for good, until the line is gone', function () {
+    $company = Company::factory()->create();
+    $product = Product::factory()->for($company)->create();
+    $line = TenderProduct::factory()
+        ->for(Project::factory()->create(['company_id' => $company->id]))
+        ->create(['product_id' => $product->id]);
+
+    $this->actingAs(productActor($company, 'projects.settings.products.delete', 'projects.settings.products.force-delete'));
+
+    $response = $this->delete(route('projects.settings.products.destroy', $product));
+    assertToast($response, 'warning')->assertSessionHas('inertia.flash_data.toast.message', 'Used on one tender product. Remove it first.');
+    expect($product->refresh()->trashed())->toBeFalse();
+
+    $product->delete();
+    assertToast($this->delete(route('projects.settings.products.force-delete', $product)), 'warning');
+    expect(Product::withoutGlobalScopes()->withTrashed()->find($product->id))->not->toBeNull();
+
+    $line->delete();
+
+    assertToast($this->delete(route('projects.settings.products.force-delete', $product)), 'success');
+    expect(Product::withoutGlobalScopes()->withTrashed()->find($product->id))->toBeNull();
+});
+
+test('a product used on a tender product line is kept by a bulk delete, the others still go', function () {
+    $company = Company::factory()->create();
+    $busy = Product::factory()->for($company)->create();
+    $free = Product::factory()->for($company)->create();
+    TenderProduct::factory()
+        ->for(Project::factory()->create(['company_id' => $company->id]))
+        ->create(['product_id' => $busy->id]);
+
+    $this->actingAs(productActor($company, 'projects.settings.products.delete'));
+
+    assertToast($this->delete(route('projects.settings.products.bulk-destroy'), ['ids' => [$busy->id, $free->id]]), 'warning');
+
+    expect($busy->refresh()->trashed())->toBeFalse()
+        ->and($free->refresh()->trashed())->toBeTrue();
 });

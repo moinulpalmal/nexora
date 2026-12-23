@@ -83,4 +83,9 @@ class EloquentProductRepository implements ProductRepository
     {
         $product->forceDelete();
     }
+
+    public function allForOptions(): Collection
+    {
+        return Product::query()->with('category:id,name')->orderBy('name')->get(['id', 'product_category_id', 'code', 'name', 'status']);
+    }
 }

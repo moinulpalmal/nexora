@@ -14,6 +14,7 @@ import ProjectStageDialog from '@/components/projects/project-stage-dialog';
 import { PROJECT_STAGE_ROUTES } from '@/components/projects/project-stage-routes';
 import ProjectTeamCard from '@/components/projects/project-team-card';
 import TenderDocumentsCard from '@/components/projects/tender-documents-card';
+import TenderProductsCard from '@/components/projects/tender-products-card';
 import AuditHistoryDialog from '@/components/shared/audit-history-dialog';
 import ConfirmActionDialog from '@/components/shared/confirm-action-dialog';
 import { Button } from '@/components/ui/button';
@@ -32,6 +33,9 @@ import type {
     ProjectPickerOption,
     StatusOption,
     TenderDocument,
+    TenderProductLine,
+    TenderProductPickerOption,
+    TenderUnitPickerOption,
 } from '@/types';
 
 type Props = {
@@ -44,6 +48,18 @@ type Props = {
     tenderDocuments: TenderDocument[];
     /** The project is Upcoming and not deleted: the checklist can be changed. */
     tenderDocumentsEditable: boolean;
+    /** The project's tender goods, in the order they were added. */
+    tenderProducts: TenderProductLine[];
+    /** The sum of the priced lines, two decimals; `null` while no line has a price. */
+    tenderProductsTotal: string | null;
+    /** The project is Upcoming and not deleted: the list can be changed. */
+    tenderProductsEditable: boolean;
+    /** The reader is the project's manager or on its team. */
+    tenderProductsMayWrite: boolean;
+    /** Products the tender product dialog offers; empty unless this reader may write. */
+    productOptions: TenderProductPickerOption[];
+    /** Units the tender product dialog offers; empty unless this reader may write. */
+    unitOptions: TenderUnitPickerOption[];
     /** The stage the project is in now — the address and the actions follow it. */
     stage: { value: ProjectStage; label: string };
     /** `ProjectStage::options()` — the stages it can be moved to. */
@@ -74,6 +90,12 @@ export default function ProjectShow({
     memberOptions,
     tenderDocuments,
     tenderDocumentsEditable,
+    tenderProducts,
+    tenderProductsTotal,
+    tenderProductsEditable,
+    tenderProductsMayWrite,
+    productOptions,
+    unitOptions,
     stage,
     stages,
     statuses,
@@ -388,6 +410,16 @@ export default function ProjectShow({
                     members={members}
                     routes={routes}
                     editable={tenderDocumentsEditable}
+                />
+
+                <TenderProductsCard
+                    project={project}
+                    lines={tenderProducts}
+                    total={tenderProductsTotal}
+                    editable={tenderProductsEditable}
+                    mayWrite={tenderProductsMayWrite}
+                    productOptions={productOptions}
+                    unitOptions={unitOptions}
                 />
             </div>
         </>

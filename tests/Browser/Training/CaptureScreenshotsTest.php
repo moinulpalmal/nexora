@@ -28,7 +28,9 @@ use App\Models\ProjectManagement\Supplier;
 use App\Models\ProjectManagement\SupplierCategory;
 use App\Models\ProjectManagement\TenderDocument;
 use App\Models\ProjectManagement\TenderDocumentFile;
+use App\Models\ProjectManagement\TenderProduct;
 use App\Models\ProjectManagement\TenderType;
+use App\Models\ProjectManagement\Unit;
 use App\Models\ProjectManagement\VerificationItem;
 use App\Models\User;
 use App\Notifications\Admin\AccountChanged;
@@ -494,6 +496,32 @@ test('projects.management', function (ProjectStage $stage) {
 
     $documents->click('[data-test="view-tender-document-file"]')->assertVisible('[data-test="viewer-image"]');
     captureTrainingShot($documents, "{$key}.show", 'viewer');
+
+    // The tender product list (owner, 2026-12-23): the goods the tender asks for, one
+    // line unpriced, so the Total counts only the priced ones. Every stage shows the
+    // card; only an Upcoming project offers its buttons.
+    $category = ProductCategory::factory()->for($companies['atl'])->create(['code' => 'TND', 'name' => 'Tender Supplies']);
+    $pieces = Unit::factory()->create(['code' => 'PCS-T', 'name' => 'Pieces', 'symbol' => 'pcs', 'decimal_places' => 0]);
+    $metres = Unit::factory()->create(['code' => 'MTR-T', 'name' => 'Metres', 'symbol' => 'm', 'decimal_places' => 2]);
+
+    foreach ([
+        ['CBL-4.0', 'Copper Cable 4 sq mm', $metres, '1200', '3.85', 'Flame-retardant, 100 m drums.', 'Within 30 days of order'],
+        ['MCB-32A', 'Circuit Breaker 32 A', $pieces, '48', '14.20', 'Double pole, DIN-rail mounted.', 'Within 45 days of order'],
+        ['GLV-01', 'Safety Gloves', $pieces, '200', null, 'Cut-resistant, size L.', 'To be agreed'],
+    ] as [$code, $name, $unit, $quantity, $price, $description, $timeline]) {
+        TenderProduct::factory()->for($project)->create([
+            'product_id' => Product::factory()->for($companies['atl'])->for($category, 'category')->create(['code' => $code, 'name' => $name])->id,
+            'unit_id' => $unit->id,
+            'quantity' => $quantity,
+            'unit_price' => $price,
+            'description' => $description,
+            'delivery_timeline' => $timeline,
+        ]);
+    }
+
+    $products = visitForTraining(route("projects.management.{$stage->value}.show", $project, absolute: false), height: 1900)
+        ->assertSee('Copper Cable 4 sq mm');
+    captureTrainingShot($products, "{$key}.show", 'products');
 })->with(ProjectStage::cases());
 
 test('projects.settings.products', function () {

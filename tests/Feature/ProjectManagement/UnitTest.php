@@ -2,6 +2,7 @@
 
 use App\Enums\RecordStatus;
 use App\Models\Admin\AuditLog;
+use App\Models\ProjectManagement\TenderProduct;
 use App\Models\ProjectManagement\Unit;
 use Database\Seeders\ProjectManagement\UnitSeeder;
 
@@ -13,9 +14,8 @@ use Database\Seeders\ProjectManagement\UnitSeeder;
 | A group-wide master table (ARCHITECTURE.md §9.10, owner 2026-11-02): one
 | list every company shares, so no company is selected, stamped or scoped.
 | Code and name are unique across the table — ignoring case, deleted units
-| included; the symbol keeps its case and may repeat. Nothing references a
-| unit yet, so no delete is refused. `UnitSeeder` ships a standard set
-| (§9.14).
+| included; the symbol keeps its case and may repeat. No unit is deleted while a project's tender product line
+| uses it. `UnitSeeder` ships a standard set (§9.14).
 |
 */
 
@@ -317,4 +317,41 @@ test('the seeder never overwrites an edited, renamed or deleted unit', function 
         ->and(Unit::where('code', 'PCS')->exists())->toBeFalse()
         ->and(Unit::withTrashed()->where('code', 'HR')->count())->toBe(1)
         ->and(Unit::where('code', 'HR')->exists())->toBeFalse();
+});
+
+/*
+| A unit on a project's tender list cannot be deleted (§9.14)
+*/
+
+test('a unit used on a tender product line is refused, softly and for good, until the line is gone', function () {
+    $unit = Unit::factory()->create();
+    $line = TenderProduct::factory()->create(['unit_id' => $unit->id]);
+
+    $this->actingAs(userWithPermissions('projects.settings.units.delete', 'projects.settings.units.force-delete'));
+
+    $response = $this->delete(route('projects.settings.units.destroy', $unit));
+    assertToast($response, 'warning')->assertSessionHas('inertia.flash_data.toast.message', 'Used on one tender product. Remove it first.');
+    expect($unit->refresh()->trashed())->toBeFalse();
+
+    $unit->delete();
+    assertToast($this->delete(route('projects.settings.units.force-delete', $unit)), 'warning');
+    expect(Unit::withTrashed()->find($unit->id))->not->toBeNull();
+
+    $line->delete();
+
+    assertToast($this->delete(route('projects.settings.units.force-delete', $unit)), 'success');
+    expect(Unit::withTrashed()->find($unit->id))->toBeNull();
+});
+
+test('a unit used on a tender product line is kept by a bulk delete, the others still go', function () {
+    $busy = Unit::factory()->create();
+    $free = Unit::factory()->create();
+    TenderProduct::factory()->create(['unit_id' => $busy->id]);
+
+    $this->actingAs(userWithPermissions('projects.settings.units.delete'));
+
+    assertToast($this->delete(route('projects.settings.units.bulk-destroy'), ['ids' => [$busy->id, $free->id]]), 'warning');
+
+    expect($busy->refresh()->trashed())->toBeFalse()
+        ->and($free->refresh()->trashed())->toBeTrue();
 });

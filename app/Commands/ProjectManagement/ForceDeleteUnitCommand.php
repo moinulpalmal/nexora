@@ -13,17 +13,24 @@ use App\Services\Admin\AuditRecorder;
  * a force delete, so {@see AuditRecorder} writes the row (ARCHITECTURE.md
  * §9.3).
  *
- * Nothing references the table yet, so there is no deletion guard (§9.14).
+ * Refused while anything still uses it ({@see UnitDeletionGuard}).
  */
 class ForceDeleteUnitCommand
 {
     public function __construct(
         private readonly UnitRepository $units,
+        private readonly UnitDeletionGuard $guard,
         private readonly AuditRecorder $audits,
     ) {}
 
     public function handle(Unit $unit): CommandResult
     {
+        $blocker = $this->guard->blocker($unit);
+
+        if ($blocker !== null) {
+            return CommandResult::refused($blocker);
+        }
+
         $this->audits->record($unit, AuditEvent::ForceDeleted, [
             'code' => $unit->code,
             'name' => $unit->name,

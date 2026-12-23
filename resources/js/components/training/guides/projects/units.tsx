@@ -203,9 +203,19 @@ export default function UnitsGuide() {
                     en="A deleted unit still holds the name. Restore it rather than making a second."
                     bn="মুছে ফেলা একটি এককের এখনো এই নামটি আছে। দ্বিতীয়টি না বানিয়ে সেটিকেই ফিরিয়ে আনুন।"
                 />
+                <Message
+                    text="Used on 3 tender products. Remove them first."
+                    en="The unit is on lines of projects' Tender products lists, so it cannot be deleted or permanently deleted. Open those projects and remove the lines, or mark the unit Inactive instead — an inactive unit is no longer offered for new lines."
+                    bn="একক প্রকল্পের Tender products তালিকার লাইনে আছে, তাই মোছা বা চিরতরে মোছা যায় না। ওই প্রকল্পগুলো খুলে লাইনগুলো সরান, অথবা তার বদলে এককটিকে Inactive করুন — নিষ্ক্রিয় একক নতুন লাইনে আর দেখায় না।"
+                />
             </GuideSection>
 
             <GuideSection kind="mistakes">
+                <Callout
+                    tone="info"
+                    en="A quantity on a project's tender product line may have only as many decimals as the unit's decimal places allow. Lowering them later does not change quantities already entered, but they must follow the new limit the next time the line is edited."
+                    bn="প্রকল্পের টেন্ডার পণ্যের লাইনে পরিমাণে এককের দশমিক ঘরের সংখ্যার বেশি দশমিক দেওয়া যায় না। পরে সংখ্যাটি কমালে আগে দেওয়া পরিমাণ বদলায় না, তবে লাইনটি পরের বার সম্পাদনার সময় নতুন সীমা মানতে হবে।"
+                />
                 <Callout
                     tone="warn"
                     en="Renaming, deactivating or deleting a unit changes it for every company, not only yours. Do not change a unit's meaning — make a new unit instead."

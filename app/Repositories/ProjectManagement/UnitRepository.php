@@ -62,4 +62,12 @@ interface UnitRepository
     public function restore(Unit $unit): void;
 
     public function forceDelete(Unit $unit): void;
+
+    /**
+     * Every live unit, inactive ones included and marked by their status —
+     * what the tender product dialog's combobox is built from.
+     *
+     * @return Collection<int, Unit>
+     */
+    public function allForOptions(): Collection;
 }

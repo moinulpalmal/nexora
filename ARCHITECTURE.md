@@ -85,7 +85,8 @@ app/
                               ProjectManagement/ also Client, ProductCategory, Product, Supplier, SupplierCategory,
                               TenderType, Unit, CertificationCategory, Certification, VerificationItem,
                               ProjectMember (a project's team, written from its details page) and
-                              TenderDocument (its tender checklist and their files, same page);
+                              TenderDocument (its tender checklist and their files, same page) and
+                              TenderProduct (its tender product list, same page);
                               Hrm/ also Department, DepartmentImport, Designation, DesignationImport,
                               Employee, EmployeeImport
   Http/Middleware/            EnsureUserIsActive, EnsurePasswordIsChanged, HandleAppearance, HandleInertiaRequests
@@ -110,9 +111,12 @@ app/
                               one table behind the six Management stage lists, §5), ProjectMember
                               (company-scoped, part of its project and audited on it, §9.3),
                               TenderDocument + TenderDocumentFile (the same: part of the project, audited
-                              on it, files on a private disk — §9.3)
+                              on it, files on a private disk — §9.3), TenderProduct (the same: a
+                              product, quantity, unit and estimated price on the project's tender
+                              list, audited on the project — §9.3)
   Notifications/Admin/        AccountChanged
-  Notifications/ProjectManagement/  TenderDocumentAssigned, TenderDocumentDeadlineReminder (§9.7)
+  Notifications/ProjectManagement/  TenderDocumentAssigned, TenderDocumentDeadlineReminder,
+                              TenderProductChanged (§9.7)
   Observers/                  ActorObserver
   Providers/                  AppServiceProvider, FortifyServiceProvider, RepositoryServiceProvider
                               (every repository interface → its Eloquent class, §7)
@@ -133,7 +137,8 @@ app/
                               a service (§9.13)
   Services/ProjectManagement/ infrastructure of the Projects module (§7): TenderDocumentStorage (the
                               private `local` disk and the gated file responses), TenderDocumentNotifier
-                              (who hears about a tender document, §9.7)
+                              (who hears about a tender document, §9.7), TenderProductNotifier (the
+                              manager, when someone else changes the tender product list)
   Services/Training/          TrainingRegistry (reads config/training.php), TrainingGapFinder
   Services/Imports/           the mapped-import engine (§9.13): ImportRunner, SheetReader,
                               ImportBlueprint, ImportRegistry, the DTOs ImportLimits/Outcome/Preview
@@ -147,7 +152,8 @@ database/
                               (back-fills each company's starter set) — §9.14;
                               DemoProjectDataSeeder and TenderDocumentSeeder (invented sample rows,
                               non-production only; the latter gives every Upcoming project a file-less
-                              tender checklist and can be run alone)
+                              tender checklist and can be run alone); TenderProductSeeder (the same for
+                              the tender product list)
 public/
   images/training/            guide screenshots, {key}/{shot}.png, committed. Never public/training/:
                               Apache would serve that folder instead of the /training route
@@ -327,7 +333,7 @@ pairing. Neither has an import. **Units of Measure** (`projects/settings/units`,
 2026-11-02) — what a quantity is counted in, with a printed symbol and the decimal places a quantity
 in it takes — are group-wide, the fourth ERP exception to §9.10, in the Tender Types shape without
 import, and **seeded** with a standard set (`UnitSeeder`, §9.14) because no BOQ or bill line can be
-written without them. Nothing references a unit yet.
+written without them. Tender product lines reference a unit (and a product) since 2026-12-23, so a unit in use cannot be deleted (§9.14).
 **Certifications** (`projects/settings/certifications`; owner, 2026-11-02) are a **catalogue of standards** —
 ISO 9001, amfori BSCI, CE, the BSTI mark — not certificates anyone holds (a held certificate, with its
 number and expiry, will be a table of its own pointing here). Each has a required **Certification
@@ -381,6 +387,15 @@ responsible member or the manager, a super admin excepted. The responsible membe
 application's shared **document viewer** (`components/ui/document-viewer.tsx`: an image fitted with zoom and
 rotate, a PDF in the browser's reader, a DOCX download-only). Routes `projects.management.{stage}.tender-documents.*`
 (§6.2) are written by `TenderDocumentController`.
+**A tender has a product list** (owner, 2026-12-23): **Tender products** — a product from Projects → Settings →
+Products, a quantity in a unit of measure, an optional estimated unit price in the project's currency, a
+description, a delivery timeline and remarks — on the details page behind
+`projects.management.tender-products.{create,update,delete}`, writable **only while the project is Upcoming**.
+Like a member or a tender document, a line is *part of* the project: it cascades with it and is **audited on the
+project** (§9.3). Writing carries a second lock (§9.1): the actor must be the project's manager or a team member
+(a super admin excepted). The manager is told when someone else changes the list (§9.7). The product and the
+unit are master data, so a product or unit on any line cannot be deleted (§9.14). Routes
+`projects.management.{stage}.tender-products.*` (§6.2) are written by `TenderProductController`.
 The module stays 🧪 while its overview still shows sample data; the sidebar group is already a
 list of links, each behind its own `useCan`. Reference:
 [`documentation/projects.md`](documentation/projects.md).
@@ -479,7 +494,11 @@ Create files with `php artisan make:* --no-interaction`.
   need only the project's `view`, and **resolve `{project}` in any stage** (the controller methods
   `showFile` / `downloadFile` join `show` in `AppServiceProvider::configureRouteBindings()`), so a file stays
   readable after the project moves on; they are files and not screens, listed in
-  `config/training.php → ignore_routes`. Classes
+  `config/training.php → ignore_routes`. **The tender product list** (owner, 2026-12-23) adds, the same way,
+  `projects.management.{stage}.tender-products.{store,update,destroy}` (`{project}/tender-products[/{tenderProduct}]`,
+  `scopeBindings()`) behind a fourth resource of the section,
+  `projects.management.tender-products.{create,update,delete}`; it has no list, `view` or file reads of its own —
+  the lines are read on `show`. Classes
   stay one level deep in the module folder ([§4](#4-the-organizing-rule)). **A section has no page of
   its own**, and a module has at most one segment of this kind per permission. **Settings holds setup
   lists, Management holds the working screens**: the 2026-11-04 rule that a working screen "stays
@@ -729,7 +748,8 @@ A confirmation raised from inside another dialog closes its parent through `onSu
   "not the last active super admin" must hold for them too. A guard sentence shared by several
   commands — the four delete verbs of a master table — is a `{Resource}DeletionGuard` class beside
   them, injected by each, so the sentence is written once and no command can be reached without it
-  ([§9.14](#914-master-data-and-deletion-guards)). `TenderDocumentUploadGuard` is the same idea for a
+  ([§9.14](#914-master-data-and-deletion-guards)). `TenderDocumentUploadGuard` (and `TenderProductGuard::teamBlocker()` for the tender product list: the
+  manager or any team member) is the same idea for a
   *who* rule: holding `projects.management.tender-documents.upload` is not enough, the actor must also be
   the document's responsible member or the project's manager (an account matched to the team through
   `employees.user_id`). **A super admin passes it** (owner, 2026-12-23: the first answer had it bind a
@@ -778,7 +798,9 @@ A confirmation raised from inside another dialog closes its parent through `onSu
   `members-changed` entry through `AuditRecorder` on the *project*, naming who was added, re-roled or
   removed, so the project's History button shows the whole team story even after a row is gone. A
   project's **tender documents and their files** are the same: `tender-documents-changed` entries on the
-  project name each add, edit (before and after), removal and file upload or removal.
+  project name each add, edit (before and after), removal and file upload or removal. A project's **tender
+  products** are the same: `tender-products-changed` entries name each line added, edited (before and
+  after) or removed.
 - **Audit records one read** (owner, 2026-12-23): opening a tender document's file in the viewer and
   downloading it write `tender-document-viewed` / `tender-document-downloaded` on the project
   (`RecordTenderDocumentFileAccessCommand`), because tender papers are confidential. It is the only read
@@ -861,6 +883,10 @@ when there is none, and `app.blade.php` links the uploaded favicon (falling back
   `Schedule::command(…)->dailyAt('09:00')` in `routes/console.php`, so a deployment must run
   `php artisan schedule:run` every minute (`documentation/setup-and-deployment.md`). Add another
   schedule there, and name it here.
+- **Tender products notify the project manager** (owner, 2026-12-23), through
+  `Services\ProjectManagement\TenderProductNotifier`: a `TenderProductChanged` notice (add, edit or removal)
+  whenever someone **other than the manager** changes the list — only through an employee with an *active*
+  sign-in account, best effort. No reminder, no schedule.
 - Development ports: Reverb listens on **6001** (`REVERB_SERVER_PORT`); 8080 is Laragon's Apache.
 
 ### 9.8 The enum registry
@@ -1017,7 +1043,10 @@ builds them.
   `RemoveProjectMemberCommand` carries the clause ("Responsible for 2 tender documents. Reassign them
   first.", counted through `TenderDocumentRepository`) with `restrictOnDelete()` underneath — the one
   guard that lives in a command and not in a `{Resource}DeletionGuard`, because a member has no master
-  table of its own.
+  table of its own. **A tender product line references a product and a unit** (2026-12-23), so
+  `ProductDeletionGuard` and `UnitDeletionGuard` ("Used on 3 tender products. Remove them first.", counted
+  through `TenderProductRepository`) sit in front of the four delete verbs of each, with `restrictOnDelete()`
+  underneath — Product and Unit no longer ship without a guard.
 
 The guard counts through the *referencing* table's repository (`EmployeeRepository::countInDepartment()`),
 which counts with every global scope removed and deleted rows included: whether a row is in use is a
@@ -1061,6 +1090,8 @@ none) with invented, organization-neutral rows, so developers can try the screen
 not "seeded" in the sense above because this seeder fills it. **`TenderDocumentSeeder`** (owner,
 2026-12-23) is the same kind of demo data kept apart so it can be run alone: it adds a file-less
 tender checklist to every Upcoming project that has none, existing ones included.
+**`TenderProductSeeder`** (2026-12-23) likewise gives every Upcoming project with no tender product two to four
+lines from its own company's products and the seeded units.
 
 ## 10. Adding a feature to an existing module
 

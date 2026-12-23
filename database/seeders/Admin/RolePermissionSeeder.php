@@ -83,6 +83,9 @@ class RolePermissionSeeder extends Seeder
         // opening a file and downloading it need only `projects.management.projects.view`; `upload`
         // adds and removes the files, and `TenderDocumentUploadGuard` decides who of the team may.
         'projects.management.tender-documents' => ['create', 'update', 'delete', 'upload'],
+        // The goods a tender asks for, kept on the Project Details page (owner, 2026-12-23). Seeing them
+        // needs only `projects.management.projects.view`; `TenderProductGuard` adds who of the team may write.
+        'projects.management.tender-products' => ['create', 'update', 'delete'],
         'accounting.dashboard' => ['view'],
         'hrm.dashboard' => ['view'],
         'hrm.departments' => ['view', 'create', 'update', 'delete', 'restore', 'force-delete', 'import'],

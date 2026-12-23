@@ -48,6 +48,9 @@ enum AuditEvent: string implements LabelledEnum
     /** Tender documents or their files added, changed or removed on a project (owner, 2026-12-23). */
     case TenderDocumentsChanged = 'tender-documents-changed';
 
+    /** Tender product lines added, changed or removed on a project (owner, 2026-12-23). */
+    case TenderProductsChanged = 'tender-products-changed';
+
     /** A tender document's file opened in the viewer — the one read the app audits (owner, 2026-12-23). */
     case TenderDocumentViewed = 'tender-document-viewed';
 
@@ -99,6 +102,7 @@ enum AuditEvent: string implements LabelledEnum
             self::CompaniesChanged => 'Companies changed',
             self::MembersChanged => 'Project team changed',
             self::TenderDocumentsChanged => 'Tender documents changed',
+            self::TenderProductsChanged => 'Tender products changed',
             self::TenderDocumentViewed => 'Tender document viewed',
             self::TenderDocumentDownloaded => 'Tender document downloaded',
             self::PermissionsChanged => 'Permissions changed',

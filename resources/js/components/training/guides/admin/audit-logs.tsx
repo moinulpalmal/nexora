@@ -131,6 +131,10 @@ export default function AuditLogsGuide() {
                                     en: "A project's tender documents were changed — a document added, edited or removed, or files uploaded to it or removed. It is recorded on the project, naming the document and the files.",
                                     bn: 'একটি প্রকল্পের টেন্ডার ডকুমেন্ট বদলানো হয়েছে — ডকুমেন্ট যোগ, সম্পাদনা বা বাদ দেওয়া, অথবা তাতে ফাইল আপলোড বা মোছা। এটি প্রকল্পের নামে রেকর্ড হয়, ডকুমেন্ট ও ফাইলের নামসহ।',
                                 },
+                                'tender-products-changed': {
+                                    en: "A project's tender product list was changed — a line added, edited or removed. It is recorded on the project, naming the product, the quantity and unit, and — for an edit — what changed.",
+                                    bn: 'একটি প্রকল্পের টেন্ডার পণ্যের তালিকা বদলানো হয়েছে — লাইন যোগ, সম্পাদনা বা বাদ দেওয়া। এটি প্রকল্পের নামে রেকর্ড হয়, পণ্য, পরিমাণ ও এককসহ, আর সম্পাদনায় কী বদলেছে তাও।',
+                                },
                                 'tender-document-viewed': {
                                     en: "Someone opened a tender document's file in the viewer. This is the one read the audit log records, because tender papers are confidential; it names the document and the file.",
                                     bn: 'কেউ ভিউয়ারে টেন্ডার ডকুমেন্টের একটি ফাইল খুলেছেন। টেন্ডারের কাগজ গোপনীয় বলে এটিই একমাত্র পড়া যা অডিট লগ রেকর্ড করে; ডকুমেন্ট ও ফাইলের নাম লেখা থাকে।',

@@ -12,6 +12,7 @@ use App\Http\Controllers\ProjectManagement\ProjectMemberController;
 use App\Http\Controllers\ProjectManagement\SupplierCategoryController;
 use App\Http\Controllers\ProjectManagement\SupplierController;
 use App\Http\Controllers\ProjectManagement\TenderDocumentController;
+use App\Http\Controllers\ProjectManagement\TenderProductController;
 use App\Http\Controllers\ProjectManagement\TenderTypeController;
 use App\Http\Controllers\ProjectManagement\UnitController;
 use App\Http\Controllers\ProjectManagement\VerificationItemController;
@@ -442,6 +443,27 @@ Route::middleware(['auth', 'auth.session'])
                             ->defaults('stage', $slug)
                             ->middleware('permission:projects.management.projects.view')
                             ->name('files.download');
+                    });
+
+                    // The tender product list of one project (owner, 2026-12-23), written
+                    // from the details page. `{tenderProduct}` is scoped to `{project}`, so
+                    // another project's line is a 404. The team lock and the Upcoming-only
+                    // rule are the commands'.
+                    Route::prefix('{project}/tender-products')->name('tender-products.')->scopeBindings()->group(function () use ($slug): void {
+                        Route::post('/', [TenderProductController::class, 'store'])
+                            ->defaults('stage', $slug)
+                            ->middleware('permission:projects.management.tender-products.create')
+                            ->name('store');
+
+                        Route::put('{tenderProduct}', [TenderProductController::class, 'update'])
+                            ->defaults('stage', $slug)
+                            ->middleware('permission:projects.management.tender-products.update')
+                            ->name('update');
+
+                        Route::delete('{tenderProduct}', [TenderProductController::class, 'destroy'])
+                            ->defaults('stage', $slug)
+                            ->middleware('permission:projects.management.tender-products.delete')
+                            ->name('destroy');
                     });
 
                     Route::put('{project}', [ProjectController::class, 'update'])

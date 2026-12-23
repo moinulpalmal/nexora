@@ -10,6 +10,7 @@ use App\Commands\ProjectManagement\CreateProjectCommand;
 use App\Commands\ProjectManagement\DeleteProjectCommand;
 use App\Commands\ProjectManagement\ForceDeleteProjectCommand;
 use App\Commands\ProjectManagement\RestoreProjectCommand;
+use App\Commands\ProjectManagement\TenderProductGuard;
 use App\Commands\ProjectManagement\UpdateProjectCommand;
 use App\Concerns\RespondsWithCommandResult;
 use App\Enums\ProjectManagement\ProjectBillingMethod;
@@ -25,12 +26,15 @@ use App\Models\ProjectManagement\Project;
 use App\Queries\ProjectManagement\ClientOptionsQuery;
 use App\Queries\ProjectManagement\CurrencyOptionsQuery;
 use App\Queries\ProjectManagement\ManagerOptionsQuery;
+use App\Queries\ProjectManagement\ProductOptionsQuery;
 use App\Queries\ProjectManagement\ProjectDetailsQuery;
 use App\Queries\ProjectManagement\ProjectListQuery;
 use App\Queries\ProjectManagement\ProjectMemberOptionsQuery;
 use App\Queries\ProjectManagement\ProjectTeamQuery;
 use App\Queries\ProjectManagement\TenderDocumentsQuery;
+use App\Queries\ProjectManagement\TenderProductsQuery;
 use App\Queries\ProjectManagement\TenderTypeOptionsQuery;
+use App\Queries\ProjectManagement\UnitOptionsQuery;
 use App\Repositories\ProjectManagement\ProjectRepository;
 use App\Services\Admin\SelectedCompany;
 use Illuminate\Http\RedirectResponse;
@@ -97,6 +101,10 @@ class ProjectController extends Controller
         ProjectTeamQuery $team,
         ProjectMemberOptionsQuery $memberOptions,
         TenderDocumentsQuery $tenderDocuments,
+        TenderProductsQuery $tenderProducts,
+        ProductOptionsQuery $productOptions,
+        UnitOptionsQuery $unitOptions,
+        TenderProductGuard $tenderProductGuard,
     ): Response|RedirectResponse {
         if ($project->stage !== $this->listStage($request)) {
             return to_route("projects.management.{$project->stage->value}.show", $project);
@@ -108,6 +116,16 @@ class ProjectController extends Controller
             && ! $project->stage->isClosed()
             && (bool) $request->user()?->can('projects.management.members.create');
 
+        // The goods list is read-only on every stage but Upcoming, and written only by the
+        // manager or the team; its pickers are sent only when this reader may use them
+        // (owner, 2026-12-23).
+        $tenderProductsEditable = ! $project->trashed() && $tenderProductGuard->stageBlocker($project) === null;
+        $tenderProductsMayWrite = $tenderProductGuard->teamBlocker($project, $request->user()) === null;
+        $mayEditTenderProducts = $tenderProductsEditable
+            && $tenderProductsMayWrite
+            && (bool) ($request->user()?->can('projects.management.tender-products.create') || $request->user()?->can('projects.management.tender-products.update'));
+        $products = $tenderProducts->handle($project);
+
         return Inertia::render('projects/management/projects/show', [
             'project' => $details->handle($project),
             'stage' => ['value' => $project->stage->value, 'label' => $project->stage->label()],
@@ -115,6 +133,12 @@ class ProjectController extends Controller
             // Read-only on every stage but Upcoming; each row says whether this reader may upload (owner, 2026-12-23).
             'tenderDocuments' => $tenderDocuments->handle($project, $request->user()),
             'tenderDocumentsEditable' => ! $project->trashed() && $project->stage === ProjectStage::Upcoming,
+            'tenderProducts' => $products['lines'],
+            'tenderProductsTotal' => $products['total'],
+            'tenderProductsEditable' => $tenderProductsEditable,
+            'tenderProductsMayWrite' => $tenderProductsMayWrite,
+            'productOptions' => $mayEditTenderProducts ? $productOptions->handle($project) : [],
+            'unitOptions' => $mayEditTenderProducts ? $unitOptions->handle($project) : [],
             'memberOptions' => $mayAddMembers ? $memberOptions->handle($project) : [],
             // A project was found, so a company is selected.
             ...$this->formOptions(true),

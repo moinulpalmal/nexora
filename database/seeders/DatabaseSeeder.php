@@ -11,6 +11,7 @@ use Database\Seeders\ProjectManagement\CertificationSeeder;
 use Database\Seeders\ProjectManagement\DemoProjectDataSeeder;
 use Database\Seeders\ProjectManagement\ProductCategorySeeder;
 use Database\Seeders\ProjectManagement\TenderDocumentSeeder;
+use Database\Seeders\ProjectManagement\TenderProductSeeder;
 use Database\Seeders\ProjectManagement\UnitSeeder;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
@@ -41,6 +42,7 @@ class DatabaseSeeder extends Seeder
                 DemoUserSeeder::class,
                 DemoProjectDataSeeder::class,
                 TenderDocumentSeeder::class,
+                TenderProductSeeder::class,
             ]);
         }
     }

@@ -202,6 +202,55 @@ export type TenderDocument = {
     can_upload: boolean;
 };
 
+/**
+ * One line of the goods a project's tender asks for (owner, 2026-12-23), as the
+ * Project Details page reads it. Quantities and money are decimal strings — the
+ * server's own, never floats — so nothing is rounded on the way.
+ */
+export type TenderProductLine = {
+    id: number;
+    product_id: number;
+    product_code: string;
+    product_name: string;
+    unit_id: number;
+    /** The unit's printed symbol, or its code when it has none. */
+    unit_symbol: string;
+    /** How many decimals a quantity in this unit takes. */
+    unit_decimal_places: number;
+    /** A decimal string, e.g. `"12.5"`, trailing zeros trimmed. */
+    quantity: string;
+    /** A two-decimal string in the project's currency, or `null` while no estimate is given. */
+    unit_price: string | null;
+    /** Quantity × unit price, two decimals; `null` while the line has no price. */
+    line_total: string | null;
+    description: string | null;
+    delivery_timeline: string | null;
+    remarks: string | null;
+};
+
+/** A product the tender product dialog's combobox offers. */
+export type TenderProductPickerOption = {
+    value: number;
+    label: string;
+    /** The product code, shown after the name. */
+    hint: string;
+    /** The product's category name. */
+    category: string;
+    /** `App\Enums\RecordStatus` — an inactive product is offered only because a line already names it. */
+    status: string;
+};
+
+/** A unit of measure the tender product dialog's combobox offers. */
+export type TenderUnitPickerOption = {
+    value: number;
+    label: string;
+    /** The printed symbol, or the code when there is none. */
+    hint: string;
+    decimal_places: number;
+    /** `App\Enums\RecordStatus` — an inactive unit is offered only because a line already names it. */
+    status: string;
+};
+
 /** An employee the Add members dialog offers, with the role a new row starts with. */
 export type ProjectMemberOption = {
     value: number;

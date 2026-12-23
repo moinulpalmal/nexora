@@ -65,6 +65,7 @@ Settings. The agreed links — each arrives as its own slice and adds its own se
 | Tasks | The work items under a milestone |
 | Members — **first slice built** (the team on the details page, [§4](#project-members--built)) | The employees on a project under its manager, each with a role; the per-contract billing rate comes with timesheets |
 | Tender documents — **built** (a card on the details page, [§4](#tender-documents--built)) | The papers an Upcoming project's tender needs, with deadlines, who is responsible and the uploaded files |
+| Tender products — **built** (a card on the details page, [§4](#tender-products--built)) | The goods an Upcoming project's tender asks for: product, quantity, unit, estimated price and delivery notes |
 | Timesheets | Hours worked against a project, submitted and approved (ARCHITECTURE §9.11) |
 | Billing Requests | What Projects raises for Accounting to invoice (ARCHITECTURE §9.12) |
 
@@ -216,14 +217,16 @@ Guide: Projects → Management → Project details (`projects/project-details`, 
   `projects.management.projects.view`, nothing new.
 - **Layout:** a link back to the stage's list; number, stage and status; the name; the actions; then the
   cards *Overview*, *Tender*, *Client*, *Project manager*, *Description* and *Record*, then the full-width
-  [*Team* card](#project-members--built) and the full-width [*Tender documents* card](#tender-documents--built).
+  [*Team* card](#project-members--built), the full-width [*Tender documents* card](#tender-documents--built) and the
+  full-width [*Tender products* card](#tender-products--built).
   No tabs until the first later feature needs one.
 - **Contacts:** the client's code, contact person, phone and email; the manager's employee ID,
   designation, **official** mobile and email. The salary and the personal mobile are never sent.
 - **Actions** are the row's, through the same dialogs and routes, each behind its own permission: *Change
   stage*, *Edit* (not on a Completed or Cancelled project), *Delete*, and — on the Team card — *Add
   members* and each member's *Change role* and *Remove*, and — on the Tender documents card — *Add document*, each
-  document's *Files*, *Edit* and *Remove* and the file viewer. A **deleted** project opens read-only
+  document's *Files*, *Edit* and *Remove* and the file viewer, and — on the Tender products card — *Add product* and each
+  line's *Edit* and *Remove*. A **deleted** project opens read-only
   with *Restore* and *Delete permanently*. **History** opens the audit history dialog for people with
   `admin.audit-logs.view`.
 - **Record** shows who created and last changed the project, in the reader's own time. A row no
@@ -380,6 +383,71 @@ notifications and the reminder's every day-count and stop condition, the schedul
 `tests/Unit/Commands/ProjectManagement/ProjectMemberCommandsTest.php` (the removal clause) and
 `tests/Feature/Repositories/ProjectManagement/TenderDocumentRepositoryTest.php`.
 
+#### Tender products — built
+
+*Built 2026-12-23 (owner).* The goods a project's tender asks for, on the Project Details page below the
+Tender documents: each **line** names a **product**, a **quantity** in a **unit of measure** and — optionally —
+an **estimated unit price**, with a **description** (the specification), a **delivery timeline** and
+**remarks**. It has no screen of its own — it is the *Tender products* card, one more block of
+[`projects/project-details`](#project-details-page), which carries its guide in both languages.
+
+- **A line** (`tender_products`, company-scoped, [§9.10](../ARCHITECTURE.md#910-multi-company)) is part of its
+  project, so it cascades with it and owes no deletion guard of its own. **Product** is required — an *active*
+  product of the selected company, chosen in a combobox filled from Projects → Settings →
+  [Products](#products--built); **Unit** is required — an *active* unit from Projects → Settings →
+  [Units of measure](#units-of-measure--built), chosen per line (a product has no default unit). A line whose
+  product or unit was deactivated later keeps it on edit and still shows it. **The same product may be listed on
+  several lines** (for instance with different specifications); there is no uniqueness rule.
+- **Quantity** is required and greater than zero, with **no more decimals than the chosen unit allows**
+  (*pieces* take none, other units up to their own number — [Units](#units-of-measure--built)); it is stored
+  to four decimals. **Estimated unit price** is optional, zero or more, **two decimals**, in the project's
+  currency (the code is shown beside the field). Quantities and money are decimal strings, never floats.
+  **Description**, **delivery timeline** and **remarks** are optional text, up to 2,000 characters each.
+- **Totals:** each priced line shows *quantity × unit price* (two decimals) as its **line total**; a line without
+  a price adds nothing. The card's footer shows the **total** of the priced lines in the project's currency, and
+  hides it while no line has a price. Anyone who can open the project sees the prices.
+- **Only while the project is Upcoming.** Add, edit and remove are refused on every other stage (and on a deleted
+  project) with *"Tender products can be changed only while the project is Upcoming."* —
+  `TenderProductGuard::stageBlocker()`, a super admin included. The card stays visible on every stage; moving the
+  project back to Upcoming makes it writable again.
+- **Permissions** — `projects.management.tender-products.{create,update,delete}`; **seeing** the card needs only
+  `projects.management.projects.view`. Each carries a second lock, **`TenderProductGuard::teamBlocker()`**: the
+  actor must be **the project's manager or a member of its team** — matched through the employee their sign-in
+  account is linked to (`employees.user_id`); an account with no employee is refused — with *"Only the project
+  manager or a member of the team can change the tender products."* **Any member may edit or remove any line**, not
+  only their own. **A super admin passes this lock** (as for tender-document files); the Upcoming-only rule still
+  binds them. The project-manager role holds all three through its `projects.` rule; no other seeded role but
+  `super-admin` does. The details page sends **`tenderProductsMayWrite`** and **`tenderProductsEditable`**, so the
+  buttons are never offered where the server would refuse.
+- **Adding** is one line per dialog: *Cancel*, *Save & add another* (clears the form and stays open) and *Save &
+  close* ([ARCHITECTURE §8.10](../ARCHITECTURE.md#810-a-form-modal-has-three-buttons-and-each-one-means-something)).
+- **Audit is on the project**, not on the rows ([ARCHITECTURE §9.3](../ARCHITECTURE.md#93-audit-logging)): one
+  **`tender-products-changed`** entry (*"Tender products changed"*) per add, edit (before and after; saving nothing
+  new records nothing) and removal, naming the product, quantity and unit.
+- **Notifications** (the bell, live through Reverb; best effort, [ARCHITECTURE §9.7](../ARCHITECTURE.md#97-notifications--broadcasting)):
+  the **project manager** is told of every add, edit and removal **made by someone else**, only through an
+  employee with an **active** sign-in account; nothing when the manager made the change. The notice opens the
+  project's details page.
+- **Outward guards** ([§9.14](../ARCHITECTURE.md#914-master-data-and-deletion-guards)): a **product** or a **unit**
+  named by any tender product line cannot be deleted or permanently deleted, one or several at once — *"Used on 3
+  tender products. Remove them first."*, a `warning` ([Products](#products--built), [Units](#units-of-measure--built));
+  `restrictOnDelete()` underneath. Permanently deleting a project deletes its lines (cascade).
+- **Routes:** `projects.management.{stage}.tender-products.{store,update,destroy}` at
+  `{project}/tender-products[/{tenderProduct}]`; one set per stage, `{tenderProduct}` scoped to `{project}`, so
+  another project's line is a 404. None is a screen.
+- **Demo data — its own seeder:** `Database\Seeders\ProjectManagement\TenderProductSeeder` gives every
+  **Upcoming, undeleted project that has no tender product yet** two to four invented lines from its own company's
+  products and the seeded units. A company with no active product is skipped, and nothing is seeded while no unit is active. Run it alone with
+  `php artisan db:seed --class="Database\Seeders\ProjectManagement\TenderProductSeeder"`; `DatabaseSeeder` also
+  calls it outside production. Idempotent, a console write (unaudited), refuses to run in production.
+
+Tests: `tests/Feature/ProjectManagement/TenderProductTest.php` (access per permission, add/edit/remove and their
+audit entries, every validation rule, Upcoming-only, the team lock — each case, the super admin included — the
+details-page props, the 404s, the manager's notifications), `tests/Unit/Commands/ProjectManagement/TenderProductGuardsTest.php`,
+`tests/Feature/Repositories/ProjectManagement/TenderProductRepositoryTest.php`,
+`tests/Feature/ProjectManagement/TenderProductSeederTest.php`, and — for the outward guards — the Product and Unit
+tests and `ProductDeletionGuardTest` / `UnitDeletionGuardTest`.
+
 #### Billing method
 
 `App\Enums\ProjectManagement\ProjectBillingMethod` (id `project-billing-method`): **Milestone billing**
@@ -510,8 +578,10 @@ or name in another company is fine.
 - **The list** shows code, name, category and status. It filters by code (starts with), name
   (contains), category and status (dropdowns); it sorts by code, name, status and created date, by
   code by default — not by category, a joined column.
-- **No deletion guard yet**: nothing points at a product. The first table with a `product_id` adds
-  `restrictOnDelete()` and a `ProductDeletionGuard`.
+- **Deletion guard** (owner, 2026-12-23): a product named by a [tender product](#tender-products--built) line
+  cannot be deleted or permanently deleted, one at a time or in bulk — *"Used on 3 tender products. Remove them
+  first."*, a `warning` (`ProductDeletionGuard`, `restrictOnDelete()` on `tender_products.product_id`).
+  Deactivating a product is still allowed: it stops being offered for new lines, and lines that have it keep it.
 - **Outward guards:** a category any product is in, deleted products included, cannot be deleted
   ([above](#product-categories--built)); a company that still has products, deleted ones included,
   cannot be deleted ([`admin.md` §10.1](admin.md#101-the-company-master--admin--companies)).
@@ -678,8 +748,10 @@ grouped by what they measure, so there are no conversions between them (owner, 2
   only adds: a unit whose code or name is taken, a deleted one included, is skipped, so edits are never
   overwritten.
 - **No spreadsheet import** (owner, 2026-11-02): units beyond the seeded set are added by hand.
-- **No deletion guard yet**: nothing points at a unit. The first table with a `unit_id` adds
-  `restrictOnDelete()` and a `UnitDeletionGuard`.
+- **Deletion guard** (owner, 2026-12-23): a unit named by a [tender product](#tender-products--built) line
+  cannot be deleted or permanently deleted, one at a time or in bulk — *"Used on 3 tender products. Remove them
+  first."*, a `warning` (`UnitDeletionGuard`, `restrictOnDelete()` on `tender_products.unit_id`). A quantity on a
+  line may carry only as many decimals as its unit's **decimal places**.
 - **Roles:** as tender types — `project-manager` holds `projects.settings.units.{view,create,update}` but not
   `delete`, `restore` or `force-delete` (`ROLE_EXCLUSIONS`); `viewer` holds the `.view`; the `admin`
   role holds none.
@@ -824,6 +896,8 @@ TIN/BIN and bank detail is made up and organization-neutral
   Rows naming an inactive client or tender type are never used, as the form would not offer them.
 - **Demo tender documents** are a seeder of their own, `TenderDocumentSeeder`
   ([Tender documents](#tender-documents--built)); `DatabaseSeeder` runs it right after this one.
+- **Demo tender products** are a seeder of their own, `TenderProductSeeder`
+  ([Tender products](#tender-products--built)); `DatabaseSeeder` runs it after the tender documents.
 - **A console write**: no audit rows and no `inserted_by` (§9.3). Run it alone with
   `php artisan db:seed --class="Database\Seeders\ProjectManagement\DemoProjectDataSeeder"`.
 
@@ -889,7 +963,7 @@ approving command that stops anyone approving their own record.
 
 ## 6. Draft permission catalogue
 
-*Draft — not seeded*, except `projects.management.projects.*` (the eight actions below), `projects.management.members.{create,update,delete}`, `projects.management.tender-documents.{create,update,delete,upload}`, `projects.settings.clients.*`, `projects.settings.product-categories.*`, `projects.settings.products.*`, `projects.settings.supplier-categories.*`,
+*Draft — not seeded*, except `projects.management.projects.*` (the eight actions below), `projects.management.members.{create,update,delete}`, `projects.management.tender-documents.{create,update,delete,upload}`, `projects.management.tender-products.{create,update,delete}`, `projects.settings.clients.*`, `projects.settings.product-categories.*`, `projects.settings.products.*`, `projects.settings.supplier-categories.*`,
 `projects.settings.suppliers.*`, `projects.settings.tender-types.*`, `projects.settings.units.*`,
 `projects.settings.certification-categories.*` and `projects.settings.certifications.*`
 (`{view,create,update,delete,restore,force-delete}` each), which shipped with their screens ([§4](#4-main-entities)). Names follow `{module}.{resource}.{action}`, with `settings` added before the resource of a setup list ([ARCHITECTURE
@@ -916,6 +990,7 @@ and `PermissionDescriptions` when its screen is built.
 | `projects.management.members.delete` | **Built.** Remove an employee from a project's team |
 | `projects.management.tender-documents.{create,update,delete}` | **Built.** Add, edit and remove the papers on a project's tender checklist (Upcoming only) |
 | `projects.management.tender-documents.upload` | **Built.** Add and remove a document's files — also needs to be the responsible member or the manager |
+| `projects.management.tender-products.{create,update,delete}` | **Built.** Add, edit and remove the lines of a project's tender product list (Upcoming only) — also needs to be the project manager or a team member (a super admin passes) |
 | `projects.milestones.{view,create,update,delete}` | Manage milestones |
 | `projects.tasks.{view,create,update,delete}` | Manage tasks |
 | ~~`projects.members.{view,manage}`~~ | Superseded 2026-12-23 by the three `projects.management.members.*` permissions above; who may set a billing rate will be named when billing is built |

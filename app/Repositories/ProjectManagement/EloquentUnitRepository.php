@@ -68,4 +68,9 @@ class EloquentUnitRepository implements UnitRepository
     {
         $unit->forceDelete();
     }
+
+    public function allForOptions(): Collection
+    {
+        return Unit::query()->orderBy('name')->get(['id', 'code', 'name', 'symbol', 'decimal_places', 'status']);
+    }
 }

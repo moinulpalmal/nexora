@@ -26,8 +26,8 @@ export default function ProjectDetailsGuide() {
         <Guide>
             <GuideSection kind="purpose">
                 <Para
-                    en="Everything about one project on one page — its billing and budget, the tender it came from and the papers the tender needs, the client, the project manager and the team working under them, with their contact details — and every action you can take on it."
-                    bn="একটি প্রকল্পের সবকিছু এক পেজে — বিলিং ও বাজেট, যে টেন্ডার থেকে এসেছে ও তার জন্য লাগা কাগজপত্র, ক্লায়েন্ট, প্রকল্প ম্যানেজার এবং তাঁর অধীনে কাজ করা টিম, তাঁদের যোগাযোগের তথ্যসহ — আর এর উপর যা যা করা যায় সব।"
+                    en="Everything about one project on one page — its billing and budget, the tender it came from and the papers and products the tender needs, the client, the project manager and the team working under them, with their contact details — and every action you can take on it."
+                    bn="একটি প্রকল্পের সবকিছু এক পেজে — বিলিং ও বাজেট, যে টেন্ডার থেকে এসেছে ও তার জন্য লাগা কাগজপত্র ও পণ্য, ক্লায়েন্ট, প্রকল্প ম্যানেজার এবং তাঁর অধীনে কাজ করা টিম, তাঁদের যোগাযোগের তথ্যসহ — আর এর উপর যা যা করা যায় সব।"
                 />
             </GuideSection>
 
@@ -57,7 +57,14 @@ export default function ProjectDetailsGuide() {
                             which also requires you to be the person responsible
                             for the document or the project manager (or, when
                             nobody is responsible, any member of the team). A
-                            super admin may upload to any document.
+                            super admin may upload to any document. The Tender
+                            products card is read by everyone who can open the
+                            page, prices included; changing its list needs{' '}
+                            <Ui>projects.management.tender-products.create</Ui>,{' '}
+                            <Ui>…update</Ui> or <Ui>…delete</Ui> and you must
+                            also be the project manager or a member of the team
+                            (a super admin may change any project's list). The
+                            project-manager role holds all three.
                         </>
                     }
                     bn={
@@ -84,6 +91,13 @@ export default function ProjectDetailsGuide() {
                             দায়িত্বপ্রাপ্ত ব্যক্তি বা প্রকল্প ম্যানেজার হতে হবে
                             (কেউ দায়িত্বে না থাকলে টিমের যেকোনো সদস্য)। সুপার
                             অ্যাডমিন যেকোনো ডকুমেন্টে ফাইল আপলোড করতে পারেন।
+                            Tender products কার্ড পেজটি যিনি খুলতে পারেন তিনিই
+                            পড়তে পারেন, দামসহ; তালিকা বদলাতে লাগে{' '}
+                            <Ui>projects.management.tender-products.create</Ui>,{' '}
+                            <Ui>…update</Ui> বা <Ui>…delete</Ui>, সাথে আপনাকে
+                            প্রকল্প ম্যানেজার বা টিমের সদস্য হতে হবে (সুপার
+                            অ্যাডমিন যেকোনো প্রকল্পের তালিকা বদলাতে পারেন)।
+                            project-manager রোলের কাছে তিনটিই আছে।
                         </>
                     }
                 />
@@ -305,16 +319,73 @@ export default function ProjectDetailsGuide() {
                     <Step
                         en={
                             <>
+                                While the project is Upcoming, list the goods
+                                its tender asks for on the{' '}
+                                <Ui>Tender products</Ui> card — if you are the
+                                project manager or on the team. Press{' '}
+                                <Ui>Add product</Ui>, choose the{' '}
+                                <Ui>Product</Ui> from the list of Projects →
+                                Settings → Products, the <Ui>Unit</Ui> it is
+                                counted in and the <Ui>Quantity</Ui> (the unit
+                                decides how many decimals are allowed).
+                                Optionally add an <Ui>Estimated unit price</Ui>{' '}
+                                in the project's currency, a{' '}
+                                <Ui>Description</Ui> of what is required, a{' '}
+                                <Ui>Delivery timeline</Ui> and <Ui>Remarks</Ui>.
+                                Use <Ui>Save &amp; add another</Ui> to enter the
+                                next product straight away. The same product may
+                                be listed twice, for instance with different
+                                specifications. Each priced line shows its
+                                total, and the card's footer adds them up. The
+                                pencil changes a line, the bin removes it. The
+                                project manager is told through the bell when
+                                someone else changes the list.
+                            </>
+                        }
+                        bn={
+                            <>
+                                প্রকল্প Upcoming থাকা অবস্থায় — আপনি প্রকল্প
+                                ম্যানেজার বা টিমের সদস্য হলে —{' '}
+                                <Ui>Tender products</Ui> কার্ডে টেন্ডারে চাওয়া
+                                পণ্যের তালিকা করুন। <Ui>Add product</Ui> চেপে
+                                Projects → Settings → Products-এর তালিকা থেকে{' '}
+                                <Ui>Product</Ui>, যে এককে গোনা হয় সেই{' '}
+                                <Ui>Unit</Ui> এবং <Ui>Quantity</Ui> বেছে নিন
+                                (পরিমাণে কয় দশমিক ঘর চলবে তা এককই ঠিক করে)।
+                                চাইলে প্রকল্পের মুদ্রায়{' '}
+                                <Ui>Estimated unit price</Ui>, কী লাগবে তার{' '}
+                                <Ui>Description</Ui>, <Ui>Delivery timeline</Ui>{' '}
+                                ও <Ui>Remarks</Ui> দিন। পরের পণ্য সঙ্গে সঙ্গে
+                                দিতে <Ui>Save &amp; add another</Ui> ব্যবহার
+                                করুন। একই পণ্য দুবার তোলা যায়, যেমন আলাদা
+                                বিবরণসহ। দাম দেওয়া প্রতিটি লাইনে তার মোট
+                                দেখায়, আর কার্ডের নিচে সবগুলোর যোগফল থাকে।
+                                পেনসিল লাইন বদলায়, ডাস্টবিন মুছে দেয়। অন্য কেউ
+                                তালিকা বদলালে প্রকল্প ম্যানেজারকে বেল আইকনে
+                                জানানো হয়।
+                            </>
+                        }
+                    >
+                        <Shot
+                            id="products"
+                            en="The Tender products card: each line with its quantity and unit, estimated price, line total and delivery timeline, and the total."
+                            bn="Tender products কার্ড: প্রতিটি লাইনের পরিমাণ ও একক, আনুমানিক দাম, লাইনের মোট ও ডেলিভারি সময়সীমা, এবং সর্বমোট।"
+                        />
+                    </Step>
+                    <Step
+                        en={
+                            <>
                                 Press <Ui>History</Ui> to see every recorded
                                 change to the project, stage moves, team changes
-                                and tender-document changes included.
+                                and tender-document and tender-product changes
+                                included.
                             </>
                         }
                         bn={
                             <>
                                 প্রকল্পের সব পরিবর্তন, ধাপ বদল, টিমের ও টেন্ডার
-                                ডকুমেন্টের পরিবর্তনসহ, দেখতে <Ui>History</Ui>{' '}
-                                চাপুন।
+                                ডকুমেন্ট ও পণ্যের পরিবর্তনসহ, দেখতে{' '}
+                                <Ui>History</Ui> চাপুন।
                             </>
                         }
                     />
@@ -353,6 +424,11 @@ export default function ProjectDetailsGuide() {
                         label="Tender documents"
                         en="The papers the tender needs: name (with its description and remarks), the team member responsible, the upload deadline, the state and how many files it has. The state is Uploaded once there is at least one file; otherwise Overdue when the deadline has passed, else Pending. Everyone can read the card and open the files; the buttons show only to those who may use them, and only while the project is Upcoming — on every other stage the card is read-only."
                         bn="টেন্ডারের জন্য লাগা কাগজ: নাম (বিবরণ ও মন্তব্যসহ), দায়িত্বপ্রাপ্ত টিম সদস্য, আপলোডের শেষ তারিখ, অবস্থা এবং ফাইলের সংখ্যা। অন্তত একটি ফাইল থাকলে অবস্থা Uploaded; নইলে শেষ তারিখ পেরিয়ে গেলে Overdue, না হলে Pending। কার্ডটি পড়া ও ফাইল খোলা সবার জন্য; বোতামগুলো শুধু যাঁরা ব্যবহার করতে পারেন তাঁদের কাছে এবং প্রকল্প Upcoming থাকা অবস্থায় দেখা যায় — অন্য সব ধাপে কার্ডটি শুধু পড়া যায়।"
+                    />
+                    <Field
+                        label="Tender products"
+                        en="The goods the tender asks for, one line each: the product (with its code), a description of what is required, the quantity and its unit, the estimated unit price in the project's currency, the line total (quantity × price, shown only when a price is given), the delivery timeline and remarks. The footer adds up the priced lines; a line with no price adds nothing. Everyone who can open the project reads the card, prices included; the buttons show only to the project manager and team members who hold the permission, and only while the project is Upcoming — on every other stage the card is read-only."
+                        bn="টেন্ডারে চাওয়া পণ্য, প্রতিটি আলাদা লাইনে: পণ্য (কোডসহ), কী লাগবে তার বিবরণ, পরিমাণ ও তার একক, প্রকল্পের মুদ্রায় আনুমানিক একক দাম, লাইনের মোট (পরিমাণ × দাম, দাম দেওয়া থাকলেই দেখায়), ডেলিভারি সময়সীমা ও মন্তব্য। নিচের সারি দাম-দেওয়া লাইনগুলোর যোগফল দেখায়; দাম না থাকলে লাইনটি যোগে ধরা হয় না। প্রকল্প খুলতে পারেন এমন সবাই কার্ডটি দামসহ পড়তে পারেন; বোতামগুলো শুধু প্রকল্প ম্যানেজার ও টিমের সেই সদস্যদের কাছে দেখা যায় যাঁদের অনুমতি আছে, এবং প্রকল্প Upcoming থাকা অবস্থায় — অন্য সব ধাপে কার্ডটি শুধু পড়া যায়।"
                     />
                     <Field
                         label="Record"
@@ -429,6 +505,31 @@ export default function ProjectDetailsGuide() {
                     bn="এই টিম সদস্য টেন্ডার ডকুমেন্টের দায়িত্বে আছেন, তাই তাঁকে টিম থেকে বাদ দেওয়া যায় না। ওই ডকুমেন্টগুলো Edit করে অন্য কাউকে (বা কাউকে নয়) দিন, তারপর বাদ দিন।"
                 />
                 <Message
+                    text="Tender products can be changed only while the project is Upcoming."
+                    en="The project has moved on. The tender product list is read-only on every stage but Upcoming; move the project back to Upcoming to change it."
+                    bn="প্রকল্পটি এগিয়ে গেছে। Upcoming ছাড়া সব ধাপে টেন্ডার পণ্যের তালিকা শুধু পড়া যায়; বদলাতে প্রকল্পটি Upcoming-এ ফিরিয়ে আনুন।"
+                />
+                <Message
+                    text="Only the project manager or a member of the team can change the tender products."
+                    en="Holding the permission is not enough: you must be the project manager or on this project's team. Ask the manager to add you under Team, or ask a team member to make the change."
+                    bn="অনুমতি থাকাই যথেষ্ট নয়: আপনাকে প্রকল্প ম্যানেজার বা এই প্রকল্পের টিমের সদস্য হতে হবে। ম্যানেজারকে Team-এ আপনাকে যোগ করতে বলুন, অথবা টিমের কোনো সদস্যকে দিয়ে বদলান।"
+                />
+                <Message
+                    text="Choose an active product."
+                    en="The product is inactive, deleted or belongs to another company, so it cannot be put on a new line. Activate it in Projects → Settings → Products, or choose another. A line that already has it keeps it when you edit that line."
+                    bn="পণ্যটি নিষ্ক্রিয়, মোছা, অথবা অন্য কোম্পানির, তাই নতুন লাইনে দেওয়া যায় না। Projects → Settings → Products-এ সক্রিয় করুন, অথবা অন্যটি বাছুন। যে লাইনে আগে থেকেই আছে সেটি সম্পাদনায় থেকে যায়।"
+                />
+                <Message
+                    text="A quantity in Pieces must be a whole number."
+                    en="The unit allows no decimals. Enter a whole number, or choose a unit that takes decimals (the dialog shows how many under the Quantity field). The unit's own decimal places are set in Projects → Settings → Units of Measure."
+                    bn="এই একক দশমিক নেয় না। পূর্ণ সংখ্যা দিন, অথবা দশমিক নেয় এমন একক বাছুন (Quantity ঘরের নিচে কয় ঘর চলবে তা লেখা থাকে)। এককের দশমিক ঘর ঠিক হয় Projects → Settings → Units of Measure-এ।"
+                />
+                <Message
+                    text="The estimated unit price must be zero or more, with at most 2 decimal places."
+                    en="Enter the price per single unit, without the currency sign or thousands separators, with at most two digits after the point. Leave it empty when no estimate is known yet."
+                    bn="একক প্রতি দাম দিন — মুদ্রার চিহ্ন বা হাজারের কমা ছাড়া, দশমিকের পরে সর্বোচ্চ দুই অঙ্ক। আনুমানিক দাম জানা না থাকলে ঘরটি ফাঁকা রাখুন।"
+                />
+                <Message
                     text="A Completed project can only be moved by someone allowed to reopen projects."
                     en="Moving a project out of Completed or Cancelled is a reopen. Ask someone who holds the reopen permission."
                     bn="Completed বা Cancelled থেকে প্রকল্প সরানো একটি reopen। যাঁর reopen অনুমতি আছে তাঁকে বলুন।"
@@ -455,6 +556,16 @@ export default function ProjectDetailsGuide() {
                     tone="info"
                     en="The person responsible, and the project manager, are reminded through the bell three days before the deadline, on the day, and every day after it while a document still has no file. The reminders stop once a file is uploaded or the project leaves Upcoming."
                     bn="কোনো ডকুমেন্টে ফাইল না থাকলে দায়িত্বপ্রাপ্ত ব্যক্তি ও প্রকল্প ম্যানেজারকে শেষ তারিখের তিন দিন আগে, সেদিন, এবং তার পর প্রতিদিন বেল আইকনে মনে করিয়ে দেওয়া হয়। ফাইল আপলোড হলে বা প্রকল্প Upcoming ছেড়ে গেলে রিমাইন্ডার বন্ধ হয়।"
+                />
+                <Callout
+                    tone="warn"
+                    en="Removing a tender product line deletes it at once, with nothing to restore it from. The project's History keeps what it was."
+                    bn="টেন্ডার পণ্যের লাইন বাদ দিলে সঙ্গে সঙ্গে মুছে যায়, ফিরিয়ে আনার কিছু নেই। লাইনটি কী ছিল তা প্রকল্পের History-তে থাকে।"
+                />
+                <Callout
+                    tone="info"
+                    en="A product or a unit that is on any tender product line cannot be deleted from Settings until those lines are removed. Deactivating it is allowed: it stops being offered for new lines, and the lines that have it keep it."
+                    bn="কোনো টেন্ডার পণ্যের লাইনে থাকা পণ্য বা একক ওই লাইনগুলো সরানো পর্যন্ত Settings থেকে মোছা যায় না। নিষ্ক্রিয় করা যায়: তখন নতুন লাইনে আর দেখায় না, তবে যে লাইনে আছে সেখানে থেকে যায়।"
                 />
                 <Callout
                     tone="warn"

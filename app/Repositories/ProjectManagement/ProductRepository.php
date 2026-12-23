@@ -82,4 +82,13 @@ interface ProductRepository
     public function restore(Product $product): void;
 
     public function forceDelete(Product $product): void;
+
+    /**
+     * Every live product of the selected company, inactive ones included and
+     * marked by their status, each with its category — what the tender
+     * product dialog's combobox is built from.
+     *
+     * @return Collection<int, Product>
+     */
+    public function allForOptions(): Collection;
 }

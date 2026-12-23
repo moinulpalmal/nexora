@@ -200,6 +200,11 @@ export default function ProductsGuide() {
                     bn="মুছে ফেলা একটি পণ্যের এখনো এই নামটি আছে। দ্বিতীয়টি না বানিয়ে সেটিকেই ফিরিয়ে আনুন।"
                 />
                 <Message
+                    text="Used on 3 tender products. Remove them first."
+                    en="The product is on lines of projects' Tender products lists, so it cannot be deleted or permanently deleted. Open those projects and remove the lines, or mark the product Inactive instead — an inactive product is no longer offered for new lines."
+                    bn="পণ্যটি প্রকল্পের Tender products তালিকার লাইনে আছে, তাই মোছা বা চিরতরে মোছা যায় না। ওই প্রকল্পগুলো খুলে লাইনগুলো সরান, অথবা তার বদলে পণ্যটিকে Inactive করুন — নিষ্ক্রিয় পণ্য নতুন লাইনে আর দেখায় না।"
+                />
+                <Message
                     text="Select a company in the header before adding a product."
                     en="No company is selected. Choose one from the switcher and try again."
                     bn="কোনো কোম্পানি বেছে নেওয়া হয়নি। সুইচার থেকে একটি বেছে নিয়ে আবার চেষ্টা করুন।"
