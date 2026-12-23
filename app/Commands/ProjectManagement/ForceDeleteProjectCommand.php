@@ -5,6 +5,8 @@ namespace App\Commands\ProjectManagement;
 use App\Commands\CommandResult;
 use App\Enums\Admin\AuditEvent;
 use App\Models\ProjectManagement\Project;
+use App\Models\ProjectManagement\ProjectMember;
+use App\Repositories\ProjectManagement\ProjectMemberRepository;
 use App\Repositories\ProjectManagement\ProjectRepository;
 use App\Services\Admin\AuditRecorder;
 
@@ -13,12 +15,15 @@ use App\Services\Admin\AuditRecorder;
  * a force delete, so {@see AuditRecorder} writes the row (ARCHITECTURE.md
  * §9.3).
  *
- * Nothing references the table yet, so there is no deletion guard (§9.14).
+ * Nothing references the table yet, so there is no deletion guard (§9.14); the
+ * team is part of the project and goes with it (`project_members.project_id`
+ * cascades), so the snapshot names who was on it.
  */
 class ForceDeleteProjectCommand
 {
     public function __construct(
         private readonly ProjectRepository $projects,
+        private readonly ProjectMemberRepository $members,
         private readonly AuditRecorder $audits,
     ) {}
 
@@ -38,6 +43,10 @@ class ForceDeleteProjectCommand
             'budget' => $project->budget,
             'stage' => $project->stage->value,
             'company_id' => $project->company_id,
+            'members' => $this->members->forProject($project)
+                ->map(fn (ProjectMember $member): string => $member->auditLabel())
+                ->values()
+                ->all(),
         ]);
 
         $this->projects->forceDelete($project);

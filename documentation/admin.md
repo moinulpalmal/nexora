@@ -135,7 +135,7 @@ its sentence, and the code that checks it — `PermissionDescriptionsTest` fails
 | `admin.users.assign-companies` | change the companies another user may work in ([§10.2](#102-user--company-access)) |
 | `admin.companies.view` / `create` / `update` / `delete` / `restore` / `force-delete` | the Company master ([§10.1](#101-the-company-master--admin--companies)) |
 | `admin.roles.view` / `create` / `update` / `delete` | roles |
-| `admin.permissions.view` | the catalogue (it now also lists `projects.management.projects.*`, including `change-stage` and `reopen`, each with its sentence) |
+| `admin.permissions.view` | the catalogue (it now also lists `projects.management.projects.*`, including `change-stage` and `reopen`, and `projects.management.members.{create,update,delete}`, each with its sentence) |
 | `admin.enums.view` | the enum catalogue ([§3.4](#34-the-enum-catalogue)) |
 | `admin.audit-logs.view` ★ | the audit trail |
 | `admin.mail-settings.view` / `update` ★ | Mail Server tab, test mail |
@@ -193,7 +193,7 @@ and — for an enum people pick from on screen — its label. Like the permissio
   `Employee`, the Projects `Client`, `ProductCategory`, `Product`, `Supplier`, `SupplierCategory`, `TenderType`, `Unit`, `CertificationCategory` and `Certification`, and `SheetImport` (staged, confirmed, cancelled — not the rows it wrote) is recorded with
   old and new values; secrets (`password`, `remember_token`, the SMTP password) never are. The
   record-type filter is the morph map (`AppServiceProvider::MORPH_MAP`).
-- Also recorded: role, permission and company grants (`companies-changed`), administrator password resets, force deletes, mails
+- Also recorded: role, permission and company grants (`companies-changed`), changes to a project's team (`members-changed`, written on the *project* — [`projects.md`](projects.md#project-members--built)), administrator password resets, force deletes, mails
   queued, the mail-server password changing, test mails, sign-ins, sign-outs and failed sign-ins (the
   login typed, never the password).
 - Console writes (seeders, tinker, migrations) are **not** audited — another reason not to change data

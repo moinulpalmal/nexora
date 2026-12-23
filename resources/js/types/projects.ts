@@ -143,6 +143,37 @@ export type ProjectDetails = ProjectListItem & {
     updated_by: string | null;
 };
 
+/**
+ * One member of a project's team, as `ProjectMemberResource` gives it to the
+ * details page. Only the official contact details travel — never the salary or
+ * the personal number.
+ */
+export type ProjectMember = {
+    id: number;
+    employee_id: number;
+    name: string;
+    employee_code: string;
+    designation: string;
+    /** The role on this project, free text. */
+    role: string;
+    phone: string | null;
+    email: string;
+    /** `App\Enums\RecordStatus` of the employee — `'I'` marks an inactive one. */
+    status: string;
+    /** The employee has since been deleted. */
+    deleted: boolean;
+};
+
+/** An employee the Add members dialog offers, with the role a new row starts with. */
+export type ProjectMemberOption = {
+    value: number;
+    label: string;
+    /** The employee ID, shown after the name. */
+    hint: string;
+    /** The employee's designation — the role a new row starts with. */
+    designation: string;
+};
+
 export type ProjectFilters = ListFilters & {
     /** Which record set is listed — a tab, not a column filter. */
     view: 'active' | 'trashed';

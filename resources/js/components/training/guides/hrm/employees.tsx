@@ -385,6 +385,11 @@ export default function EmployeesGuide() {
                     bn="কর্মচারী এক বা একাধিক প্রকল্পের প্রকল্প ম্যানেজার — মুছে ফেলা প্রকল্পও গোনা হয় — তাই তাঁকে মোছা যায় না, চিরতরেও না। ওই প্রকল্পগুলোকে অন্য ম্যানেজার দিন (Projects → Management), অথবা কর্মচারীকে Inactive করুন।"
                 />
                 <Message
+                    text="Is a member of 3 project teams. Remove them from those teams first, or deactivate this employee instead."
+                    en="The employee is on the team of one or more projects — deleted projects count too — so they cannot be deleted, not even permanently. Remove them from those teams on each project's details page (Projects → Management), or make the employee Inactive."
+                    bn="কর্মচারী এক বা একাধিক প্রকল্পের টিমে আছেন — মুছে ফেলা প্রকল্পও গোনা হয় — তাই তাঁকে মোছা যায় না, চিরতরেও না। প্রতিটি প্রকল্পের বিবরণ পেজে (Projects → Management) তাঁকে টিম থেকে বাদ দিন, অথবা কর্মচারীকে Inactive করুন।"
+                />
+                <Message
                     text='No active department of this company has the code "PROD".'
                     en="An import row names a department code the selected company does not have, or one that is inactive."
                     bn="ইমপোর্টের একটি সারিতে এমন বিভাগ কোড আছে যা বেছে নেওয়া কোম্পানিতে নেই, অথবা নিষ্ক্রিয়।"

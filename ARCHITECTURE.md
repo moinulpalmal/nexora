@@ -81,7 +81,8 @@ app/
   Http/Controllers/ProjectManagement/, Accounting/, Hrm/
                               DashboardController each — the 🧪 POC overviews (§5);
                               ProjectManagement/ also Client, ProductCategory, Product, Supplier, SupplierCategory,
-                              TenderType, Unit, CertificationCategory, Certification, VerificationItem;
+                              TenderType, Unit, CertificationCategory, Certification, VerificationItem,
+                              and ProjectMember (a project's team, written from its details page);
                               Hrm/ also Department, DepartmentImport, Designation, DesignationImport,
                               Employee, EmployeeImport
   Http/Middleware/            EnsureUserIsActive, EnsurePasswordIsChanged, HandleAppearance, HandleInertiaRequests
@@ -103,7 +104,8 @@ app/
                               ProductCategory), SupplierCategory, TenderType, Unit,
                               CertificationCategory, Certification (group-wide, §9.10),
                               VerificationItem (company-scoped, no code), Project (company-scoped,
-                              one table behind the six Management stage lists, §5)
+                              one table behind the six Management stage lists, §5), ProjectMember
+                              (company-scoped, part of its project and audited on it, §9.3)
   Notifications/Admin/        AccountChanged
   Observers/                  ActorObserver
   Providers/                  AppServiceProvider, FortifyServiceProvider, RepositoryServiceProvider
@@ -347,6 +349,14 @@ client, a tender type and an employee are now guarded against deletion while a p
 which every operation on it is done and where the later slices will be added, and it carries three
 **tender fields** — security amount, submission date and time, description — required once a tender
 type is chosen.
+**A project has a team under its manager** (owner, 2026-12-23): **Project members** — employees, each with
+a role on the project — added, re-roled and removed on the details page behind
+`projects.management.members.{create,update,delete}`; seeing the team needs only the project's `view`.
+A member row is *part of* its project, so it cascades with it, owes no deletion guard of its own and is
+**audited on the project, not on itself** (§9.3); the employee is master data, so an employee on any
+team cannot be deleted (§9.14). The manager is not also a member, and a Completed or Cancelled
+project's team is read-only until it is reopened. Routes `projects.management.{stage}.members.*`
+(§6.2) are written by `ProjectMemberController`.
 The module stays 🧪 while its overview still shows sample data; the sidebar group is already a
 list of links, each behind its own `useCan`. Reference:
 [`documentation/projects.md`](documentation/projects.md).
@@ -433,7 +443,11 @@ Create files with `php artisan make:* --no-interaction`.
   `components/projects/project-stage-routes.ts`. Each stage also has `show`, the details page
   (owner, 2026-12-23, [§8.9](#89-a-details-page-shows-one-record-and-everything-done-to-it)): the one
   route whose `{project}` resolves in **any** stage, deleted rows included, so that an old address can
-  forward to the current one. Classes
+  forward to the current one. **The team under a project** (owner, 2026-12-23) adds
+  `projects.management.{stage}.members.{store,update,destroy}` (`{project}/members[/{member}]`,
+  `scopeBindings()` so another project's member is a 404) behind a second resource of the same section,
+  `projects.management.members.{create,update,delete}`; it has no list or `view` of its own — the team
+  is read on `show`. Classes
   stay one level deep in the module folder ([§4](#4-the-organizing-rule)). **A section has no page of
   its own**, and a module has at most one segment of this kind per permission. **Settings holds setup
   lists, Management holds the working screens**: the 2026-11-04 rule that a working screen "stays
@@ -722,6 +736,10 @@ A confirmation raised from inside another dialog closes its parent through `onSu
   permission pivot changes, password resets, force deletes, mails, sign-in/out/failure
   (`Listeners/Admin/Record*`). `recordChange()` writes nothing for a no-op. Event names are
   `Enums\Admin\AuditEvent`.
+- **A record that is part of another is audited on its parent** (owner, 2026-12-23): a project's team
+  members are not `Audited` models — `AddProjectMembersCommand` and its two siblings write one
+  `members-changed` entry through `AuditRecorder` on the *project*, naming who was added, re-roled or
+  removed, so the project's History button shows the whole team story even after a row is gone.
 - The viewer (Admin → Audit Log) is super-admin only by default; its model-type filter is the morph
   map.
 
@@ -940,8 +958,9 @@ builds them.
   The delete, permanent-delete and two bulk commands all inject that guard (owner, 2026-12-14; it was
   `{Resource}Service::deletionBlocker()` before). **Projects is the newest referencing table**
   (owner, 2026-12-22): `ClientDeletionGuard`, `TenderTypeDeletionGuard` and `Hrm\EmployeeDeletionGuard`
-  (a project's manager; it sits beside `EmployeeAccountGuard`, which protects the sign-in account)
-  each count through `ProjectRepository`, and `CompanyDeletionGuard` has a projects clause first.
+  (a project's manager, counted through `ProjectRepository`, and — since 2026-12-23 — a member of a
+  project's team, counted through `ProjectMemberRepository`; it sits beside `EmployeeAccountGuard`,
+  which protects the sign-in account) each count with every scope removed, and `CompanyDeletionGuard` has a projects clause first.
 
 The guard counts through the *referencing* table's repository (`EmployeeRepository::countInDepartment()`),
 which counts with every global scope removed and deleted rows included: whether a row is in use is a

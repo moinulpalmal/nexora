@@ -2,12 +2,14 @@
 
 namespace App\Http\Requests\ProjectManagement;
 
+use App\Commands\ProjectManagement\ProjectTeamGuard;
 use App\Data\ProjectManagement\ProjectData;
 use App\Enums\ProjectManagement\ProjectBillingMethod;
 use App\Enums\RecordStatus;
 use App\Models\ProjectManagement\Project;
 use App\Queries\ProjectManagement\CurrencyOptionsQuery;
 use App\Services\Admin\SelectedCompany;
+use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Foundation\Http\FormRequest;
@@ -86,6 +88,11 @@ class ProjectRequest extends FormRequest
                     ->where('company_id', $companyId)
                     ->whereNull('deleted_at')
                     ->where($activeOrCurrent($current?->manager_employee_id)),
+                // Someone on the project's team cannot be made its manager
+                // (owner, 2026-12-23): said on the field, not in a toast.
+                fn (string $attribute, mixed $value, Closure $fail) => $current === null
+                    || ($blocker = app(ProjectTeamGuard::class)->managerOnTeamBlocker($current, (int) $value)) === null
+                    || $fail($blocker),
             ],
             'billing_method' => ['required', Rule::enum(ProjectBillingMethod::class)],
             'currency' => [

@@ -12,6 +12,7 @@ import type { ReactNode } from 'react';
 import ProjectFormDialog from '@/components/projects/project-form-dialog';
 import ProjectStageDialog from '@/components/projects/project-stage-dialog';
 import { PROJECT_STAGE_ROUTES } from '@/components/projects/project-stage-routes';
+import ProjectTeamCard from '@/components/projects/project-team-card';
 import AuditHistoryDialog from '@/components/shared/audit-history-dialog';
 import ConfirmActionDialog from '@/components/shared/confirm-action-dialog';
 import { Button } from '@/components/ui/button';
@@ -25,12 +26,18 @@ import type {
     CurrencyOption,
     EnumOption,
     ProjectDetails,
+    ProjectMember,
+    ProjectMemberOption,
     ProjectPickerOption,
     StatusOption,
 } from '@/types';
 
 type Props = {
     project: ProjectDetails;
+    /** The team under the manager, in the order they joined. */
+    members: ProjectMember[];
+    /** The employees the Add members dialog offers; empty unless the actor may add. */
+    memberOptions: ProjectMemberOption[];
     /** The stage the project is in now — the address and the actions follow it. */
     stage: { value: ProjectStage; label: string };
     /** `ProjectStage::options()` — the stages it can be moved to. */
@@ -57,6 +64,8 @@ type Props = {
  */
 export default function ProjectShow({
     project,
+    members,
+    memberOptions,
     stage,
     stages,
     statuses,
@@ -356,6 +365,14 @@ export default function ProjectShow({
                         </Fact>
                     </DetailsCard>
                 </div>
+
+                <ProjectTeamCard
+                    project={project}
+                    members={members}
+                    memberOptions={memberOptions}
+                    routes={routes}
+                    editable={!isDeleted && !isClosed}
+                />
             </div>
         </>
     );

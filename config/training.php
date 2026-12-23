@@ -165,32 +165,32 @@ return [
         'projects.management.upcoming.show' => [
             'route' => 'projects.management.upcoming.show', 'guide' => 'projects/project-details', 'section' => 'projects', 'sort' => 18,
             'title_en' => 'Project details — Upcoming', 'title_bn' => 'প্রকল্পের বিবরণ — আসন্ন', 'status' => 'written',
-            'shots' => ['overview' => 'The details page of an invented upcoming project'],
+            'shots' => ['overview' => 'The details page of an invented upcoming project', 'members' => 'The Add members dialog on an invented upcoming project'],
         ],
         'projects.management.evaluation.show' => [
             'route' => 'projects.management.evaluation.show', 'guide' => 'projects/project-details', 'section' => 'projects', 'sort' => 18,
             'title_en' => 'Project details — Evaluation', 'title_bn' => 'প্রকল্পের বিবরণ — মূল্যায়ন', 'status' => 'written',
-            'shots' => ['overview' => 'The details page of an invented evaluation project'],
+            'shots' => ['overview' => 'The details page of an invented evaluation project', 'members' => 'The Add members dialog on an invented evaluation project'],
         ],
         'projects.management.running.show' => [
             'route' => 'projects.management.running.show', 'guide' => 'projects/project-details', 'section' => 'projects', 'sort' => 18,
             'title_en' => 'Project details — Running', 'title_bn' => 'প্রকল্পের বিবরণ — চলমান', 'status' => 'written',
-            'shots' => ['overview' => 'The details page of an invented running project'],
+            'shots' => ['overview' => 'The details page of an invented running project', 'members' => 'The Add members dialog on an invented running project'],
         ],
         'projects.management.on-hold.show' => [
             'route' => 'projects.management.on-hold.show', 'guide' => 'projects/project-details', 'section' => 'projects', 'sort' => 18,
             'title_en' => 'Project details — On Hold', 'title_bn' => 'প্রকল্পের বিবরণ — স্থগিত', 'status' => 'written',
-            'shots' => ['overview' => 'The details page of an invented on hold project'],
+            'shots' => ['overview' => 'The details page of an invented on hold project', 'members' => 'The Add members dialog on an invented on hold project'],
         ],
         'projects.management.completed.show' => [
             'route' => 'projects.management.completed.show', 'guide' => 'projects/project-details', 'section' => 'projects', 'sort' => 18,
             'title_en' => 'Project details — Completed', 'title_bn' => 'প্রকল্পের বিবরণ — সম্পন্ন', 'status' => 'written',
-            'shots' => ['overview' => 'The details page of an invented completed project'],
+            'shots' => ['overview' => 'The details page of an invented completed project', 'members' => 'The Team card of an invented completed project, which is read-only'],
         ],
         'projects.management.cancelled.show' => [
             'route' => 'projects.management.cancelled.show', 'guide' => 'projects/project-details', 'section' => 'projects', 'sort' => 18,
             'title_en' => 'Project details — Cancelled', 'title_bn' => 'প্রকল্পের বিবরণ — বাতিল', 'status' => 'written',
-            'shots' => ['overview' => 'The details page of an invented cancelled project'],
+            'shots' => ['overview' => 'The details page of an invented cancelled project', 'members' => 'The Team card of an invented cancelled project, which is read-only'],
         ],
         'projects.settings.clients' => [
             'route' => 'projects.settings.clients.index', 'guide' => 'projects/clients', 'section' => 'projects', 'sort' => 20,

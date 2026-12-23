@@ -98,4 +98,9 @@ class EloquentEmployeeRepository implements EmployeeRepository
     {
         return Employee::query()->orderBy('name')->get(['id', 'employee_code', 'name', 'status']);
     }
+
+    public function activeForMemberOptions(): Collection
+    {
+        return Employee::query()->active()->with('designation:id,name')->orderBy('name')->get(['id', 'employee_code', 'name', 'designation_id']);
+    }
 }

@@ -43,7 +43,7 @@
 | `pagination` | windowed pager over a Laravel paginator |
 | `bulk-action-bar` | with `hooks/use-row-selection` |
 | `confirm-action-dialog` / `confirm-delete-dialog` | a confirmation that submits a Wayfinder form |
-| `form-dialog-footer` | Cancel / Save & add another / Save & close |
+| `form-dialog-footer` | Cancel / Save & add another / Save & close; `saveLabel` renames the last for a save that says what it does ("Add 3 members") |
 | `password-policy-checklist` | the live password rules (from the `passwordPolicy` shared prop) |
 | `audit-history-dialog` (with `audit-diff-table`) | one record's whole audit history, `type` = morph alias; gate the trigger on `admin.audit-logs.view`. Promoted from `admin/` when the Project Details page became its second module's user |
 | `sheet-import-dialog` | every spreadsheet import's upload → map → confirm dialog; one per list page, never copied ([`ARCHITECTURE.md` §9.13](../ARCHITECTURE.md#913-spreadsheet-imports)) |

@@ -19,9 +19,11 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 
@@ -64,6 +66,7 @@ use Illuminate\Support\Carbon;
  * @property-read Client $client
  * @property-read TenderType|null $tenderType
  * @property-read Employee $manager
+ * @property-read Collection<int, ProjectMember> $members
  * @property-read User|null $insertedBy
  * @property-read User|null $lastUpdatedBy
  */
@@ -156,6 +159,16 @@ class Project extends Model implements Auditable
     public function manager(): BelongsTo
     {
         return $this->belongsTo(Employee::class, 'manager_employee_id')->withoutGlobalScope('company')->withTrashed();
+    }
+
+    /**
+     * The team under the manager (owner, 2026-12-23), in the order they joined.
+     *
+     * @return HasMany<ProjectMember, $this>
+     */
+    public function members(): HasMany
+    {
+        return $this->hasMany(ProjectMember::class)->orderBy('id');
     }
 
     /**

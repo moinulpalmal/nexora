@@ -76,6 +76,9 @@ class RolePermissionSeeder extends Seeder
         // Projects → Management (owner, 2026-12-22): one permission set behind all six stage lists.
         // `change-stage` moves a project between lists; `reopen` is the extra word to leave Completed or Cancelled.
         'projects.management.projects' => ['view', 'create', 'update', 'delete', 'restore', 'force-delete', 'change-stage', 'reopen'],
+        // The team under a project's manager, kept on the Project Details page (owner, 2026-12-23).
+        // Seeing the team needs only `projects.management.projects.view`.
+        'projects.management.members' => ['create', 'update', 'delete'],
         'accounting.dashboard' => ['view'],
         'hrm.dashboard' => ['view'],
         'hrm.departments' => ['view', 'create', 'update', 'delete', 'restore', 'force-delete', 'import'],

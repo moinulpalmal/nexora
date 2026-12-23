@@ -27,6 +27,8 @@ use App\Queries\ProjectManagement\CurrencyOptionsQuery;
 use App\Queries\ProjectManagement\ManagerOptionsQuery;
 use App\Queries\ProjectManagement\ProjectDetailsQuery;
 use App\Queries\ProjectManagement\ProjectListQuery;
+use App\Queries\ProjectManagement\ProjectMemberOptionsQuery;
+use App\Queries\ProjectManagement\ProjectTeamQuery;
 use App\Queries\ProjectManagement\TenderTypeOptionsQuery;
 use App\Repositories\ProjectManagement\ProjectRepository;
 use App\Services\Admin\SelectedCompany;
@@ -87,20 +89,28 @@ class ProjectController extends Controller
         ]);
     }
 
-    /**
-     * The Project Details page. The project is found in any stage, so an old
-     * link — and the `back()` after a stage change made on this page — is
-     * forwarded to the address of the stage the project is in now.
-     */
-    public function show(Request $request, Project $project, ProjectDetailsQuery $details): Response|RedirectResponse
-    {
+    public function show(
+        Request $request,
+        Project $project,
+        ProjectDetailsQuery $details,
+        ProjectTeamQuery $team,
+        ProjectMemberOptionsQuery $memberOptions,
+    ): Response|RedirectResponse {
         if ($project->stage !== $this->listStage($request)) {
             return to_route("projects.management.{$project->stage->value}.show", $project);
         }
 
+        // The team is read-only on a deleted or closed project, so the picker
+        // is sent only when someone may add to it (owner, 2026-12-23).
+        $mayAddMembers = ! $project->trashed()
+            && ! $project->stage->isClosed()
+            && (bool) $request->user()?->can('projects.management.members.create');
+
         return Inertia::render('projects/management/projects/show', [
             'project' => $details->handle($project),
             'stage' => ['value' => $project->stage->value, 'label' => $project->stage->label()],
+            'members' => $team->handle($project),
+            'memberOptions' => $mayAddMembers ? $memberOptions->handle($project) : [],
             // A project was found, so a company is selected.
             ...$this->formOptions(true),
         ]);

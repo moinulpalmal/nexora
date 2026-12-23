@@ -63,7 +63,7 @@ Settings. The agreed links — each arrives as its own slice and adds its own se
 | **Projects** — **built**: Upcoming, Evaluation, Running, On Hold, Completed, Cancelled | A client project from lead to completion, carrying the `ProjectStage` lifecycle: **six lists over one table** ([§4](#projects--built)) |
 | Milestones | The dated deliverables of a project |
 | Tasks | The work items under a milestone |
-| Members | The employees on a project, each with a per-contract billing rate |
+| Members — **first slice built** (the team on the details page, [§4](#project-members--built)) | The employees on a project under its manager, each with a role; the per-contract billing rate comes with timesheets |
 | Timesheets | Hours worked against a project, submitted and approved (ARCHITECTURE §9.11) |
 | Billing Requests | What Projects raises for Accounting to invoice (ARCHITECTURE §9.12) |
 
@@ -113,8 +113,9 @@ modules:
   to bill on completion.
 - **Task**: belongs to a project and optionally a milestone. It has an assignee (a project member),
   a status column on the board, a priority, a due date and an estimate in hours.
-- **Project member**: an **Employee** on a project, with a role on it and a **billing rate**. The
-  billing rate is per project because each contract sets its own.
+- **Project member**: an **Employee** on a project, with a role on it and — later — a **billing rate**.
+  The billing rate is per project because each contract sets its own. Built so far: the employee and
+  the role ([below](#project-members--built)); the rate arrives with timesheets and billing.
 - **Timesheet entry**: an employee, a project, an optional task, a date, hours, a note and an
   approval status.
 - **Billing request**: a project, a source (a milestone, or a set of timesheet entries), an amount
@@ -172,8 +173,12 @@ serves all six lists, fed the stage by the route.
   `TenderTypeDeletionGuard` and `Hrm\EmployeeDeletionGuard` refuse the delete, permanent delete and both
   bulk verbs while a project — a deleted one included — names the row. A company that still has projects
   cannot be deleted either (`CompanyDeletionGuard`).
-- **No spreadsheet import.** Milestones, tasks, members, timesheets and billing requests are the next
-  Management slices and are not built.
+- **A team under the manager** ([Project members](#project-members--built)): the manager leads it, so
+  someone on the team cannot be made the manager (*"This person is a member of the project. Remove them from
+  the team first."*, on the field), and an employee on any team — a deleted project's included — cannot
+  be deleted (`Hrm\EmployeeDeletionGuard`, counted through `ProjectMemberRepository`).
+- **No spreadsheet import.** Milestones, tasks, timesheets and billing requests are the next Management
+  slices and are not built; members have their first slice.
 
 Tests: `tests/Feature/ProjectManagement/ProjectTest.php` (access, each stage's list, scoping, the
 generated number, validation, the tender fields, the details page, stage changes and the reopen rule,
@@ -209,12 +214,13 @@ Guide: Projects → Management → Project details (`projects/project-details`, 
 - **Opened** from the number or name in a list; the row icons stay on the lists. Permission
   `projects.management.projects.view`, nothing new.
 - **Layout:** a link back to the stage's list; number, stage and status; the name; the actions; then the
-  cards *Overview*, *Tender*, *Client*, *Project manager*, *Description* and *Record*. No tabs until the
-  first later feature needs one.
+  cards *Overview*, *Tender*, *Client*, *Project manager*, *Description* and *Record*, then the full-width
+  [*Team* card](#project-members--built). No tabs until the first later feature needs one.
 - **Contacts:** the client's code, contact person, phone and email; the manager's employee ID,
   designation, **official** mobile and email. The salary and the personal mobile are never sent.
 - **Actions** are the row's, through the same dialogs and routes, each behind its own permission: *Change
-  stage*, *Edit* (not on a Completed or Cancelled project), *Delete*. A **deleted** project opens read-only
+  stage*, *Edit* (not on a Completed or Cancelled project), *Delete*, and — on the Team card — *Add
+  members* and each member's *Change role* and *Remove*. A **deleted** project opens read-only
   with *Restore* and *Delete permanently*. **History** opens the audit history dialog for people with
   `admin.audit-logs.view`.
 - **Record** shows who created and last changed the project, in the reader's own time. A row no
@@ -225,6 +231,55 @@ Guide: Projects → Management → Project details (`projects/project-details`, 
   permanently deleted, or an unknown number — redirects to that stage's list with *"That project was not
   found in the company you are working in."*, unless a toast is already on its way.
 - **A new project** still returns to the Upcoming list, as before.
+
+#### Project members — built
+
+*Built 2026-12-23 (owner).* The **team** of a project, kept on its [details page](#project-details-page): the
+employees working under the project's manager, each with a role on **this** project. Model
+`ProjectMember`, table `project_members`; reached only from the details page, so it has no list, no
+sidebar link and no guide of its own — [`projects/project-details`](#project-details-page) covers it.
+
+- **Team leader is the project manager.** The Team card shows the manager first (badge *Project manager*),
+  then the members in the order they joined. Nobody is both: the manager cannot be added as a member, and
+  someone on the team cannot be made the manager until removed from it (the project form says so on the
+  *Project manager* field; the command refuses it too).
+- **A member is** an active employee of the project's company, **once per project**
+  (`unique(project_id, employee_id)`), with a **role on the project** — required text, up to 100
+  characters, trimmed and spaces collapsed. The dialog starts each row's role as the employee's
+  **designation** and the person may change it; the designation itself is HRM's and is shown beside it.
+  The official phone and email are shown, never the salary or the personal number.
+- **Add members** (`projects.management.members.create`) is one dialog for several people: choose an
+  employee and a row appears; choose more; edit roles; save. **All or nothing** — if one row is refused (an
+  inactive or other company's employee, the manager, someone already on the team, the same person twice)
+  nothing is written and the row is marked. At most 50 rows a save. The picker offers only people who
+  could be added.
+- **Change role** (`projects.management.members.update`) changes the role and nothing else; to swap a person,
+  remove them and add another. Saving the same role writes and records nothing.
+- **Remove** (`projects.management.members.delete`) deletes the row at once — there is no Deleted tab, and
+  the person can be added again. Nothing references a member yet, so it has no deletion guard
+  ([ARCHITECTURE §9.14](../ARCHITECTURE.md#914-master-data-and-deletion-guards)); timesheets will add one.
+- **Seeing the team** needs only `projects.management.projects.view`. The three team permissions are
+  granted to `project-manager` by its `projects.` rule and to no other seeded role but `super-admin`.
+- **A Completed or Cancelled project's team is read-only**, like the project (`ProjectTeamGuard::closedBlocker()`),
+  and so is a **deleted** project's. The buttons are not drawn and the commands refuse with a warning, a
+  super admin included. Reopening the project reopens its team.
+- **Audit is on the project**, not on the member row ([ARCHITECTURE §9.3](../ARCHITECTURE.md#93-audit-logging)):
+  each add, role change and removal writes one **`members-changed`** entry on the project — *"Project team
+  changed"* in Admin → Audit Log and the project's **History** — listing `Name (EMPLOYEE-ID) — role` for
+  everyone it touched (role changes list before and after). A removed member's row is gone, so History is the
+  record of who they were. Permanently deleting a project deletes its team (`project_id` cascades), and its
+  `force-deleted` snapshot lists the members.
+- **Routes:** `projects.management.{stage}.members.{store,update,destroy}` at `{project}/members[/{member}]`,
+  one set per stage; `{member}` is scoped to `{project}`, so another project's member is a 404, and a stale
+  stage, another company's project or a deleted project is a 404 too.
+- **Demo data:** `DemoProjectDataSeeder` puts up to two other active employees on each new, undeleted demo
+  project (roles from `TEAM_ROLES`); a team a person emptied is never refilled.
+
+Tests: `tests/Feature/ProjectManagement/ProjectMemberTest.php` (access, add several, all-or-nothing, each
+validation rule, role change, removal, the closed-project rule, 404s, the details-page props and the
+private fields that never travel, the manager rule and the employee deletion guard),
+`tests/Unit/Commands/ProjectManagement/ProjectMemberCommandsTest.php` and
+`tests/Feature/Repositories/ProjectManagement/ProjectMemberRepositoryTest.php`.
 
 #### Billing method
 
@@ -733,7 +788,7 @@ approving command that stops anyone approving their own record.
 
 ## 6. Draft permission catalogue
 
-*Draft — not seeded*, except `projects.management.projects.*` (the eight actions below), `projects.settings.clients.*`, `projects.settings.product-categories.*`, `projects.settings.products.*`, `projects.settings.supplier-categories.*`,
+*Draft — not seeded*, except `projects.management.projects.*` (the eight actions below), `projects.management.members.{create,update,delete}`, `projects.settings.clients.*`, `projects.settings.product-categories.*`, `projects.settings.products.*`, `projects.settings.supplier-categories.*`,
 `projects.settings.suppliers.*`, `projects.settings.tender-types.*`, `projects.settings.units.*`,
 `projects.settings.certification-categories.*` and `projects.settings.certifications.*`
 (`{view,create,update,delete,restore,force-delete}` each), which shipped with their screens ([§4](#4-main-entities)). Names follow `{module}.{resource}.{action}`, with `settings` added before the resource of a setup list ([ARCHITECTURE
@@ -755,9 +810,12 @@ and `PermissionDescriptions` when its screen is built.
 | `projects.management.projects.{view,create,update,delete,restore,force-delete}` | **Built.** Manage the selected company's projects — one set behind all six stage lists |
 | `projects.management.projects.change-stage` | **Built.** Move projects between stages, singly or ticked together |
 | `projects.management.projects.reopen` | **Built.** Also needed to move a project out of Completed or Cancelled ([§4](#project-stages)) |
+| `projects.management.members.create` | **Built.** Add one or several employees, each with a role, to a project's team |
+| `projects.management.members.update` | **Built.** Change a team member's role on the project |
+| `projects.management.members.delete` | **Built.** Remove an employee from a project's team |
 | `projects.milestones.{view,create,update,delete}` | Manage milestones |
 | `projects.tasks.{view,create,update,delete}` | Manage tasks |
-| `projects.members.{view,manage}` | Staff a project and set billing rates |
+| ~~`projects.members.{view,manage}`~~ | Superseded 2026-12-23 by the three `projects.management.members.*` permissions above; who may set a billing rate will be named when billing is built |
 | `projects.timesheets.view` | See timesheets beyond one's own |
 | `projects.timesheets.manage` | Log hours on behalf of any member |
 | `projects.timesheets.approve` | Approve or reject submitted hours |

@@ -8,6 +8,7 @@ use App\Http\Controllers\ProjectManagement\DashboardController;
 use App\Http\Controllers\ProjectManagement\ProductCategoryController;
 use App\Http\Controllers\ProjectManagement\ProductController;
 use App\Http\Controllers\ProjectManagement\ProjectController;
+use App\Http\Controllers\ProjectManagement\ProjectMemberController;
 use App\Http\Controllers\ProjectManagement\SupplierCategoryController;
 use App\Http\Controllers\ProjectManagement\SupplierController;
 use App\Http\Controllers\ProjectManagement\TenderTypeController;
@@ -378,6 +379,26 @@ Route::middleware(['auth', 'auth.session'])
                             return to_route("projects.management.{$slug}");
                         })
                         ->name('show');
+
+                    // The team of one project (owner, 2026-12-23), written from the
+                    // details page. `{member}` is scoped to `{project}`, so another
+                    // project's member is a 404.
+                    Route::prefix('{project}/members')->name('members.')->scopeBindings()->group(function () use ($slug): void {
+                        Route::post('/', [ProjectMemberController::class, 'store'])
+                            ->defaults('stage', $slug)
+                            ->middleware('permission:projects.management.members.create')
+                            ->name('store');
+
+                        Route::put('{member}', [ProjectMemberController::class, 'update'])
+                            ->defaults('stage', $slug)
+                            ->middleware('permission:projects.management.members.update')
+                            ->name('update');
+
+                        Route::delete('{member}', [ProjectMemberController::class, 'destroy'])
+                            ->defaults('stage', $slug)
+                            ->middleware('permission:projects.management.members.delete')
+                            ->name('destroy');
+                    });
 
                     Route::put('{project}', [ProjectController::class, 'update'])
                         ->defaults('stage', $slug)

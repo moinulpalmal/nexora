@@ -32,6 +32,7 @@ use App\Repositories\ProjectManagement\EloquentCertificationRepository;
 use App\Repositories\ProjectManagement\EloquentClientRepository;
 use App\Repositories\ProjectManagement\EloquentProductCategoryRepository;
 use App\Repositories\ProjectManagement\EloquentProductRepository;
+use App\Repositories\ProjectManagement\EloquentProjectMemberRepository;
 use App\Repositories\ProjectManagement\EloquentProjectRepository;
 use App\Repositories\ProjectManagement\EloquentSupplierCategoryRepository;
 use App\Repositories\ProjectManagement\EloquentSupplierRepository;
@@ -40,6 +41,7 @@ use App\Repositories\ProjectManagement\EloquentUnitRepository;
 use App\Repositories\ProjectManagement\EloquentVerificationItemRepository;
 use App\Repositories\ProjectManagement\ProductCategoryRepository;
 use App\Repositories\ProjectManagement\ProductRepository;
+use App\Repositories\ProjectManagement\ProjectMemberRepository;
 use App\Repositories\ProjectManagement\ProjectRepository;
 use App\Repositories\ProjectManagement\SupplierCategoryRepository;
 use App\Repositories\ProjectManagement\SupplierRepository;
@@ -85,6 +87,7 @@ class RepositoryServiceProvider extends ServiceProvider
         CertificationCategoryRepository::class => EloquentCertificationCategoryRepository::class,
         ClientRepository::class => EloquentClientRepository::class,
         ProjectRepository::class => EloquentProjectRepository::class,
+        ProjectMemberRepository::class => EloquentProjectMemberRepository::class,
         ProductRepository::class => EloquentProductRepository::class,
         ProductCategoryRepository::class => EloquentProductCategoryRepository::class,
         SupplierRepository::class => EloquentSupplierRepository::class,

@@ -4,6 +4,7 @@ use App\Commands\Hrm\EmployeeDeletionGuard;
 use App\Commands\ProjectManagement\BulkChangeProjectStageCommand;
 use App\Commands\ProjectManagement\ChangeProjectStageCommand;
 use App\Commands\ProjectManagement\ClientDeletionGuard;
+use App\Commands\ProjectManagement\ProjectTeamGuard;
 use App\Commands\ProjectManagement\TenderTypeDeletionGuard;
 use App\Commands\ProjectManagement\UpdateProjectCommand;
 use App\Data\ProjectManagement\ProjectData;
@@ -13,6 +14,7 @@ use App\Models\Hrm\Employee;
 use App\Models\ProjectManagement\Client;
 use App\Models\ProjectManagement\Project;
 use App\Models\ProjectManagement\TenderType;
+use App\Repositories\ProjectManagement\ProjectMemberRepository;
 use App\Repositories\ProjectManagement\ProjectRepository;
 use Illuminate\Support\Collection;
 
@@ -102,7 +104,9 @@ test('a closed project is not edited', function (ProjectStage $closed) {
     $projects = Mockery::mock(ProjectRepository::class);
     $projects->shouldNotReceive('update');
 
-    expect((new UpdateProjectCommand($projects))->handle(projectDouble($closed), projectDataDouble())->ok)->toBeFalse();
+    $command = new UpdateProjectCommand($projects, new ProjectTeamGuard(Mockery::mock(ProjectMemberRepository::class)));
+
+    expect($command->handle(projectDouble($closed), projectDataDouble())->ok)->toBeFalse();
 })->with([ProjectStage::Completed, ProjectStage::Cancelled]);
 
 test('an open project is edited', function (ProjectStage $open) {
@@ -112,8 +116,27 @@ test('an open project is edited', function (ProjectStage $open) {
     $projects = Mockery::mock(ProjectRepository::class);
     $projects->shouldReceive('update')->once()->with($project, $data);
 
-    expect((new UpdateProjectCommand($projects))->handle($project, $data)->ok)->toBeTrue();
+    $members = Mockery::mock(ProjectMemberRepository::class);
+    $members->shouldReceive('employeeIdsIn')->andReturn([]);
+
+    expect((new UpdateProjectCommand($projects, new ProjectTeamGuard($members)))->handle($project, $data)->ok)->toBeTrue();
 })->with([ProjectStage::Upcoming, ProjectStage::Evaluation, ProjectStage::Running, ProjectStage::OnHold]);
+
+test('a member of the team is not made the manager', function () {
+    $project = projectDouble(ProjectStage::Running);
+
+    $projects = Mockery::mock(ProjectRepository::class);
+    $projects->shouldNotReceive('update');
+
+    $members = Mockery::mock(ProjectMemberRepository::class);
+    $members->shouldReceive('employeeIdsIn')->with($project)->andReturn([1, 9]);
+
+    // `projectDataDouble()` names employee 1 as the manager.
+    $result = (new UpdateProjectCommand($projects, new ProjectTeamGuard($members)))->handle($project, projectDataDouble());
+
+    expect($result->ok)->toBeFalse()
+        ->and($result->message)->toBe('This person is a member of the project. Remove them from the team first.');
+});
 
 test('a client, tender type or employee in use by projects is blocked, and one in none is not', function (int $count, bool $blocked) {
     $projects = Mockery::mock(ProjectRepository::class);
@@ -121,13 +144,16 @@ test('a client, tender type or employee in use by projects is blocked, and one i
     $projects->shouldReceive('countForTenderType')->with(6)->andReturn($count);
     $projects->shouldReceive('countManagedBy')->with(7)->andReturn($count);
 
+    $members = Mockery::mock(ProjectMemberRepository::class);
+    $members->shouldReceive('countForEmployee')->with(7)->andReturn(0);
+
     $client = (new Client)->forceFill(['id' => 5]);
     $tenderType = (new TenderType)->forceFill(['id' => 6]);
     $employee = (new Employee)->forceFill(['id' => 7]);
 
     expect((new ClientDeletionGuard($projects))->blocker($client) !== null)->toBe($blocked)
         ->and((new TenderTypeDeletionGuard($projects))->blocker($tenderType) !== null)->toBe($blocked)
-        ->and((new EmployeeDeletionGuard($projects))->blocker($employee) !== null)->toBe($blocked);
+        ->and((new EmployeeDeletionGuard($projects, $members))->blocker($employee) !== null)->toBe($blocked);
 })->with([
     'unused' => [0, false],
     'one project' => [1, true],
@@ -144,3 +170,19 @@ test('the sentence counts the projects', function () {
     expect($guard->blocker($client))->toContain('one project')
         ->and($guard->blocker($client))->toContain('3 projects');
 });
+
+test('an employee on a project team is blocked from deletion, and the sentence counts the teams', function (int $teams, ?string $sentence) {
+    $projects = Mockery::mock(ProjectRepository::class);
+    $projects->shouldReceive('countManagedBy')->with(7)->andReturn(0);
+
+    $members = Mockery::mock(ProjectMemberRepository::class);
+    $members->shouldReceive('countForEmployee')->with(7)->andReturn($teams);
+
+    $employee = (new Employee)->forceFill(['id' => 7]);
+
+    expect((new EmployeeDeletionGuard($projects, $members))->blocker($employee))->toBe($sentence);
+})->with([
+    'on none' => [0, null],
+    'on one' => [1, 'Is a member of one project team. Remove them from it first, or deactivate this employee instead.'],
+    'on several' => [3, 'Is a member of 3 project teams. Remove them from those teams first, or deactivate this employee instead.'],
+]);

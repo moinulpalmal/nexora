@@ -12,6 +12,7 @@ use App\Models\ProjectManagement\Client;
 use App\Models\ProjectManagement\Product;
 use App\Models\ProjectManagement\ProductCategory;
 use App\Models\ProjectManagement\Project;
+use App\Models\ProjectManagement\ProjectMember;
 use App\Models\ProjectManagement\Supplier;
 use App\Models\ProjectManagement\SupplierCategory;
 use App\Models\ProjectManagement\TenderType;
@@ -258,14 +259,15 @@ class DemoProjectDataSeeder extends Seeder
      */
     private function seedProjects(Company $company): void
     {
-        $managers = Employee::query()
+        $managers = array_values(Employee::query()
             ->withoutGlobalScopes()
             ->where('company_id', $company->id)
             ->whereNull('deleted_at')
             ->where('status', RecordStatus::Active->value)
             ->orderBy('id')
             ->pluck('id')
-            ->all();
+            ->map(fn (mixed $id): int => (int) $id)
+            ->all());
 
         if ($managers === []) {
             return;
@@ -331,6 +333,53 @@ class DemoProjectDataSeeder extends Seeder
         }
 
         Project::query()->insert($insert);
+
+        $this->seedTeams($company, $managers, array_column($insert, 'code'));
+    }
+
+    /**
+     * Roles the demo teams cycle through (owner, 2026-12-23).
+     *
+     * @var list<string>
+     */
+    public const array TEAM_ROLES = ['Site Engineer', 'Quality Inspector', 'Project Coordinator'];
+
+    /**
+     * Put up to two of the company's other active employees on the team of each
+     * project this run just inserted, so the details page has a team to show.
+     * A team a person later emptied is never refilled: only new rows get one,
+     * and a deleted project gets none.
+     *
+     * @param  list<int>  $employeeIds  the company's active employees; the manager is left off each team
+     * @param  list<string>  $codes  the codes inserted now
+     */
+    private function seedTeams(Company $company, array $employeeIds, array $codes): void
+    {
+        if (count($employeeIds) < 2 || $codes === []) {
+            return;
+        }
+
+        $now = now();
+        $insert = [];
+
+        $projects = Project::query()->withoutGlobalScopes()->where('company_id', $company->id)->whereNull('deleted_at')->whereIn('code', $codes)->orderBy('id')->get();
+
+        foreach ($projects as $index => $project) {
+            $others = array_values(array_filter($employeeIds, fn (int $id): bool => $id !== $project->manager_employee_id));
+
+            foreach (array_slice($others, $index % count($others), 2) as $offset => $employeeId) {
+                $insert[] = [
+                    'company_id' => $company->id,
+                    'project_id' => $project->id,
+                    'employee_id' => $employeeId,
+                    'role' => self::TEAM_ROLES[($index + $offset) % count(self::TEAM_ROLES)],
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
+            }
+        }
+
+        ProjectMember::query()->insert($insert);
     }
 
     /**

@@ -123,6 +123,10 @@ export default function AuditLogsGuide() {
                                     en: 'The companies a user may work in were changed, with the company numbers before and after.',
                                     bn: 'একজন ব্যবহারকারী কোন কোন কোম্পানিতে কাজ করতে পারবেন তা বদলানো হয়েছে — আগের ও পরের কোম্পানির নম্বরসহ।',
                                 },
+                                'members-changed': {
+                                    en: "A project's team was changed — people added, a role changed or someone removed. It is recorded on the project, naming each person, their employee ID and their role.",
+                                    bn: 'একটি প্রকল্পের টিম বদলানো হয়েছে — কাউকে যোগ করা, ভূমিকা বদলানো বা বাদ দেওয়া। এটি প্রকল্পের নামে রেকর্ড হয়, প্রতিজনের নাম, কর্মী আইডি ও ভূমিকাসহ।',
+                                },
                                 'permissions-changed': {
                                     en: "A role's permissions were changed, with the permissions before and after.",
                                     bn: 'একটি রোলের পারমিশন বদলানো হয়েছে — আগের ও পরের পারমিশনসহ।',

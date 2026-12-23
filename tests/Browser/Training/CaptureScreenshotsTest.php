@@ -23,6 +23,7 @@ use App\Models\ProjectManagement\Client;
 use App\Models\ProjectManagement\Product;
 use App\Models\ProjectManagement\ProductCategory;
 use App\Models\ProjectManagement\Project;
+use App\Models\ProjectManagement\ProjectMember;
 use App\Models\ProjectManagement\Supplier;
 use App\Models\ProjectManagement\SupplierCategory;
 use App\Models\ProjectManagement\TenderType;
@@ -360,6 +361,20 @@ test('projects.management', function (ProjectStage $stage) {
         ]);
     }
 
+    // Colleagues for the Team card: the first two sit on the first project's
+    // team, the other two are still free for the Add members dialog.
+    $engineer = Designation::factory()->create(['code' => 'SE', 'name' => 'Site Engineer']);
+    $colleagues = [];
+    foreach ([['E1003', 'Tanvir Hossain', '01711-000103'], ['E1004', 'Nadia Karim', '01711-000104'], ['E1005', 'Imran Chowdhury', '01711-000105'], ['E1006', 'Sabrina Haque', '01711-000106']] as [$code, $name, $mobile]) {
+        $colleagues[] = Employee::factory()->for($companies['atl'])->create([
+            'employee_code' => $code,
+            'name' => $name,
+            'email' => Str::slug($name, '.').'@example.com',
+            'official_mobile_no' => $mobile,
+            'designation_id' => $engineer->id,
+        ]);
+    }
+
     $openTender = TenderType::factory()->create(['code' => 'OPEN', 'name' => 'Open Tender']);
 
     $rows = [
@@ -408,9 +423,28 @@ test('projects.management', function (ProjectStage $stage) {
 
     // Taller, so every card of the details page is in the picture.
     $project = Project::query()->where('name', $first)->sole();
+    ProjectMember::factory()->for($project)->create(['employee_id' => $colleagues[0]->id, 'role' => 'Site Engineer']);
+    ProjectMember::factory()->for($project)->create(['employee_id' => $colleagues[1]->id, 'role' => 'Quality Inspector']);
+
     $details = visitForTraining(route("projects.management.{$stage->value}.show", $project, absolute: false), height: 1250)
-        ->assertSee('Open Tender');
+        ->assertSee('Open Tender')
+        ->assertSee('Quality Inspector');
     captureTrainingShot($details, "{$key}.show", 'overview');
+
+    if ($stage->isClosed()) {
+        // A closed project's team is read-only, so there is no dialog to show:
+        // the Team card itself, without buttons, is the picture.
+        captureTrainingShot($details, "{$key}.show", 'members');
+    } else {
+        $details->click('[data-test="add-project-members"]')->assertVisible('dialog[open]');
+
+        foreach ([0, 1] as $ignored) {
+            $details->click('[data-test="project-member-picker"]')->click('[role="listbox"] li[role="option"]:first-child');
+        }
+
+        $details->assertSee('Role on this project');
+        captureTrainingShot($details, "{$key}.show", 'members');
+    }
 })->with(ProjectStage::cases());
 
 test('projects.settings.products', function () {

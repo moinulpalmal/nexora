@@ -104,4 +104,14 @@ interface EmployeeRepository
      * @return Collection<int, Employee>
      */
     public function allForManagerOptions(): Collection;
+
+    /**
+     * The active employees of the selected company a project's team may be
+     * added from, with their designation (the role a row starts with) and
+     * ordered by name. `ProjectMemberOptionsQuery` leaves out the people
+     * already on the project.
+     *
+     * @return Collection<int, Employee>
+     */
+    public function activeForMemberOptions(): Collection;
 }

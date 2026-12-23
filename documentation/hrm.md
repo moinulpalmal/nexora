@@ -226,9 +226,15 @@ account is left as it is):
   *"Manages 2 projects. Give them another manager first, or deactivate this employee instead."*
   `Commands\Hrm\EmployeeDeletionGuard` (counting through `ProjectRepository::countManagedBy()`;
   `projects.manager_employee_id` is `restrictOnDelete()`) is checked before the account guard above.
-  Project members and timesheets will add their clauses.
+  **Project teams** (since 2026-12-23): an employee who is a **member** of any project's team — a deleted
+  project's included — is refused the same way, *"Is a member of 3 project teams. Remove them from those
+  teams first, or deactivate this employee instead."* (`project_members.employee_id` is
+  `restrictOnDelete()`, counted through `ProjectMemberRepository::countForEmployee()`). Timesheets will add
+  their clause.
 - **Used by Projects:** the *Project manager* combobox of a project lists this company's employees,
   inactive ones marked and not offered for a new choice ([`projects.md` §4](projects.md#projects--built)).
+  The project's **team** is drawn from the same employees: *Add members* offers the company's active ones,
+  with each employee's designation as the starting role ([`projects.md` §4](projects.md#project-members--built)).
 - **Import** (`hrm.employees.import`; `Hrm\EmployeeImportBlueprint`, a row writer): columns Employee
   ID, Name, Email, Department code, Designation code, optional mobiles, joining date (date cell or
   text), status, and monthly salary for an uploader with `view-compensation`. A row matches on its

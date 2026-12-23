@@ -223,8 +223,8 @@ export default function ProjectsGuide() {
                     />
                     <Field
                         label="Project manager"
-                        en="Required. One of the active employees of this company. The employee cannot be deleted while a project names them."
-                        bn="আবশ্যক। এই কোম্পানির সক্রিয় কর্মীদের একজন। কোনো প্রকল্প যতদিন তাঁর নাম ধরে রাখে ততদিন কর্মীকে মোছা যায় না।"
+                        en="Required. One of the active employees of this company; the leader of the project's team. The employee cannot be deleted while a project names them, and someone already on the project's team (added on its details page) cannot be made the manager until they are removed from the team."
+                        bn="আবশ্যক। এই কোম্পানির সক্রিয় কর্মীদের একজন; প্রকল্পের টিমের নেতা। কোনো প্রকল্প যতদিন তাঁর নাম ধরে রাখে ততদিন কর্মীকে মোছা যায় না, আর প্রকল্পের টিমে (বিবরণ পেজে যোগ করা) থাকা কাউকে টিম থেকে বাদ না দেওয়া পর্যন্ত ম্যানেজার করা যায় না।"
                     />
                     <Field
                         label="Tender type"
@@ -351,6 +351,11 @@ export default function ProjectsGuide() {
                     text="Choose an active employee of this company."
                     en="The project manager is missing, inactive, deleted, or works for another company."
                     bn="প্রকল্প ম্যানেজার দেওয়া হয়নি, নিষ্ক্রিয়, মুছে ফেলা, অথবা অন্য কোম্পানির।"
+                />
+                <Message
+                    text="This person is a member of the project. Remove them from the team first."
+                    en="The person you chose as manager is on this project's team. Open the project's details page, remove them from the Team card, then save the new manager."
+                    bn="আপনার বেছে নেওয়া ম্যানেজার এই প্রকল্পের টিমে আছেন। প্রকল্পের বিবরণ পেজ খুলে Team কার্ড থেকে তাঁকে বাদ দিন, তারপর নতুন ম্যানেজার সংরক্ষণ করুন।"
                 />
                 <Message
                     text="Enter the tender submission date and time, because a tender type is chosen."

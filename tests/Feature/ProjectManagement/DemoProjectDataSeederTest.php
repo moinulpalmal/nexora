@@ -9,6 +9,7 @@ use App\Models\ProjectManagement\Client;
 use App\Models\ProjectManagement\Product;
 use App\Models\ProjectManagement\ProductCategory;
 use App\Models\ProjectManagement\Project;
+use App\Models\ProjectManagement\ProjectMember;
 use App\Models\ProjectManagement\Supplier;
 use App\Models\ProjectManagement\SupplierCategory;
 use App\Models\ProjectManagement\TenderType;
@@ -249,4 +250,29 @@ test('a tendered demo project has the three fields a tender type requires', func
     $tendered->each(fn (Project $project) => expect($project->tender_security_amount)->not->toBeNull()
         ->and($project->tender_submission_at)->not->toBeNull()
         ->and($project->tender_description)->not->toBeNull());
+});
+
+test('demo teams never hold the manager, a duplicate or a deleted project, and are not refilled', function () {
+    $company = Company::factory()->create();
+    Employee::factory()->for($company)->count(4)->create();
+
+    $this->seed(DemoProjectDataSeeder::class);
+
+    $teams = ProjectMember::query()->withoutGlobalScopes()->where('company_id', $company->id);
+
+    expect((clone $teams)->count())->toBeGreaterThan(0)
+        ->and((clone $teams)->pluck('role')->unique()->diff(DemoProjectDataSeeder::TEAM_ROLES)->all())->toBe([]);
+
+    foreach (Project::query()->withoutGlobalScopes()->where('company_id', $company->id)->get() as $project) {
+        $members = ProjectMember::query()->withoutGlobalScopes()->where('project_id', $project->id)->pluck('employee_id');
+
+        expect($members->contains($project->manager_employee_id))->toBeFalse()
+            ->and($members->unique()->count())->toBe($members->count())
+            ->and($project->trashed() ? $members->count() : 0)->toBe(0);
+    }
+
+    $before = (clone $teams)->count();
+    $this->seed(DemoProjectDataSeeder::class);
+
+    expect((clone $teams)->count())->toBe($before);
 });

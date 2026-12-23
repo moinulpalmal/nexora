@@ -42,6 +42,9 @@ enum AuditEvent: string implements LabelledEnum
     /** Companies granted to or revoked from a user (ARCHITECTURE.md §9.10). */
     case CompaniesChanged = 'companies-changed';
 
+    /** Members added to, changed on or removed from a project's team (owner, 2026-12-23). */
+    case MembersChanged = 'members-changed';
+
     /** Permissions attached to or detached from a role. */
     case PermissionsChanged = 'permissions-changed';
 
@@ -85,6 +88,7 @@ enum AuditEvent: string implements LabelledEnum
             self::Restored => 'Restored',
             self::RolesChanged => 'Roles changed',
             self::CompaniesChanged => 'Companies changed',
+            self::MembersChanged => 'Project team changed',
             self::PermissionsChanged => 'Permissions changed',
             self::PasswordReset => 'Password reset by an administrator',
             self::ForceDeleted => 'Permanently deleted',
