@@ -56,8 +56,8 @@ export default function ProjectDetailsGuide() {
                             of papers, and <Ui>…upload</Ui> for their files —
                             which also requires you to be the person responsible
                             for the document or the project manager (or, when
-                            nobody is responsible, any member of the team). That
-                            rule applies to a super admin too.
+                            nobody is responsible, any member of the team). A
+                            super admin may upload to any document.
                         </>
                     }
                     bn={
@@ -82,8 +82,8 @@ export default function ProjectDetailsGuide() {
                             , <Ui>…update</Ui> ও <Ui>…delete</Ui>, আর ফাইলের
                             জন্য <Ui>…upload</Ui> — সাথে আপনাকে ডকুমেন্টটির
                             দায়িত্বপ্রাপ্ত ব্যক্তি বা প্রকল্প ম্যানেজার হতে হবে
-                            (কেউ দায়িত্বে না থাকলে টিমের যেকোনো সদস্য)। এই
-                            নিয়ম সুপার অ্যাডমিনের ক্ষেত্রেও খাটে।
+                            (কেউ দায়িত্বে না থাকলে টিমের যেকোনো সদস্য)। সুপার
+                            অ্যাডমিন যেকোনো ডকুমেন্টে ফাইল আপলোড করতে পারেন।
                         </>
                     }
                 />

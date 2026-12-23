@@ -25,7 +25,7 @@ use Illuminate\Support\Facades\Storage;
 |
 | The checklist of papers a tender needs (owner, 2026-12-23), written from the
 | details page: only while the project is Upcoming, files only by the responsible
-| member or the manager (a guard that binds a super admin too), files kept on a
+| member or the manager (a super admin may always), files kept on a
 | private disk and opened through gated, audited routes, and the whole story
 | written on the *project's* history (ARCHITECTURE.md §9.3).
 |
@@ -288,17 +288,50 @@ test('with nobody responsible, the manager or any member may upload', function (
     'an outsider' => ['outsider', false],
 ]);
 
-test('the upload rule binds a super admin too', function () {
-    $document = TenderDocument::factory()->for($this->project)->create();
+test('a super admin may upload to any document, with no employee and not on the team, and the history names them', function (bool $assigned) {
+    $member = ProjectMember::factory()->for($this->project)->create();
+    $document = TenderDocument::factory()->for($this->project)->create(['project_member_id' => $assigned ? $member->id : null]);
     $admin = superAdmin();
     $admin->companies()->attach($this->company);
     $admin->forceFill(['selected_company_id' => $this->company->id])->saveQuietly();
 
-    $response = $this->actingAs($admin)
-        ->post(tdRoute(ProjectStage::Upcoming, 'files.store', $this->project, $document), ['files' => [tdPdf()]]);
+    $this->actingAs($admin);
+    config(['audit.console' => true]);
 
-    assertToast($response, 'warning');
+    $response = $this->post(tdRoute(ProjectStage::Upcoming, 'files.store', $this->project, $document), ['files' => [tdPdf()]]);
+
+    assertToast($response, 'success');
+    expect(TenderDocumentFile::query()->count())->toBe(1)
+        ->and(TenderDocumentFile::query()->sole()->inserted_by)->toBe($admin->id)
+        ->and(tdAudits($this->project, 'tender-documents-changed')->sole()->user_id)->toBe($admin->id);
+
+    $file = TenderDocumentFile::query()->sole();
+    assertToast($this->delete(tdRoute(ProjectStage::Upcoming, 'files.destroy', $this->project, $document, $file)), 'success');
+})->with(['assigned to someone else' => [true], 'unassigned' => [false]]);
+
+test('a super admin is still held to the Upcoming-only rule', function () {
+    $project = Project::factory()->for($this->company)->inStage(ProjectStage::Running)->create();
+    $document = TenderDocument::factory()->for($project)->create();
+    $admin = superAdmin();
+    $admin->companies()->attach($this->company);
+    $admin->forceFill(['selected_company_id' => $this->company->id])->saveQuietly();
+
+    assertToast($this->actingAs($admin)->post(tdRoute(ProjectStage::Running, 'files.store', $project, $document), ['files' => [tdPdf()]]), 'warning');
     expect(TenderDocumentFile::query()->count())->toBe(0);
+});
+
+test('the details page tells a super admin they may upload, and a signed-in outsider not', function () {
+    TenderDocument::factory()->for($this->project)->create();
+    $admin = superAdmin();
+    $admin->companies()->attach($this->company);
+    $admin->forceFill(['selected_company_id' => $this->company->id])->saveQuietly();
+
+    $this->actingAs($admin)->get(route('projects.management.upcoming.show', $this->project))
+        ->assertInertia(fn ($page) => $page->where('tenderDocuments.0.can_upload', true));
+
+    $this->actingAs(tdActor($this->company, ['upload'], Employee::factory()->for($this->company)->create()))
+        ->get(route('projects.management.upcoming.show', $this->project))
+        ->assertInertia(fn ($page) => $page->where('tenderDocuments.0.can_upload', false));
 });
 
 /*

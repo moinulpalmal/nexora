@@ -4,6 +4,7 @@ use App\Commands\ProjectManagement\TenderDocumentGuard;
 use App\Commands\ProjectManagement\TenderDocumentUploadGuard;
 use App\Data\ProjectManagement\TenderDocumentData;
 use App\Enums\ProjectManagement\ProjectStage;
+use App\Models\Admin\Role;
 use App\Models\Hrm\Employee;
 use App\Models\ProjectManagement\Project;
 use App\Models\ProjectManagement\ProjectMember;
@@ -60,10 +61,11 @@ function tdDocument(Project $project, bool $assigned = false): TenderDocument
     return $document;
 }
 
-function tdUser(?int $employeeId): User
+function tdUser(?int $employeeId, bool $superAdmin = false): User
 {
     $user = (new User)->forceFill(['id' => 50]);
     $user->setRelation('employee', $employeeId === null ? null : (new Employee)->forceFill(['id' => $employeeId]));
+    $user->setRelation('roles', new Collection($superAdmin ? [(new Role)->forceFill(['id' => 1, 'name' => Role::SUPER_ADMIN, 'guard_name' => 'web'])] : []));
 
     return $user;
 }
@@ -142,6 +144,19 @@ test('who may upload to a document nobody is responsible for', function (?int $e
     'an outsider' => [400, false],
     'no employee' => [null, false],
 ]);
+
+test('a super admin may upload to any document, even with no employee and not on the team', function (bool $assigned) {
+    $project = tdProject();
+    $members = Mockery::mock(ProjectMemberRepository::class);
+    $members->shouldReceive('employeeIdsIn')->andReturn([200]);
+
+    $guard = new TenderDocumentUploadGuard($members);
+    $document = tdDocument($project, assigned: $assigned);
+
+    expect($guard->allows($document, tdUser(null, superAdmin: true)))->toBeTrue()
+        ->and($guard->blocker($document, tdUser(400, superAdmin: true)))->toBeNull()
+        ->and($guard->allows($document, tdUser(400)))->toBeFalse();
+})->with(['assigned' => [true], 'unassigned' => [false]]);
 
 test('nobody signed in is refused, and the sentence names who may', function () {
     $project = tdProject();

@@ -309,13 +309,15 @@ DOCX). It has no screen of its own — it is the *Tender documents* card, one mo
 - **Permissions** — `projects.management.tender-documents.{create,update,delete,upload}`. **Seeing** the card,
   **opening** a file and **downloading** it need only `projects.management.projects.view`. `create`, `update`
   and `delete` write the *list* of papers and are permission-only. **`upload`** adds and removes **files** and
-  carries a second lock, **`TenderDocumentUploadGuard`**, a guard and not a gate so **it binds a super admin
-  too**: with someone responsible, only **that member or the project's manager**; with nobody responsible,
-  **the manager or any member of the team**. A user is matched to the team through the employee their sign-in
-  account is linked to (`employees.user_id`); an account with no employee is refused, a super admin included,
-  with *"Only Nadia Islam, who is responsible for this document, or the project manager can change its files."*
-  (or *"Only the project manager or a member of the team can change the files of this document."*). The
-  project-manager role holds all four through its `projects.` rule; no other seeded role but `super-admin`
+  carries a second lock, **`TenderDocumentUploadGuard`**: with someone responsible, only **that member or the
+  project's manager**; with nobody responsible, **the manager or any member of the team**. A user is matched to
+  the team through the employee their sign-in account is linked to (`employees.user_id`); an account with no
+  employee is refused, with *"Only Nadia Islam, who is responsible for this document, or the project manager can change its files."*
+  (or *"Only the project manager or a member of the team can change the files of this document."*).
+  **A super admin passes this lock** (owner, 2026-12-23 — the first answer had it bind a super admin too, and
+  was reversed): they may upload to and remove files from any document of an Upcoming project, whether or not
+  they are on the team or linked to an employee, and the History names them as the uploader. The
+  Upcoming-only rule still binds them. The project-manager role holds all four through its `projects.` rule; no other seeded role but `super-admin`
   does. The details page sends each document's **`can_upload`** — permission, stage and this guard worked out
   together — so the upload box and the *Remove* button are never offered where the server would refuse.
 - **Files** (`tender_document_files`) are **JPG, JPEG, PNG, WebP, PDF or DOCX**, **up to 20 MB each**, up to 10

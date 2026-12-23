@@ -18,8 +18,7 @@ use Throwable;
  * nothing: if a row cannot be written, the bytes already stored are deleted.
  *
  * Refused unless the project is Upcoming and unless the actor is one the
- * document lets upload ({@see TenderDocumentUploadGuard}, which binds a super
- * admin too). What type and size a file may be is the form request's. The
+ * document lets upload ({@see TenderDocumentUploadGuard}; a super admin passes it). What type and size a file may be is the form request's. The
  * upload is recorded on the project's history with the file names.
  */
 class UploadTenderDocumentFilesCommand

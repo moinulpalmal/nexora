@@ -135,7 +135,7 @@ its sentence, and the code that checks it — `PermissionDescriptionsTest` fails
 | `admin.users.assign-companies` | change the companies another user may work in ([§10.2](#102-user--company-access)) |
 | `admin.companies.view` / `create` / `update` / `delete` / `restore` / `force-delete` | the Company master ([§10.1](#101-the-company-master--admin--companies)) |
 | `admin.roles.view` / `create` / `update` / `delete` | roles |
-| `admin.permissions.view` | the catalogue (it now also lists `projects.management.projects.*`, including `change-stage` and `reopen`, `projects.management.members.{create,update,delete}` and `projects.management.tender-documents.{create,update,delete,upload}`, each with its sentence) |
+| `admin.permissions.view` | the catalogue (it now also lists `projects.management.projects.*`, including `change-stage` and `reopen`, `projects.management.members.{create,update,delete}` and `projects.management.tender-documents.{create,update,delete,upload}`, each with its sentence; the `upload` note says that holding it is not enough — the user must also be the document's responsible member or the project manager (or, with nobody responsible, a team member) — and that **a super admin may upload to any document**, [owner 2026-12-23](projects.md#tender-documents--built)) |
 | `admin.enums.view` | the enum catalogue ([§3.4](#34-the-enum-catalogue)) |
 | `admin.audit-logs.view` ★ | the audit trail |
 | `admin.mail-settings.view` / `update` ★ | Mail Server tab, test mail |

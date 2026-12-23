@@ -375,8 +375,8 @@ DOCX) — on the details page behind `projects.management.tender-documents.{crea
 writable **only while the project is Upcoming** and read-only on every other stage. Like a member, a
 document and its files are *part of* the project: they cascade with it and are **audited on the project**
 (§9.3). The files live on a **private disk** and are reached only through gated `view` / `download` routes,
-each of which is audited too; `upload` carries a guard that binds a super admin (§9.1) — only the
-responsible member or the manager. The responsible member and the manager are notified, and reminded daily
+each of which is audited too; `upload` carries a second lock (§9.1) — only the
+responsible member or the manager, a super admin excepted. The responsible member and the manager are notified, and reminded daily
 (§9.7). A member who is responsible for a document cannot be removed (§9.14). The files are shown by the
 application's shared **document viewer** (`components/ui/document-viewer.tsx`: an image fitted with zoom and
 rotate, a PDF in the browser's reader, a DOCX download-only). Routes `projects.management.{stage}.tender-documents.*`
@@ -732,7 +732,9 @@ A confirmation raised from inside another dialog closes its parent through `onSu
   ([§9.14](#914-master-data-and-deletion-guards)). `TenderDocumentUploadGuard` is the same idea for a
   *who* rule: holding `projects.management.tender-documents.upload` is not enough, the actor must also be
   the document's responsible member or the project's manager (an account matched to the team through
-  `employees.user_id`) — and it refuses a super admin without one.
+  `employees.user_id`). **A super admin passes it** (owner, 2026-12-23: the first answer had it bind a
+  super admin too and was reversed), so it is the one guard that does *not* bind a super admin; the
+  Upcoming-only guard beside it still does.
 - Shared to the frontend as `auth.permissions` (names, or `['*']` for a super admin); read with
   `useCan()` from `hooks/use-can.ts`.
 - The morph map is **enforced** (`Relation::enforceMorphMap(AppServiceProvider::MORPH_MAP)`), so
