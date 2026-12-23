@@ -145,7 +145,9 @@ database/
   seeders/ProjectManagement/  UnitSeeder (the standard units of measure), CertificationCategorySeeder,
                               CertificationSeeder (the standard certifications), ProductCategorySeeder
                               (back-fills each company's starter set) — §9.14;
-                              DemoProjectDataSeeder (invented sample rows, non-production only)
+                              DemoProjectDataSeeder and TenderDocumentSeeder (invented sample rows,
+                              non-production only; the latter gives every Upcoming project a file-less
+                              tender checklist and can be run alone)
 public/
   images/training/            guide screenshots, {key}/{shot}.png, committed. Never public/training/:
                               Apache would serve that folder instead of the /training route
@@ -1054,7 +1056,9 @@ stage lists (three projects each, managed by the company's active employees; non
 none) with invented, organization-neutral rows, so developers can try the screens. `DatabaseSeeder` calls it only outside production, beside
 `DemoUserSeeder`; it is idempotent and additive like the seeded masters, inserts with an explicit
 `company_id` (the seeder runs without model events), and is a console write, so unaudited. A table is
-not "seeded" in the sense above because this seeder fills it.
+not "seeded" in the sense above because this seeder fills it. **`TenderDocumentSeeder`** (owner,
+2026-12-23) is the same kind of demo data kept apart so it can be run alone: it adds a file-less
+tender checklist to every Upcoming project that has none, existing ones included.
 
 ## 10. Adding a feature to an existing module
 

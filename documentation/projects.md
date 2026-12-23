@@ -358,9 +358,16 @@ DOCX). It has no screen of its own — it is the *Tender documents* card, one mo
   `{project}/tender-documents[/{tenderDocument}]`, `….files.{store,destroy}` at `/files[/{file}]`, and the two
   reads `….files.view` and `….files.download`; one set per stage, `{tenderDocument}` scoped to `{project}` and
   `{file}` to the document. The two reads are not screens and are in `config/training.php → ignore_routes`.
-- **Demo data:** `DemoProjectDataSeeder` gives each new, undeleted **Upcoming** demo project three invented
-  papers (*Trade licence copy* — overdue and assigned to the project's first team member — *Bank solvency
-  certificate* and *Experience certificates*), without files; a checklist a person emptied is never refilled.
+- **Demo data — its own seeder:** `Database\Seeders\ProjectManagement\TenderDocumentSeeder` gives every
+  **Upcoming, undeleted project that has no tender document yet** — in every company, existing projects
+  included — three invented papers: *Trade licence copy* (overdue, and assigned to the project's first team
+  member when it has one), *Bank solvency certificate* and *Experience certificates*. **No files** (a seeder
+  cannot upload), and deadlines never fall after the project's tender submission date. Run it alone with
+  `php artisan db:seed --class="Database\Seeders\ProjectManagement\TenderDocumentSeeder"`;
+  `DatabaseSeeder` also calls it outside production, after `DemoProjectDataSeeder`. It is idempotent (a project
+  with any document is skipped, so a re-run adds nothing and never touches a started checklist), refuses to
+  run in production, and is a console write: unaudited, no actor stamps. Test:
+  `tests/Feature/ProjectManagement/TenderDocumentSeederTest.php`.
 
 Tests: `tests/Feature/ProjectManagement/TenderDocumentTest.php` (access per permission, add/edit/remove and
 their audit entries, every validation rule, Upcoming-only, who may upload — each case, the super admin
@@ -813,8 +820,8 @@ TIN/BIN and bank detail is made up and organization-neutral
   Codes use the app's own `{COMPANY}-PRJ-{YYYY}-{0001}` scheme and continue after the highest number the
   company already holds this year, deleted rows counted, so the next project made on screen follows on.
   Rows naming an inactive client or tender type are never used, as the form would not offer them.
-- **Demo tender documents:** each new, undeleted **Upcoming** demo project also gets three invented papers
-  without files ([Tender documents](#tender-documents--built)).
+- **Demo tender documents** are a seeder of their own, `TenderDocumentSeeder`
+  ([Tender documents](#tender-documents--built)); `DatabaseSeeder` runs it right after this one.
 - **A console write**: no audit rows and no `inserted_by` (§9.3). Run it alone with
   `php artisan db:seed --class="Database\Seeders\ProjectManagement\DemoProjectDataSeeder"`.
 
