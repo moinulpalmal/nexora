@@ -1214,7 +1214,10 @@ module adds its row to `MODULE_DOCS` in the hook ([§11](#11-adding-a-new-module
 `tests/Pest.php` deletes a cached config/route file before boot (a cached config makes
 `phpunit.xml` inert and the suite would `migrate:fresh` the MySQL database), and
 `TestCase::createApplication()` refuses any connection that is not SQLite `:memory:` or a `.sqlite`
-file under `database/` *(from compozit, where it happened twice)*.
+file under `database/` *(from compozit, where it happened twice)*. The same file deletes a **stale
+`public/hot`** (owner, 2026-12-23): `composer dev` leaves it behind when Vite stops, and while it exists
+every page loads its scripts from the dead dev server, so every browser test renders blank and times out.
+It is removed only when nothing answers at the address it names, so a running dev server keeps its file.
 
 ### 13.2 Browser tests
 
