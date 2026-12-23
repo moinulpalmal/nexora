@@ -79,6 +79,10 @@ class RolePermissionSeeder extends Seeder
         // The team under a project's manager, kept on the Project Details page (owner, 2026-12-23).
         // Seeing the team needs only `projects.management.projects.view`.
         'projects.management.members' => ['create', 'update', 'delete'],
+        // The papers a tender needs, kept on the Project Details page (owner, 2026-12-23). Seeing them,
+        // opening a file and downloading it need only `projects.management.projects.view`; `upload`
+        // adds and removes the files, and `TenderDocumentUploadGuard` decides who of the team may.
+        'projects.management.tender-documents' => ['create', 'update', 'delete', 'upload'],
         'accounting.dashboard' => ['view'],
         'hrm.dashboard' => ['view'],
         'hrm.departments' => ['view', 'create', 'update', 'delete', 'restore', 'force-delete', 'import'],

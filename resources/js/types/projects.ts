@@ -164,6 +164,44 @@ export type ProjectMember = {
     deleted: boolean;
 };
 
+/** Where a tender document stands: derived by the server, never stored. */
+export type TenderDocumentState = 'pending' | 'overdue' | 'uploaded';
+
+/**
+ * One uploaded file of a tender document (owner, 2026-12-23). The stored path
+ * never travels: a file is opened through the gated view and download routes by
+ * its id.
+ */
+export type TenderDocumentFile = {
+    id: number;
+    name: string;
+    mime: string;
+    /** Bytes. */
+    size: number;
+    /** An image or a PDF — what the viewer can show; a DOCX is download-only. */
+    viewable: boolean;
+    uploaded_by: string | null;
+    /** An ISO 8601 moment, shown in the reader's time zone. */
+    uploaded_at: string | null;
+};
+
+/** One paper a project's tender needs, as the Project Details page reads it. */
+export type TenderDocument = {
+    id: number;
+    name: string;
+    description: string | null;
+    remarks: string | null;
+    /** A `Y-m-d` date. */
+    upload_deadline: string;
+    /** The `ProjectMember` responsible for collecting and uploading it, if one is named. */
+    project_member_id: number | null;
+    responsible: { name: string; employee_code: string } | null;
+    state: TenderDocumentState;
+    files: TenderDocumentFile[];
+    /** Whether this reader may add and remove files now — permission, stage and who is responsible all count. */
+    can_upload: boolean;
+};
+
 /** An employee the Add members dialog offers, with the role a new row starts with. */
 export type ProjectMemberOption = {
     value: number;

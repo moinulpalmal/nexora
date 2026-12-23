@@ -141,7 +141,10 @@ class AppServiceProvider extends ServiceProvider
             // The details page finds the project whatever its stage, deleted or
             // not: the controller forwards an old link to the current stage
             // (ARCHITECTURE.md §8.9). The company scope still applies.
-            if ($method === 'show') {
+            // So do the two reads of a tender document's file, `showFile` and
+            // `downloadFile` (owner, 2026-12-23): a file stays readable after the
+            // project has moved to another stage.
+            if (in_array($method, ['show', 'showFile', 'downloadFile'], true)) {
                 return Project::query()->withTrashed()->findOrFail($value);
             }
 

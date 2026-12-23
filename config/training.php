@@ -165,32 +165,32 @@ return [
         'projects.management.upcoming.show' => [
             'route' => 'projects.management.upcoming.show', 'guide' => 'projects/project-details', 'section' => 'projects', 'sort' => 18,
             'title_en' => 'Project details — Upcoming', 'title_bn' => 'প্রকল্পের বিবরণ — আসন্ন', 'status' => 'written',
-            'shots' => ['overview' => 'The details page of an invented upcoming project', 'members' => 'The Add members dialog on an invented upcoming project'],
+            'shots' => ['overview' => 'The details page of an invented upcoming project', 'members' => 'The Add members dialog on an invented upcoming project', 'documents' => 'The Tender documents card of an invented upcoming project', 'files' => 'The Files dialog of a tender document on an invented upcoming project', 'viewer' => 'The document viewer showing an uploaded image'],
         ],
         'projects.management.evaluation.show' => [
             'route' => 'projects.management.evaluation.show', 'guide' => 'projects/project-details', 'section' => 'projects', 'sort' => 18,
             'title_en' => 'Project details — Evaluation', 'title_bn' => 'প্রকল্পের বিবরণ — মূল্যায়ন', 'status' => 'written',
-            'shots' => ['overview' => 'The details page of an invented evaluation project', 'members' => 'The Add members dialog on an invented evaluation project'],
+            'shots' => ['overview' => 'The details page of an invented evaluation project', 'members' => 'The Add members dialog on an invented evaluation project', 'documents' => 'The Tender documents card of an invented evaluation project', 'files' => 'The Files dialog of a tender document on an invented evaluation project', 'viewer' => 'The document viewer showing an uploaded image'],
         ],
         'projects.management.running.show' => [
             'route' => 'projects.management.running.show', 'guide' => 'projects/project-details', 'section' => 'projects', 'sort' => 18,
             'title_en' => 'Project details — Running', 'title_bn' => 'প্রকল্পের বিবরণ — চলমান', 'status' => 'written',
-            'shots' => ['overview' => 'The details page of an invented running project', 'members' => 'The Add members dialog on an invented running project'],
+            'shots' => ['overview' => 'The details page of an invented running project', 'members' => 'The Add members dialog on an invented running project', 'documents' => 'The Tender documents card of an invented running project', 'files' => 'The Files dialog of a tender document on an invented running project', 'viewer' => 'The document viewer showing an uploaded image'],
         ],
         'projects.management.on-hold.show' => [
             'route' => 'projects.management.on-hold.show', 'guide' => 'projects/project-details', 'section' => 'projects', 'sort' => 18,
             'title_en' => 'Project details — On Hold', 'title_bn' => 'প্রকল্পের বিবরণ — স্থগিত', 'status' => 'written',
-            'shots' => ['overview' => 'The details page of an invented on hold project', 'members' => 'The Add members dialog on an invented on hold project'],
+            'shots' => ['overview' => 'The details page of an invented on hold project', 'members' => 'The Add members dialog on an invented on hold project', 'documents' => 'The Tender documents card of an invented on hold project', 'files' => 'The Files dialog of a tender document on an invented on hold project', 'viewer' => 'The document viewer showing an uploaded image'],
         ],
         'projects.management.completed.show' => [
             'route' => 'projects.management.completed.show', 'guide' => 'projects/project-details', 'section' => 'projects', 'sort' => 18,
             'title_en' => 'Project details — Completed', 'title_bn' => 'প্রকল্পের বিবরণ — সম্পন্ন', 'status' => 'written',
-            'shots' => ['overview' => 'The details page of an invented completed project', 'members' => 'The Team card of an invented completed project, which is read-only'],
+            'shots' => ['overview' => 'The details page of an invented completed project', 'members' => 'The Team card of an invented completed project, which is read-only', 'documents' => 'The Tender documents card of an invented completed project, which is read-only', 'files' => 'The Files dialog of a tender document on an invented completed project', 'viewer' => 'The document viewer showing an uploaded image'],
         ],
         'projects.management.cancelled.show' => [
             'route' => 'projects.management.cancelled.show', 'guide' => 'projects/project-details', 'section' => 'projects', 'sort' => 18,
             'title_en' => 'Project details — Cancelled', 'title_bn' => 'প্রকল্পের বিবরণ — বাতিল', 'status' => 'written',
-            'shots' => ['overview' => 'The details page of an invented cancelled project', 'members' => 'The Team card of an invented cancelled project, which is read-only'],
+            'shots' => ['overview' => 'The details page of an invented cancelled project', 'members' => 'The Team card of an invented cancelled project, which is read-only', 'documents' => 'The Tender documents card of an invented cancelled project, which is read-only', 'files' => 'The Files dialog of a tender document on an invented cancelled project', 'viewer' => 'The document viewer showing an uploaded image'],
         ],
         'projects.settings.clients' => [
             'route' => 'projects.settings.clients.index', 'guide' => 'projects/clients', 'section' => 'projects', 'sort' => 20,
@@ -290,6 +290,15 @@ return [
         'training.index',
         'training.show',
         'training.panel',
+        // A tender document's file, shown inline or downloaded — a file, not a screen (owner, 2026-12-23).
+        ...[
+            'projects.management.upcoming.tender-documents.files.view', 'projects.management.upcoming.tender-documents.files.download',
+            'projects.management.evaluation.tender-documents.files.view', 'projects.management.evaluation.tender-documents.files.download',
+            'projects.management.running.tender-documents.files.view', 'projects.management.running.tender-documents.files.download',
+            'projects.management.on-hold.tender-documents.files.view', 'projects.management.on-hold.tender-documents.files.download',
+            'projects.management.completed.tender-documents.files.view', 'projects.management.completed.tender-documents.files.download',
+            'projects.management.cancelled.tender-documents.files.view', 'projects.management.cancelled.tender-documents.files.download',
+        ],
     ],
 
     'guides_path' => 'resources/js/components/training/guides',

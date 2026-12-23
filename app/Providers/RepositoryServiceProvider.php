@@ -36,6 +36,8 @@ use App\Repositories\ProjectManagement\EloquentProjectMemberRepository;
 use App\Repositories\ProjectManagement\EloquentProjectRepository;
 use App\Repositories\ProjectManagement\EloquentSupplierCategoryRepository;
 use App\Repositories\ProjectManagement\EloquentSupplierRepository;
+use App\Repositories\ProjectManagement\EloquentTenderDocumentFileRepository;
+use App\Repositories\ProjectManagement\EloquentTenderDocumentRepository;
 use App\Repositories\ProjectManagement\EloquentTenderTypeRepository;
 use App\Repositories\ProjectManagement\EloquentUnitRepository;
 use App\Repositories\ProjectManagement\EloquentVerificationItemRepository;
@@ -45,6 +47,8 @@ use App\Repositories\ProjectManagement\ProjectMemberRepository;
 use App\Repositories\ProjectManagement\ProjectRepository;
 use App\Repositories\ProjectManagement\SupplierCategoryRepository;
 use App\Repositories\ProjectManagement\SupplierRepository;
+use App\Repositories\ProjectManagement\TenderDocumentFileRepository;
+use App\Repositories\ProjectManagement\TenderDocumentRepository;
 use App\Repositories\ProjectManagement\TenderTypeRepository;
 use App\Repositories\ProjectManagement\UnitRepository;
 use App\Repositories\ProjectManagement\VerificationItemRepository;
@@ -88,6 +92,8 @@ class RepositoryServiceProvider extends ServiceProvider
         ClientRepository::class => EloquentClientRepository::class,
         ProjectRepository::class => EloquentProjectRepository::class,
         ProjectMemberRepository::class => EloquentProjectMemberRepository::class,
+        TenderDocumentRepository::class => EloquentTenderDocumentRepository::class,
+        TenderDocumentFileRepository::class => EloquentTenderDocumentFileRepository::class,
         ProductRepository::class => EloquentProductRepository::class,
         ProductCategoryRepository::class => EloquentProductCategoryRepository::class,
         SupplierRepository::class => EloquentSupplierRepository::class,

@@ -26,6 +26,8 @@ use App\Models\ProjectManagement\Project;
 use App\Models\ProjectManagement\ProjectMember;
 use App\Models\ProjectManagement\Supplier;
 use App\Models\ProjectManagement\SupplierCategory;
+use App\Models\ProjectManagement\TenderDocument;
+use App\Models\ProjectManagement\TenderDocumentFile;
 use App\Models\ProjectManagement\TenderType;
 use App\Models\ProjectManagement\VerificationItem;
 use App\Models\User;
@@ -38,6 +40,7 @@ use Database\Seeders\ProjectManagement\CertificationCategorySeeder;
 use Database\Seeders\ProjectManagement\CertificationSeeder;
 use Database\Seeders\ProjectManagement\UnitSeeder;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Str;
 use Pest\Browser\Support\Screenshot;
@@ -423,7 +426,7 @@ test('projects.management', function (ProjectStage $stage) {
 
     // Taller, so every card of the details page is in the picture.
     $project = Project::query()->where('name', $first)->sole();
-    ProjectMember::factory()->for($project)->create(['employee_id' => $colleagues[0]->id, 'role' => 'Site Engineer']);
+    $siteEngineer = ProjectMember::factory()->for($project)->create(['employee_id' => $colleagues[0]->id, 'role' => 'Site Engineer']);
     ProjectMember::factory()->for($project)->create(['employee_id' => $colleagues[1]->id, 'role' => 'Quality Inspector']);
 
     $details = visitForTraining(route("projects.management.{$stage->value}.show", $project, absolute: false), height: 1250)
@@ -445,6 +448,52 @@ test('projects.management', function (ProjectStage $stage) {
         $details->assertSee('Role on this project');
         captureTrainingShot($details, "{$key}.show", 'members');
     }
+
+    // The tender checklist (owner, 2026-12-23): three papers, one already uploaded
+    // (a drawn image, so the viewer has something to show), one overdue. The
+    // reader is the project's manager as well as a super admin, so the Files dialog
+    // offers the upload — the upload rule binds a super admin too.
+    Storage::fake('local');
+    $managers['E1001']->forceFill(['user_id' => $actor->id])->saveQuietly();
+
+    $licence = TenderDocument::factory()->for($project)->create([
+        'name' => 'Trade licence', 'description' => 'A current copy of the company trade licence.',
+        'upload_deadline' => now()->addDays(6)->toDateString(), 'project_member_id' => $siteEngineer->id,
+    ]);
+    TenderDocument::factory()->for($project)->create([
+        'name' => 'Bank solvency certificate', 'description' => 'Issued by the company bank within the last 30 days.',
+        'upload_deadline' => now()->subDays(2)->toDateString(),
+    ]);
+    TenderDocument::factory()->for($project)->create([
+        'name' => 'Experience certificates', 'description' => 'Completion certificates of similar past work.',
+        'upload_deadline' => now()->addDays(14)->toDateString(),
+    ]);
+
+    $canvas = imagecreatetruecolor(900, 600);
+    imagefill($canvas, 0, 0, imagecolorallocate($canvas, 246, 244, 236));
+    imagerectangle($canvas, 30, 30, 869, 569, imagecolorallocate($canvas, 60, 90, 140));
+    imagestring($canvas, 5, 60, 70, 'TRADE LICENCE (SAMPLE)', imagecolorallocate($canvas, 40, 40, 40));
+    imagestring($canvas, 4, 60, 120, 'Northwind Retail Ltd. - invented for the user guide', imagecolorallocate($canvas, 90, 90, 90));
+    ob_start();
+    imagepng($canvas);
+    $png = (string) ob_get_clean();
+
+    TenderDocumentFile::factory()->for($licence, 'document')->create(['original_name' => 'trade-licence.png', 'path' => 'tender-documents/sample-licence.png', 'mime' => 'image/png', 'size' => strlen($png)]);
+    Storage::disk('local')->put('tender-documents/sample-licence.png', $png);
+
+    $documents = visitForTraining(route("projects.management.{$stage->value}.show", $project, absolute: false), height: 1500)
+        ->assertSee('Bank solvency certificate');
+    captureTrainingShot($documents, "{$key}.show", 'documents');
+
+    // The Files dialog and the viewer work on every stage — reading is never
+    // refused — so every stage's picture is the same two steps; only the upload box
+    // is absent where the project is no longer Upcoming.
+    $documents->click('[data-test="tender-document"]:nth-child(2) [data-test="tender-document-files-button"]')
+        ->assertSee('trade-licence.png');
+    captureTrainingShot($documents, "{$key}.show", 'files');
+
+    $documents->click('[data-test="view-tender-document-file"]')->assertVisible('[data-test="viewer-image"]');
+    captureTrainingShot($documents, "{$key}.show", 'viewer');
 })->with(ProjectStage::cases());
 
 test('projects.settings.products', function () {

@@ -10,6 +10,7 @@ use App\Models\Hrm\Employee;
 use App\Models\ProjectManagement\Project;
 use App\Models\ProjectManagement\ProjectMember;
 use App\Repositories\ProjectManagement\ProjectMemberRepository;
+use App\Repositories\ProjectManagement\TenderDocumentRepository;
 use App\Services\Admin\AuditRecorder;
 
 /*
@@ -117,7 +118,7 @@ test('a closed project\'s team is not changed or removed from', function (Projec
     $members->shouldNotReceive('delete');
 
     $update = (new UpdateProjectMemberCommand($members, teamGuard($members), new AuditRecorder))->handle($member, 'Lead');
-    $remove = (new RemoveProjectMemberCommand($members, teamGuard($members), new AuditRecorder))->handle($member);
+    $remove = (new RemoveProjectMemberCommand($members, teamGuard($members), Mockery::mock(TenderDocumentRepository::class), new AuditRecorder))->handle($member);
 
     expect($update->ok)->toBeFalse()
         ->and($remove->ok)->toBeFalse();
@@ -129,8 +130,29 @@ test('a member is removed from an open project', function () {
     $members = Mockery::mock(ProjectMemberRepository::class);
     $members->shouldReceive('delete')->once()->with($member);
 
-    expect((new RemoveProjectMemberCommand($members, teamGuard($members), new AuditRecorder))->handle($member)->ok)->toBeTrue();
+    $documents = Mockery::mock(TenderDocumentRepository::class);
+    $documents->shouldReceive('countForMember')->with(5)->andReturn(0);
+
+    expect((new RemoveProjectMemberCommand($members, teamGuard($members), $documents, new AuditRecorder))->handle($member)->ok)->toBeTrue();
 });
+
+test('a member responsible for tender documents is not removed, and the sentence counts them', function (int $count, string $sentence) {
+    $member = teamMember(teamProject());
+
+    $members = Mockery::mock(ProjectMemberRepository::class);
+    $members->shouldNotReceive('delete');
+
+    $documents = Mockery::mock(TenderDocumentRepository::class);
+    $documents->shouldReceive('countForMember')->with(5)->andReturn($count);
+
+    $result = (new RemoveProjectMemberCommand($members, teamGuard($members), $documents, new AuditRecorder))->handle($member);
+
+    expect($result->ok)->toBeFalse()
+        ->and($result->message)->toBe($sentence);
+})->with([
+    'one' => [1, 'Responsible for 1 tender document. Reassign it first.'],
+    'several' => [3, 'Responsible for 3 tender documents. Reassign them first.'],
+]);
 
 test('a member is named in the history as who, employee ID and role', function () {
     expect(teamMember(teamProject(), 'QA Lead')->auditLabel())->toBe('Rahim Uddin (E00009) — QA Lead');

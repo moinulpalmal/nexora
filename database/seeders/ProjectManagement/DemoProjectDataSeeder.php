@@ -15,6 +15,7 @@ use App\Models\ProjectManagement\Project;
 use App\Models\ProjectManagement\ProjectMember;
 use App\Models\ProjectManagement\Supplier;
 use App\Models\ProjectManagement\SupplierCategory;
+use App\Models\ProjectManagement\TenderDocument;
 use App\Models\ProjectManagement\TenderType;
 use App\Models\ProjectManagement\VerificationItem;
 use Illuminate\Database\Eloquent\Model;
@@ -335,6 +336,7 @@ class DemoProjectDataSeeder extends Seeder
         Project::query()->insert($insert);
 
         $this->seedTeams($company, $managers, array_column($insert, 'code'));
+        $this->seedTenderDocuments($company, array_column($insert, 'code'));
     }
 
     /**
@@ -380,6 +382,67 @@ class DemoProjectDataSeeder extends Seeder
         }
 
         ProjectMember::query()->insert($insert);
+    }
+
+    /**
+     * The papers each demo tender needs (owner, 2026-12-23): a name, what it is,
+     * and the deadline in days from today — one already past, so the Overdue
+     * state has something to show.
+     *
+     * @var list<array{name: string, description: string, days: int}>
+     */
+    public const array TENDER_DOCUMENTS = [
+        ['name' => 'Trade licence copy', 'description' => 'A current copy of the company trade licence.', 'days' => -2],
+        ['name' => 'Bank solvency certificate', 'description' => 'Issued by the company bank within the last 30 days.', 'days' => 5],
+        ['name' => 'Experience certificates', 'description' => 'Completion certificates of similar past work.', 'days' => 12],
+    ];
+
+    /**
+     * Give each Upcoming project this run just inserted its tender checklist,
+     * without files (a seeder cannot upload): the first document is the
+     * responsibility of the project's first team member, the rest are
+     * unassigned. A checklist a person later emptied is never refilled — only
+     * new projects get one — and a deleted project gets none.
+     *
+     * @param  list<string>  $codes  the codes inserted now
+     */
+    private function seedTenderDocuments(Company $company, array $codes): void
+    {
+        if ($codes === []) {
+            return;
+        }
+
+        $now = now();
+        $insert = [];
+
+        $projects = Project::query()
+            ->withoutGlobalScopes()
+            ->where('company_id', $company->id)
+            ->whereNull('deleted_at')
+            ->where('stage', ProjectStage::Upcoming->value)
+            ->whereIn('code', $codes)
+            ->orderBy('id')
+            ->get();
+
+        foreach ($projects as $project) {
+            $memberId = ProjectMember::query()->withoutGlobalScopes()->where('project_id', $project->id)->orderBy('id')->value('id');
+
+            foreach (self::TENDER_DOCUMENTS as $index => $document) {
+                $insert[] = [
+                    'company_id' => $company->id,
+                    'project_id' => $project->id,
+                    'name' => $document['name'],
+                    'description' => $document['description'],
+                    'remarks' => null,
+                    'upload_deadline' => now()->addDays($document['days'])->toDateString(),
+                    'project_member_id' => $index === 0 ? $memberId : null,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
+            }
+        }
+
+        TenderDocument::query()->insert($insert);
     }
 
     /**

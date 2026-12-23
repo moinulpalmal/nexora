@@ -127,6 +127,18 @@ export default function AuditLogsGuide() {
                                     en: "A project's team was changed — people added, a role changed or someone removed. It is recorded on the project, naming each person, their employee ID and their role.",
                                     bn: 'একটি প্রকল্পের টিম বদলানো হয়েছে — কাউকে যোগ করা, ভূমিকা বদলানো বা বাদ দেওয়া। এটি প্রকল্পের নামে রেকর্ড হয়, প্রতিজনের নাম, কর্মী আইডি ও ভূমিকাসহ।',
                                 },
+                                'tender-documents-changed': {
+                                    en: "A project's tender documents were changed — a document added, edited or removed, or files uploaded to it or removed. It is recorded on the project, naming the document and the files.",
+                                    bn: 'একটি প্রকল্পের টেন্ডার ডকুমেন্ট বদলানো হয়েছে — ডকুমেন্ট যোগ, সম্পাদনা বা বাদ দেওয়া, অথবা তাতে ফাইল আপলোড বা মোছা। এটি প্রকল্পের নামে রেকর্ড হয়, ডকুমেন্ট ও ফাইলের নামসহ।',
+                                },
+                                'tender-document-viewed': {
+                                    en: "Someone opened a tender document's file in the viewer. This is the one read the audit log records, because tender papers are confidential; it names the document and the file.",
+                                    bn: 'কেউ ভিউয়ারে টেন্ডার ডকুমেন্টের একটি ফাইল খুলেছেন। টেন্ডারের কাগজ গোপনীয় বলে এটিই একমাত্র পড়া যা অডিট লগ রেকর্ড করে; ডকুমেন্ট ও ফাইলের নাম লেখা থাকে।',
+                                },
+                                'tender-document-downloaded': {
+                                    en: "Someone downloaded a tender document's file; it names the document and the file.",
+                                    bn: 'কেউ টেন্ডার ডকুমেন্টের একটি ফাইল ডাউনলোড করেছেন; ডকুমেন্ট ও ফাইলের নাম লেখা থাকে।',
+                                },
                                 'permissions-changed': {
                                     en: "A role's permissions were changed, with the permissions before and after.",
                                     bn: 'একটি রোলের পারমিশন বদলানো হয়েছে — আগের ও পরের পারমিশনসহ।',

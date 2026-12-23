@@ -26,8 +26,8 @@ export default function ProjectDetailsGuide() {
         <Guide>
             <GuideSection kind="purpose">
                 <Para
-                    en="Everything about one project on one page — its billing and budget, the tender it came from, the client, the project manager and the team working under them, with their contact details — and every action you can take on it."
-                    bn="একটি প্রকল্পের সবকিছু এক পেজে — বিলিং ও বাজেট, যে টেন্ডার থেকে এসেছে, ক্লায়েন্ট, প্রকল্প ম্যানেজার এবং তাঁর অধীনে কাজ করা টিম, তাঁদের যোগাযোগের তথ্যসহ — আর এর উপর যা যা করা যায় সব।"
+                    en="Everything about one project on one page — its billing and budget, the tender it came from and the papers the tender needs, the client, the project manager and the team working under them, with their contact details — and every action you can take on it."
+                    bn="একটি প্রকল্পের সবকিছু এক পেজে — বিলিং ও বাজেট, যে টেন্ডার থেকে এসেছে ও তার জন্য লাগা কাগজপত্র, ক্লায়েন্ট, প্রকল্প ম্যানেজার এবং তাঁর অধীনে কাজ করা টিম, তাঁদের যোগাযোগের তথ্যসহ — আর এর উপর যা যা করা যায় সব।"
                 />
             </GuideSection>
 
@@ -48,7 +48,16 @@ export default function ProjectDetailsGuide() {
                             <Ui>projects.management.members.create</Ui> (Add
                             members), <Ui>…members.update</Ui> (change a role)
                             and <Ui>…members.delete</Ui> (remove). The
-                            project-manager role holds all three.
+                            project-manager role holds all three. The Tender
+                            documents card is read by everyone who can open the
+                            page; writing it needs{' '}
+                            <Ui>projects.management.tender-documents.create</Ui>
+                            , <Ui>…update</Ui> and <Ui>…delete</Ui> for the list
+                            of papers, and <Ui>…upload</Ui> for their files —
+                            which also requires you to be the person responsible
+                            for the document or the project manager (or, when
+                            nobody is responsible, any member of the team). That
+                            rule applies to a super admin too.
                         </>
                     }
                     bn={
@@ -66,7 +75,15 @@ export default function ProjectDetailsGuide() {
                             <Ui>projects.management.members.create</Ui> (Add
                             members), <Ui>…members.update</Ui> (ভূমিকা বদলানো) ও{' '}
                             <Ui>…members.delete</Ui> (বাদ দেওয়া)।
-                            project-manager রোলের কাছে তিনটিই আছে।
+                            project-manager রোলের কাছে তিনটিই আছে। Tender
+                            documents কার্ড পেজটি যিনি খুলতে পারেন তিনিই পড়তে
+                            পারেন; কাগজের তালিকা লেখার জন্য লাগে{' '}
+                            <Ui>projects.management.tender-documents.create</Ui>
+                            , <Ui>…update</Ui> ও <Ui>…delete</Ui>, আর ফাইলের
+                            জন্য <Ui>…upload</Ui> — সাথে আপনাকে ডকুমেন্টটির
+                            দায়িত্বপ্রাপ্ত ব্যক্তি বা প্রকল্প ম্যানেজার হতে হবে
+                            (কেউ দায়িত্বে না থাকলে টিমের যেকোনো সদস্য)। এই
+                            নিয়ম সুপার অ্যাডমিনের ক্ষেত্রেও খাটে।
                         </>
                     }
                 />
@@ -192,15 +209,112 @@ export default function ProjectDetailsGuide() {
                     <Step
                         en={
                             <>
-                                Press <Ui>History</Ui> to see every recorded
-                                change to the project, stage moves and team
-                                changes included.
+                                While the project is Upcoming, list the papers
+                                its tender needs on the{' '}
+                                <Ui>Tender documents</Ui> card: press{' '}
+                                <Ui>Add document</Ui>, give it a name, an upload
+                                deadline and — if you know who — the team member
+                                responsible for collecting and uploading it. The
+                                deadline cannot be after the tender submission
+                                date. The person made responsible is told
+                                through the bell.
                             </>
                         }
                         bn={
                             <>
-                                প্রকল্পের সব পরিবর্তন, ধাপ বদল ও টিমের
-                                পরিবর্তনসহ, দেখতে <Ui>History</Ui> চাপুন।
+                                প্রকল্প Upcoming থাকা অবস্থায়{' '}
+                                <Ui>Tender documents</Ui> কার্ডে টেন্ডারের জন্য
+                                লাগা কাগজের তালিকা করুন: <Ui>Add document</Ui>{' '}
+                                চেপে একটি নাম, আপলোডের শেষ তারিখ এবং — জানা
+                                থাকলে — যে টিম সদস্য সেটি সংগ্রহ ও আপলোডের
+                                দায়িত্বে তাঁকে দিন। শেষ তারিখ টেন্ডার জমা
+                                দেওয়ার তারিখের পরে হতে পারে না। যাঁকে দায়িত্ব
+                                দেওয়া হলো তাঁকে বেল আইকনে জানানো হয়।
+                            </>
+                        }
+                    >
+                        <Shot
+                            id="documents"
+                            en="The Tender documents card: each paper with who is responsible, its deadline and its state."
+                            bn="Tender documents কার্ড: প্রতিটি কাগজ, দায়িত্বপ্রাপ্ত ব্যক্তি, শেষ তারিখ ও অবস্থাসহ।"
+                        />
+                    </Step>
+                    <Step
+                        en={
+                            <>
+                                Press the file icon on a document to open its{' '}
+                                <Ui>Files</Ui> dialog. If you may upload, choose
+                                one or several images, PDF or DOCX files (up to
+                                20 MB each) and press <Ui>Upload</Ui>; the
+                                document becomes <Ui>Uploaded</Ui> with its
+                                first file. The bin beside a file removes it.
+                            </>
+                        }
+                        bn={
+                            <>
+                                ডকুমেন্টের ফাইল আইকনে চেপে তার <Ui>Files</Ui>{' '}
+                                ডায়ালগ খুলুন। আপনি আপলোড করতে পারলে এক বা
+                                একাধিক ছবি, PDF বা DOCX ফাইল (প্রতিটি ২০ MB
+                                পর্যন্ত) বেছে <Ui>Upload</Ui> চাপুন; প্রথম ফাইল
+                                আসার সাথে সাথে ডকুমেন্টটি <Ui>Uploaded</Ui> হয়।
+                                ফাইলের পাশের ডাস্টবিন সেটি মুছে ফেলে।
+                            </>
+                        }
+                    >
+                        <Shot
+                            id="files"
+                            en="The Files dialog: the uploaded file with its size, who uploaded it and when, and the upload box."
+                            bn="Files ডায়ালগ: আপলোড করা ফাইল, তার আকার, কে ও কখন আপলোড করেছেন, এবং আপলোড বক্স।"
+                        />
+                    </Step>
+                    <Step
+                        en={
+                            <>
+                                Press the eye on a file to read it in the
+                                viewer, without leaving the page. An image fits
+                                the window and can be zoomed and turned a
+                                quarter turn; a PDF opens in the browser's own
+                                reader. Use <Ui>Previous</Ui> and <Ui>Next</Ui>{' '}
+                                to move between the document's files. A DOCX
+                                cannot be previewed — the viewer offers{' '}
+                                <Ui>Download</Ui> instead. Every time a file is
+                                opened or downloaded, the project's History
+                                records who did it.
+                            </>
+                        }
+                        bn={
+                            <>
+                                পেজ না ছেড়ে ভিউয়ারে ফাইল পড়তে ফাইলের পাশের
+                                চোখ আইকনে চাপুন। ছবি জানালায় খাপ খায় এবং
+                                বড়-ছোট করা ও সিকি পাক ঘোরানো যায়; PDF
+                                ব্রাউজারের নিজের রিডারে খোলে। ডকুমেন্টের
+                                ফাইলগুলোর মধ্যে যেতে <Ui>Previous</Ui> ও{' '}
+                                <Ui>Next</Ui> ব্যবহার করুন। DOCX-এর প্রিভিউ হয়
+                                না — ভিউয়ার তখন <Ui>Download</Ui> দেয়। ফাইল
+                                খোলা বা ডাউনলোড হলেই প্রকল্পের History-তে কে
+                                করলেন তা লেখা হয়।
+                            </>
+                        }
+                    >
+                        <Shot
+                            id="viewer"
+                            en="The document viewer showing an uploaded image."
+                            bn="আপলোড করা ছবি দেখাচ্ছে ডকুমেন্ট ভিউয়ার।"
+                        />
+                    </Step>
+                    <Step
+                        en={
+                            <>
+                                Press <Ui>History</Ui> to see every recorded
+                                change to the project, stage moves, team changes
+                                and tender-document changes included.
+                            </>
+                        }
+                        bn={
+                            <>
+                                প্রকল্পের সব পরিবর্তন, ধাপ বদল, টিমের ও টেন্ডার
+                                ডকুমেন্টের পরিবর্তনসহ, দেখতে <Ui>History</Ui>{' '}
+                                চাপুন।
                             </>
                         }
                     />
@@ -234,6 +348,11 @@ export default function ProjectDetailsGuide() {
                         label="Team"
                         en="The project manager first, who leads the team, then the members in the order they joined: name and employee ID, the role on this project, designation, official mobile number and email. An Inactive mark means the employee has since been deactivated. Everyone can read it; the buttons show only for those who may change the team, and not on a Completed, Cancelled or deleted project."
                         bn="প্রথমে প্রকল্প ম্যানেজার, যিনি টিমের নেতা, তারপর সদস্যরা যোগ হওয়ার ক্রমে: নাম ও কর্মী আইডি, এই প্রকল্পে ভূমিকা, পদবি, অফিসিয়াল মোবাইল নম্বর ও ইমেইল। Inactive চিহ্ন মানে কর্মচারীকে পরে নিষ্ক্রিয় করা হয়েছে। সবাই এটি পড়তে পারেন; বোতামগুলো শুধু তাঁদের কাছে দেখা যায় যাঁরা টিম বদলাতে পারেন, আর Completed, Cancelled বা মোছা প্রকল্পে দেখা যায় না।"
+                    />
+                    <Field
+                        label="Tender documents"
+                        en="The papers the tender needs: name (with its description and remarks), the team member responsible, the upload deadline, the state and how many files it has. The state is Uploaded once there is at least one file; otherwise Overdue when the deadline has passed, else Pending. Everyone can read the card and open the files; the buttons show only to those who may use them, and only while the project is Upcoming — on every other stage the card is read-only."
+                        bn="টেন্ডারের জন্য লাগা কাগজ: নাম (বিবরণ ও মন্তব্যসহ), দায়িত্বপ্রাপ্ত টিম সদস্য, আপলোডের শেষ তারিখ, অবস্থা এবং ফাইলের সংখ্যা। অন্তত একটি ফাইল থাকলে অবস্থা Uploaded; নইলে শেষ তারিখ পেরিয়ে গেলে Overdue, না হলে Pending। কার্ডটি পড়া ও ফাইল খোলা সবার জন্য; বোতামগুলো শুধু যাঁরা ব্যবহার করতে পারেন তাঁদের কাছে এবং প্রকল্প Upcoming থাকা অবস্থায় দেখা যায় — অন্য সব ধাপে কার্ডটি শুধু পড়া যায়।"
                     />
                     <Field
                         label="Record"
@@ -280,6 +399,36 @@ export default function ProjectDetailsGuide() {
                     bn="ব্যক্তিটি নিষ্ক্রিয়, মোছা, অথবা অন্য কোম্পানির, তাই টিমে যোগ দিতে পারেন না। আগে HRM → Employees-এ তাঁকে সক্রিয় করুন।"
                 />
                 <Message
+                    text="Tender documents can be changed only while the project is Upcoming."
+                    en="The project has moved on. Tender documents are read-only on every stage but Upcoming; move the project back to Upcoming to change them."
+                    bn="প্রকল্পটি এগিয়ে গেছে। Upcoming ছাড়া সব ধাপে টেন্ডার ডকুমেন্ট শুধু পড়া যায়; বদলাতে প্রকল্পটি Upcoming-এ ফিরিয়ে আনুন।"
+                />
+                <Message
+                    text="Only Nadia Islam, who is responsible for this document, or the project manager can change its files."
+                    en="The upload rule: with someone responsible, only they or the project manager may add or remove files. Ask them, or have the document handed to you in Edit. With nobody responsible, only the project manager or a team member may."
+                    bn="আপলোডের নিয়ম: কেউ দায়িত্বে থাকলে শুধু তিনি বা প্রকল্প ম্যানেজার ফাইল যোগ বা মুছতে পারেন। তাঁকে বলুন, অথবা Edit-এ ডকুমেন্টটি আপনাকে দেওয়ান। কেউ দায়িত্বে না থাকলে শুধু প্রকল্প ম্যানেজার বা টিমের সদস্য পারেন।"
+                />
+                <Message
+                    text="This project already has a tender document with that name."
+                    en="Two papers on one project cannot share a name (capital letters do not matter). Choose another name."
+                    bn="একই প্রকল্পে দুটি কাগজের একই নাম হতে পারে না (বড়-ছোট হাতের অক্ষর ধর্তব্য নয়)। অন্য নাম দিন।"
+                />
+                <Message
+                    text="The upload deadline cannot be after the tender submission date."
+                    en="Papers must be collected before the tender is submitted. Choose an earlier date, or change the submission date in the project's Edit."
+                    bn="টেন্ডার জমার আগেই কাগজ সংগ্রহ করতে হবে। আগের একটি তারিখ দিন, অথবা প্রকল্পের Edit-এ জমা দেওয়ার তারিখ বদলান।"
+                />
+                <Message
+                    text="Only images (JPG, PNG, WebP), PDF and DOCX files can be uploaded."
+                    en="The file is another type, or is not what its name says. Each file can be at most 20 MB."
+                    bn="ফাইলটি অন্য ধরনের, অথবা নামে যা লেখা তা নয়। প্রতিটি ফাইল সর্বোচ্চ ২০ MB হতে পারে।"
+                />
+                <Message
+                    text="Responsible for 2 tender documents. Reassign them first."
+                    en="This team member is named on tender documents, so they cannot be removed from the team. Edit those documents and choose someone else (or nobody), then remove them."
+                    bn="এই টিম সদস্য টেন্ডার ডকুমেন্টের দায়িত্বে আছেন, তাই তাঁকে টিম থেকে বাদ দেওয়া যায় না। ওই ডকুমেন্টগুলো Edit করে অন্য কাউকে (বা কাউকে নয়) দিন, তারপর বাদ দিন।"
+                />
+                <Message
                     text="A Completed project can only be moved by someone allowed to reopen projects."
                     en="Moving a project out of Completed or Cancelled is a reopen. Ask someone who holds the reopen permission."
                     bn="Completed বা Cancelled থেকে প্রকল্প সরানো একটি reopen। যাঁর reopen অনুমতি আছে তাঁকে বলুন।"
@@ -291,6 +440,21 @@ export default function ProjectDetailsGuide() {
                     tone="warn"
                     en="A member is removed at once, with no Deleted tab to restore them from. You can add them again, but the project's History is the only record of who was removed and what role they had."
                     bn="সদস্য সঙ্গে সঙ্গে বাদ যায়, ফিরিয়ে আনার জন্য কোনো Deleted ট্যাব নেই। আবার যোগ করা যায়, তবে কে বাদ গেলেন ও তাঁর ভূমিকা কী ছিল তার একমাত্র রেকর্ড প্রকল্পের History।"
+                />
+                <Callout
+                    tone="warn"
+                    en="Removing a tender document deletes it and every file uploaded to it from the server, for good. The History keeps the names, not the files."
+                    bn="টেন্ডার ডকুমেন্ট বাদ দিলে সেটি ও তাতে আপলোড করা সব ফাইল সার্ভার থেকে চিরতরে মুছে যায়। History-তে নামগুলো থাকে, ফাইল থাকে না।"
+                />
+                <Callout
+                    tone="info"
+                    en="Tender papers are confidential: every time a file is opened or downloaded, the project's History records who did it. The files themselves are never reachable by a plain web address — only through this page, to people who may see the project."
+                    bn="টেন্ডারের কাগজ গোপনীয়: ফাইল খোলা বা ডাউনলোড হলেই প্রকল্পের History-তে কে করলেন তা লেখা হয়। ফাইলগুলো সাধারণ ওয়েব ঠিকানায় কখনো পাওয়া যায় না — শুধু এই পেজ দিয়ে, যাঁরা প্রকল্পটি দেখতে পারেন তাঁদের জন্য।"
+                />
+                <Callout
+                    tone="info"
+                    en="The person responsible, and the project manager, are reminded through the bell three days before the deadline, on the day, and every day after it while a document still has no file. The reminders stop once a file is uploaded or the project leaves Upcoming."
+                    bn="কোনো ডকুমেন্টে ফাইল না থাকলে দায়িত্বপ্রাপ্ত ব্যক্তি ও প্রকল্প ম্যানেজারকে শেষ তারিখের তিন দিন আগে, সেদিন, এবং তার পর প্রতিদিন বেল আইকনে মনে করিয়ে দেওয়া হয়। ফাইল আপলোড হলে বা প্রকল্প Upcoming ছেড়ে গেলে রিমাইন্ডার বন্ধ হয়।"
                 />
                 <Callout
                     tone="warn"

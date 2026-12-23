@@ -11,6 +11,7 @@ use App\Http\Controllers\ProjectManagement\ProjectController;
 use App\Http\Controllers\ProjectManagement\ProjectMemberController;
 use App\Http\Controllers\ProjectManagement\SupplierCategoryController;
 use App\Http\Controllers\ProjectManagement\SupplierController;
+use App\Http\Controllers\ProjectManagement\TenderDocumentController;
 use App\Http\Controllers\ProjectManagement\TenderTypeController;
 use App\Http\Controllers\ProjectManagement\UnitController;
 use App\Http\Controllers\ProjectManagement\VerificationItemController;
@@ -398,6 +399,49 @@ Route::middleware(['auth', 'auth.session'])
                             ->defaults('stage', $slug)
                             ->middleware('permission:projects.management.members.delete')
                             ->name('destroy');
+                    });
+
+                    // The tender documents of one project (owner, 2026-12-23), written
+                    // from the details page. `{tenderDocument}` is scoped to `{project}`
+                    // and `{file}` to the document, so another one's is a 404. The two
+                    // GET routes serve a file (inline or as a download) and are not screens;
+                    // `{project}` resolves in any stage for them, so a file stays readable
+                    // after the project moves on.
+                    Route::prefix('{project}/tender-documents')->name('tender-documents.')->scopeBindings()->group(function () use ($slug): void {
+                        Route::post('/', [TenderDocumentController::class, 'store'])
+                            ->defaults('stage', $slug)
+                            ->middleware('permission:projects.management.tender-documents.create')
+                            ->name('store');
+
+                        Route::put('{tenderDocument}', [TenderDocumentController::class, 'update'])
+                            ->defaults('stage', $slug)
+                            ->middleware('permission:projects.management.tender-documents.update')
+                            ->name('update');
+
+                        Route::delete('{tenderDocument}', [TenderDocumentController::class, 'destroy'])
+                            ->defaults('stage', $slug)
+                            ->middleware('permission:projects.management.tender-documents.delete')
+                            ->name('destroy');
+
+                        Route::post('{tenderDocument}/files', [TenderDocumentController::class, 'storeFiles'])
+                            ->defaults('stage', $slug)
+                            ->middleware('permission:projects.management.tender-documents.upload')
+                            ->name('files.store');
+
+                        Route::delete('{tenderDocument}/files/{file}', [TenderDocumentController::class, 'destroyFile'])
+                            ->defaults('stage', $slug)
+                            ->middleware('permission:projects.management.tender-documents.upload')
+                            ->name('files.destroy');
+
+                        Route::get('{tenderDocument}/files/{file}/view', [TenderDocumentController::class, 'showFile'])
+                            ->defaults('stage', $slug)
+                            ->middleware('permission:projects.management.projects.view')
+                            ->name('files.view');
+
+                        Route::get('{tenderDocument}/files/{file}/download', [TenderDocumentController::class, 'downloadFile'])
+                            ->defaults('stage', $slug)
+                            ->middleware('permission:projects.management.projects.view')
+                            ->name('files.download');
                     });
 
                     Route::put('{project}', [ProjectController::class, 'update'])

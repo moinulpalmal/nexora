@@ -67,6 +67,7 @@ use Illuminate\Support\Carbon;
  * @property-read TenderType|null $tenderType
  * @property-read Employee $manager
  * @property-read Collection<int, ProjectMember> $members
+ * @property-read Collection<int, TenderDocument> $tenderDocuments
  * @property-read User|null $insertedBy
  * @property-read User|null $lastUpdatedBy
  */
@@ -169,6 +170,16 @@ class Project extends Model implements Auditable
     public function members(): HasMany
     {
         return $this->hasMany(ProjectMember::class)->orderBy('id');
+    }
+
+    /**
+     * The papers its tender needs (owner, 2026-12-23), by deadline then name.
+     *
+     * @return HasMany<TenderDocument, $this>
+     */
+    public function tenderDocuments(): HasMany
+    {
+        return $this->hasMany(TenderDocument::class)->orderBy('upload_deadline')->orderBy('name');
     }
 
     /**

@@ -64,6 +64,7 @@ Settings. The agreed links — each arrives as its own slice and adds its own se
 | Milestones | The dated deliverables of a project |
 | Tasks | The work items under a milestone |
 | Members — **first slice built** (the team on the details page, [§4](#project-members--built)) | The employees on a project under its manager, each with a role; the per-contract billing rate comes with timesheets |
+| Tender documents — **built** (a card on the details page, [§4](#tender-documents--built)) | The papers an Upcoming project's tender needs, with deadlines, who is responsible and the uploaded files |
 | Timesheets | Hours worked against a project, submitted and approved (ARCHITECTURE §9.11) |
 | Billing Requests | What Projects raises for Accounting to invoice (ARCHITECTURE §9.12) |
 
@@ -215,12 +216,14 @@ Guide: Projects → Management → Project details (`projects/project-details`, 
   `projects.management.projects.view`, nothing new.
 - **Layout:** a link back to the stage's list; number, stage and status; the name; the actions; then the
   cards *Overview*, *Tender*, *Client*, *Project manager*, *Description* and *Record*, then the full-width
-  [*Team* card](#project-members--built). No tabs until the first later feature needs one.
+  [*Team* card](#project-members--built) and the full-width [*Tender documents* card](#tender-documents--built).
+  No tabs until the first later feature needs one.
 - **Contacts:** the client's code, contact person, phone and email; the manager's employee ID,
   designation, **official** mobile and email. The salary and the personal mobile are never sent.
 - **Actions** are the row's, through the same dialogs and routes, each behind its own permission: *Change
   stage*, *Edit* (not on a Completed or Cancelled project), *Delete*, and — on the Team card — *Add
-  members* and each member's *Change role* and *Remove*. A **deleted** project opens read-only
+  members* and each member's *Change role* and *Remove*, and — on the Tender documents card — *Add document*, each
+  document's *Files*, *Edit* and *Remove* and the file viewer. A **deleted** project opens read-only
   with *Restore* and *Delete permanently*. **History** opens the audit history dialog for people with
   `admin.audit-logs.view`.
 - **Record** shows who created and last changed the project, in the reader's own time. A row no
@@ -256,8 +259,9 @@ sidebar link and no guide of its own — [`projects/project-details`](#project-d
 - **Change role** (`projects.management.members.update`) changes the role and nothing else; to swap a person,
   remove them and add another. Saving the same role writes and records nothing.
 - **Remove** (`projects.management.members.delete`) deletes the row at once — there is no Deleted tab, and
-  the person can be added again. Nothing references a member yet, so it has no deletion guard
-  ([ARCHITECTURE §9.14](../ARCHITECTURE.md#914-master-data-and-deletion-guards)); timesheets will add one.
+  the person can be added again. **A member responsible for a tender document cannot be removed**
+  ([§4 Tender documents](#tender-documents--built)): the sentence names the table to go and fix, as a deletion
+  guard does ([ARCHITECTURE §9.14](../ARCHITECTURE.md#914-master-data-and-deletion-guards)); timesheets will add their own.
 - **Seeing the team** needs only `projects.management.projects.view`. The three team permissions are
   granted to `project-manager` by its `projects.` rule and to no other seeded role but `super-admin`.
 - **A Completed or Cancelled project's team is read-only**, like the project (`ProjectTeamGuard::closedBlocker()`),
@@ -280,6 +284,92 @@ validation rule, role change, removal, the closed-project rule, 404s, the detail
 private fields that never travel, the manager rule and the employee deletion guard),
 `tests/Unit/Commands/ProjectManagement/ProjectMemberCommandsTest.php` and
 `tests/Feature/Repositories/ProjectManagement/ProjectMemberRepositoryTest.php`.
+
+#### Tender documents — built
+
+*Built 2026-12-23 (owner).* The checklist of papers a project's tender needs, on the Project Details page
+beside the team: each paper has a **name**, a **description**, **remarks**, an **upload deadline**, an
+optional **member responsible** for collecting and uploading it, and any number of **files** (images, PDF,
+DOCX). It has no screen of its own — it is the *Tender documents* card, one more block of
+[`projects/project-details`](#project-details-page), which carries its guide in both languages.
+
+- **A document** (`tender_documents`, company-scoped, [§9.10](../ARCHITECTURE.md#910-multi-company)) is part of
+  its project, so it cascades with it and owes no deletion guard of its own. Its **name** is required, up to 150
+  characters, trimmed and spaces collapsed, and **unique on the project ignoring case**. The **upload
+  deadline** is a required date (a past date is allowed) and may **not be after the project's tender
+  submission date** when the project has one. The **responsible member** is optional and must be a member of
+  *this* project's team (the manager is not a member — they are always allowed to upload, below).
+- **State is derived, never stored:** **Uploaded** once the document has a file; otherwise **Overdue** when
+  its deadline has passed; otherwise **Pending**. Removing the last file takes it back to Pending or Overdue.
+- **Only while the project is Upcoming.** Add, edit, remove, upload and remove-a-file are refused on every other
+  stage (and on a deleted project) with *"Tender documents can be changed only while the project is
+  Upcoming."* — `TenderDocumentGuard::stageBlocker()`, a super admin included. The card stays visible and the
+  files stay readable and downloadable on every stage; moving the project back to Upcoming makes it writable
+  again.
+- **Permissions** — `projects.management.tender-documents.{create,update,delete,upload}`. **Seeing** the card,
+  **opening** a file and **downloading** it need only `projects.management.projects.view`. `create`, `update`
+  and `delete` write the *list* of papers and are permission-only. **`upload`** adds and removes **files** and
+  carries a second lock, **`TenderDocumentUploadGuard`**, a guard and not a gate so **it binds a super admin
+  too**: with someone responsible, only **that member or the project's manager**; with nobody responsible,
+  **the manager or any member of the team**. A user is matched to the team through the employee their sign-in
+  account is linked to (`employees.user_id`); an account with no employee is refused, a super admin included,
+  with *"Only Nadia Islam, who is responsible for this document, or the project manager can change its files."*
+  (or *"Only the project manager or a member of the team can change the files of this document."*). The
+  project-manager role holds all four through its `projects.` rule; no other seeded role but `super-admin`
+  does. The details page sends each document's **`can_upload`** — permission, stage and this guard worked out
+  together — so the upload box and the *Remove* button are never offered where the server would refuse.
+- **Files** (`tender_document_files`) are **JPG, JPEG, PNG, WebP, PDF or DOCX**, **up to 20 MB each**, up to 10
+  per upload, judged by what the file *is* and not by its name (SVG, scripts and text files are refused). They
+  are stored on the **private `local` disk** under `tender-documents/{uuid}.{ext}` by
+  `Services\ProjectManagement\TenderDocumentStorage` and are never reachable by a plain URL: the original name,
+  the served type, the size and the uploader are kept in the row. Upload is all or nothing — if a row cannot
+  be written the bytes already stored are deleted.
+- **Document viewer** — the shared `components/ui/document-viewer.tsx` ([frontend.md §2](frontend.md#2-primitives--componentsui)):
+  a large modal opened from the eye in the *Files* dialog, with **Previous / Next** across the document's
+  files and **Download**. An **image** is fitted and can be zoomed (25 % steps) and turned a quarter turn; a
+  **PDF** is the browser's own reader in a frame (no dependency); a **DOCX has no preview** — the viewer says so
+  and offers the download. It takes only `{url, name, mime}` per file, so later modules reuse it.
+- **Two gated read routes per stage:** `…tender-documents/{document}/files/{file}/view` (inline; an image or
+  PDF only — a DOCX is refused with 415) and `…/download` (an attachment). Both need the project's `view`
+  permission, resolve `{project}` in **any** stage (a file stays readable after the project moves on) and are
+  scoped to the document and the company, so another's is a 404. They answer with the stored type,
+  `X-Content-Type-Options: nosniff`, `Cache-Control: private, no-store` and — inline — a locked-down
+  `Content-Security-Policy`.
+- **Audit is on the project**, not on the rows ([ARCHITECTURE §9.3](../ARCHITECTURE.md#93-audit-logging)): one
+  **`tender-documents-changed`** entry (*"Tender documents changed"*) per add, edit (before and after; saving
+  nothing new records nothing), removal (naming its files) and per file upload or removal; plus — **the one read
+  the application audits** — **`tender-document-viewed`** and **`tender-document-downloaded`** for every
+  view and download, naming the document and the file, because tender papers are confidential.
+- **Responsibility and the team:** a member who is responsible for a document **cannot be removed from the
+  team** — *"Responsible for 2 tender documents. Reassign them first."*, a `warning`
+  (`RemoveProjectMemberCommand`, with `tender_documents.project_member_id` restricting underneath, §9.14).
+  Permanently deleting a project deletes its documents (cascade) **and their stored files**, and its
+  `force-deleted` snapshot lists the documents.
+- **Notifications** (the bell, live through Reverb; best effort, ARCHITECTURE §9.7), to the **responsible member and
+  the project manager**, each only through an employee with an **active** sign-in account, and never to the
+  person who made the change: a **`TenderDocumentAssigned`** notice when a document is made someone's
+  responsibility (on create, or when an edit changes who); and a **daily reminder at 09:00**
+  (`tender-documents:send-reminders`, scheduled in `routes/console.php` — the application's first scheduled
+  task, so a deployment must run `php artisan schedule:run` every minute) for a document **with no file yet**:
+  **three days before** its deadline, **on the day**, and **every day while overdue**, and nothing in
+  between. It stops once a file is uploaded, the project leaves Upcoming or is deleted. The manager is reminded
+  of unassigned documents too.
+- **Routes:** `projects.management.{stage}.tender-documents.{store,update,destroy}` at
+  `{project}/tender-documents[/{tenderDocument}]`, `….files.{store,destroy}` at `/files[/{file}]`, and the two
+  reads `….files.view` and `….files.download`; one set per stage, `{tenderDocument}` scoped to `{project}` and
+  `{file}` to the document. The two reads are not screens and are in `config/training.php → ignore_routes`.
+- **Demo data:** `DemoProjectDataSeeder` gives each new, undeleted **Upcoming** demo project three invented
+  papers (*Trade licence copy* — overdue and assigned to the project's first team member — *Bank solvency
+  certificate* and *Experience certificates*), without files; a checklist a person emptied is never refilled.
+
+Tests: `tests/Feature/ProjectManagement/TenderDocumentTest.php` (access per permission, add/edit/remove and
+their audit entries, every validation rule, Upcoming-only, who may upload — each case, the super admin
+included — the file rules, inline and download reads with their headers and audit entries, the gates and 404s,
+the member-removal guard, the force-delete file cleanup, the details-page props and `can_upload`, the
+notifications and the reminder's every day-count and stop condition, the schedule),
+`tests/Unit/Commands/ProjectManagement/TenderDocumentGuardsTest.php`,
+`tests/Unit/Commands/ProjectManagement/ProjectMemberCommandsTest.php` (the removal clause) and
+`tests/Feature/Repositories/ProjectManagement/TenderDocumentRepositoryTest.php`.
 
 #### Billing method
 
@@ -723,6 +813,8 @@ TIN/BIN and bank detail is made up and organization-neutral
   Codes use the app's own `{COMPANY}-PRJ-{YYYY}-{0001}` scheme and continue after the highest number the
   company already holds this year, deleted rows counted, so the next project made on screen follows on.
   Rows naming an inactive client or tender type are never used, as the form would not offer them.
+- **Demo tender documents:** each new, undeleted **Upcoming** demo project also gets three invented papers
+  without files ([Tender documents](#tender-documents--built)).
 - **A console write**: no audit rows and no `inserted_by` (§9.3). Run it alone with
   `php artisan db:seed --class="Database\Seeders\ProjectManagement\DemoProjectDataSeeder"`.
 
@@ -788,7 +880,7 @@ approving command that stops anyone approving their own record.
 
 ## 6. Draft permission catalogue
 
-*Draft — not seeded*, except `projects.management.projects.*` (the eight actions below), `projects.management.members.{create,update,delete}`, `projects.settings.clients.*`, `projects.settings.product-categories.*`, `projects.settings.products.*`, `projects.settings.supplier-categories.*`,
+*Draft — not seeded*, except `projects.management.projects.*` (the eight actions below), `projects.management.members.{create,update,delete}`, `projects.management.tender-documents.{create,update,delete,upload}`, `projects.settings.clients.*`, `projects.settings.product-categories.*`, `projects.settings.products.*`, `projects.settings.supplier-categories.*`,
 `projects.settings.suppliers.*`, `projects.settings.tender-types.*`, `projects.settings.units.*`,
 `projects.settings.certification-categories.*` and `projects.settings.certifications.*`
 (`{view,create,update,delete,restore,force-delete}` each), which shipped with their screens ([§4](#4-main-entities)). Names follow `{module}.{resource}.{action}`, with `settings` added before the resource of a setup list ([ARCHITECTURE
@@ -813,6 +905,8 @@ and `PermissionDescriptions` when its screen is built.
 | `projects.management.members.create` | **Built.** Add one or several employees, each with a role, to a project's team |
 | `projects.management.members.update` | **Built.** Change a team member's role on the project |
 | `projects.management.members.delete` | **Built.** Remove an employee from a project's team |
+| `projects.management.tender-documents.{create,update,delete}` | **Built.** Add, edit and remove the papers on a project's tender checklist (Upcoming only) |
+| `projects.management.tender-documents.upload` | **Built.** Add and remove a document's files — also needs to be the responsible member or the manager |
 | `projects.milestones.{view,create,update,delete}` | Manage milestones |
 | `projects.tasks.{view,create,update,delete}` | Manage tasks |
 | ~~`projects.members.{view,manage}`~~ | Superseded 2026-12-23 by the three `projects.management.members.*` permissions above; who may set a billing rate will be named when billing is built |

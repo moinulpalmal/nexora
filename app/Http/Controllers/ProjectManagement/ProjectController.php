@@ -29,6 +29,7 @@ use App\Queries\ProjectManagement\ProjectDetailsQuery;
 use App\Queries\ProjectManagement\ProjectListQuery;
 use App\Queries\ProjectManagement\ProjectMemberOptionsQuery;
 use App\Queries\ProjectManagement\ProjectTeamQuery;
+use App\Queries\ProjectManagement\TenderDocumentsQuery;
 use App\Queries\ProjectManagement\TenderTypeOptionsQuery;
 use App\Repositories\ProjectManagement\ProjectRepository;
 use App\Services\Admin\SelectedCompany;
@@ -95,6 +96,7 @@ class ProjectController extends Controller
         ProjectDetailsQuery $details,
         ProjectTeamQuery $team,
         ProjectMemberOptionsQuery $memberOptions,
+        TenderDocumentsQuery $tenderDocuments,
     ): Response|RedirectResponse {
         if ($project->stage !== $this->listStage($request)) {
             return to_route("projects.management.{$project->stage->value}.show", $project);
@@ -110,6 +112,9 @@ class ProjectController extends Controller
             'project' => $details->handle($project),
             'stage' => ['value' => $project->stage->value, 'label' => $project->stage->label()],
             'members' => $team->handle($project),
+            // Read-only on every stage but Upcoming; each row says whether this reader may upload (owner, 2026-12-23).
+            'tenderDocuments' => $tenderDocuments->handle($project, $request->user()),
+            'tenderDocumentsEditable' => ! $project->trashed() && $project->stage === ProjectStage::Upcoming,
             'memberOptions' => $mayAddMembers ? $memberOptions->handle($project) : [],
             // A project was found, so a company is selected.
             ...$this->formOptions(true),
