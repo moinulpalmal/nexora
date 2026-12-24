@@ -45,9 +45,18 @@ npx playwright install chromium # only for the browser test suite
 | `superadmin` (or `SUPER_ADMIN_USERNAME`) | `password` (or `SUPER_ADMIN_PASSWORD`) | super-admin |
 | `admin` | `password` | admin |
 | `viewer` | `password` | viewer |
+| `pm` | `password` | project-manager |
+| `accountant` | `password` | accountant |
+| `hr` | `password` | hr-officer |
 
 Sign in with the username or the email. Turn on Admin → Application Settings → Quick Login for
 one-click buttons on the login page (local/testing only).
+
+Outside production, `db:seed` also runs `DemoProjectDataSeeder`, which fills Projects → Settings with
+invented clients, products, suppliers, supplier categories, tender types and verification items, and
+projects in every Management stage (when the company has an active employee to manage them), for
+every existing company ([`projects.md`](projects.md#demo-data-development-only)). It is idempotent;
+production never runs it.
 
 ## 3. Running it
 
@@ -64,7 +73,7 @@ composer dev     # = php artisan dev
 | Default queue (broadcasts) | `php artisan queue:listen --tries=1 --timeout=0` |
 | Mail queue | `php artisan queue:listen --queue=mail --tries=3 --timeout=0` |
 | Reverb (WebSockets) | `php artisan reverb:start` |
-| Scheduler | `php artisan schedule:work` |
+| Scheduler (runs the 09:00 tender-document reminder) | `php artisan schedule:work` |
 | Vite | `npm run dev` |
 | Logs | `php artisan pail` (where `pcntl` exists) |
 
@@ -73,13 +82,28 @@ A `queue:listen` keeps the environment it started with: **restart it after editi
 ## 4. Quality gates
 
 ```bash
-composer ci:check                          # ESLint, Prettier, tsc, Pint, PHPStan L7, Pest
+composer ci:check                          # ESLint, Prettier, tsc, production npm audit, Pint, PHPStan L7, Pest
 php artisan test --compact                 # Pest only
 npm run build && php artisan test -c phpunit.browser.xml   # browser tests
 ```
 
 The suite runs on in-memory SQLite and **refuses** to run against MySQL
 ([`ARCHITECTURE.md` §13.1](../ARCHITECTURE.md#131-the-suite-never-touches-the-development-database)).
+
+### 4.1 npm audit
+
+`composer ci:check` runs `npm audit --omit=dev`, which needs registry access and fails on any
+vulnerability in a production dependency. Dev-only findings do not fail it.
+
+**Never run `npm audit fix --force`.** It downgraded ESLint to 4.0.0 and other lint packages, which
+stopped `npm run lint:check` from working and added high-severity findings. If it has been run, restore
+`package.json` and `package-lock.json` from git and run `npm ci`.
+
+**Accepted risk (owner, 2026-11-04):** plain `npm audit` reports 15 moderate findings, all from one
+advisory, [GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249) (`minimatch` below
+11.0.1, denial of service through crafted glob patterns). It reaches only the ESLint toolchain, which is
+dev-only and takes its patterns from this repository's own config. ESLint 10.14.0 still requires
+`minimatch` `^10.2.6`, so upgrading does not clear it. Revisit when ESLint moves to a fixed `minimatch`.
 
 ## 5. Deployment — TBD
 
@@ -93,7 +117,7 @@ from compozit-suite's Windows `deploy/` supervisor. Whatever it is, a production
 4. `php artisan storage:link`; `php artisan config:cache route:cache view:cache`.
 5. Long-running, supervised processes: `queue:work` (default), `queue:work --queue=mail`,
    `reverb:start` (behind the web server's WebSocket proxy, with `REVERB_HOST/PORT/SCHEME` set to the
-   public endpoint), and the scheduler (`schedule:run` every minute).
+   public endpoint), and the scheduler (`schedule:run` every minute — it carries the daily tender-document reminder at 09:00, and **tender document files live on the private `local` disk (`storage/app/private`), so that folder must be kept and backed up with the database**).
 6. A configured mail server in Admin → Application Settings → Mail Server.
 7. `APP_ENV=production`, `APP_DEBUG=false` — Quick Login can then never appear.
 

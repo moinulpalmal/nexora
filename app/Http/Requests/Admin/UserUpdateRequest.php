@@ -3,10 +3,12 @@
 namespace App\Http\Requests\Admin;
 
 use App\Concerns\ProfileValidationRules;
+use App\Data\Admin\UserData;
 use App\Enums\RecordStatus;
 use App\Models\User;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Validation\Rule;
 
 /**
@@ -39,15 +41,21 @@ class UserUpdateRequest extends FormRequest
     }
 
     /**
-     * @return array<string, mixed>
+     * The validated input of the write (ARCHITECTURE.md §7).
+     *
+     * No password and no roles: each is its own form, command and permission.
      */
-    public function userAttributes(): array
+    public function toData(): UserData
     {
-        return $this->safe()->except(['avatar', 'remove_avatar']);
-    }
-
-    public function status(): RecordStatus
-    {
-        return RecordStatus::from($this->string('status')->value());
+        return new UserData(
+            name: $this->string('name')->value(),
+            username: $this->string('username')->value(),
+            email: $this->string('email')->value(),
+            status: RecordStatus::from($this->string('status')->value()),
+            phone: $this->filled('phone') ? $this->string('phone')->value() : null,
+            employee_code: $this->filled('employee_code') ? $this->string('employee_code')->value() : null,
+            avatar: $this->file('avatar') instanceof UploadedFile ? $this->file('avatar') : null,
+            removeAvatar: $this->boolean('remove_avatar'),
+        );
     }
 }

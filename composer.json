@@ -17,7 +17,9 @@
         "laravel/reverb": "^1.12",
         "laravel/tinker": "^3.0",
         "laravel/wayfinder": "^0.1.14",
+        "openspout/openspout": "^5.12",
         "owen-it/laravel-auditing": "14.0.6",
+        "phpoffice/phpspreadsheet": "^5.9",
         "spatie/laravel-permission": "^8.3"
     },
     "require-dev": {
@@ -70,6 +72,7 @@
             "npm run lint:check",
             "npm run format:check",
             "npm run types:check",
+            "npm audit --omit=dev",
             "@test"
         ],
         "types:check": [
@@ -80,6 +83,12 @@
             "@lint:check",
             "@types:check",
             "@php artisan test"
+        ],
+        "training:screens": [
+            "Composer\\Config::disableProcessTimeout",
+            "@putenv TRAINING_SCREENS=1",
+            "npm run build",
+            "@php vendor/bin/pest -c phpunit.browser.xml --group=training-screens"
         ],
         "post-autoload-dump": [
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",

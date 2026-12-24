@@ -14,10 +14,19 @@ export type User = {
     avatar_url: string | null;
     /** `App\Enums\RecordStatus` — `'A'` or `'I'`. */
     status: string;
+    /** Set when someone else chose the password; kept on Settings → Security until changed. */
+    must_change_password: boolean;
     last_login_at: string | null;
     created_at: string;
     updated_at: string;
     [key: string]: unknown;
+};
+
+/** A company as the header switcher shows it (ARCHITECTURE.md §9.10). */
+export type CompanySummary = {
+    id: number;
+    name: string;
+    short_code: string;
 };
 
 export type Auth = {
@@ -27,6 +36,10 @@ export type Auth = {
      * admin. Shared by `HandleInertiaRequests`; read it with `useCan()`.
      */
     permissions: string[];
+    /** The companies the user may work in — active, and granted (or all, for a super admin). */
+    companies: CompanySummary[];
+    /** The company the user is working in, or null when none is selected. */
+    company: CompanySummary | null;
 };
 
 /**

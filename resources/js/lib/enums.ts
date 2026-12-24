@@ -113,6 +113,12 @@ export const AUDIT_EVENT = {
     Deleted: 'deleted',
     Restored: 'restored',
     RolesChanged: 'roles-changed',
+    CompaniesChanged: 'companies-changed',
+    MembersChanged: 'members-changed',
+    TenderDocumentsChanged: 'tender-documents-changed',
+    TenderProductsChanged: 'tender-products-changed',
+    TenderDocumentViewed: 'tender-document-viewed',
+    TenderDocumentDownloaded: 'tender-document-downloaded',
     PermissionsChanged: 'permissions-changed',
     PasswordReset: 'password-reset',
     ForceDeleted: 'force-deleted',
@@ -133,6 +139,12 @@ export const AUDIT_EVENT_LABELS: Record<AuditEvent, string> = {
     deleted: 'Deleted',
     restored: 'Restored',
     'roles-changed': 'Roles changed',
+    'companies-changed': 'Companies changed',
+    'members-changed': 'Project team changed',
+    'tender-documents-changed': 'Tender documents changed',
+    'tender-products-changed': 'Tender products changed',
+    'tender-document-viewed': 'Tender document viewed',
+    'tender-document-downloaded': 'Tender document downloaded',
     'permissions-changed': 'Permissions changed',
     'password-reset': 'Password reset by an administrator',
     'force-deleted': 'Permanently deleted',
@@ -171,6 +183,82 @@ export type MailTransport =
 export const MAIL_TRANSPORT_LABELS: Record<MailTransport, string> = {
     smtp: 'SMTP server',
     log: "Log only (don't send)",
+};
+
+export const DUPLICATE_ACTION = {
+    Skip: 'skip',
+    Update: 'update',
+} as const;
+
+export type DuplicateAction =
+    (typeof DUPLICATE_ACTION)[keyof typeof DUPLICATE_ACTION];
+
+export const DUPLICATE_ACTION_LABELS: Record<DuplicateAction, string> = {
+    skip: 'Skip existing rows',
+    update: 'Update existing rows',
+};
+
+export const IMPORT_STATUS = {
+    Pending: 'pending',
+    Confirmed: 'confirmed',
+    Cancelled: 'cancelled',
+} as const;
+
+export type ImportStatus = (typeof IMPORT_STATUS)[keyof typeof IMPORT_STATUS];
+
+export const IMPORT_STATUS_LABELS: Record<ImportStatus, string> = {
+    pending: 'Pending',
+    confirmed: 'Confirmed',
+    cancelled: 'Cancelled',
+};
+
+export const SHEET_FILE_TYPE = {
+    Xlsx: 'xlsx',
+    Xls: 'xls',
+} as const;
+
+export type SheetFileType =
+    (typeof SHEET_FILE_TYPE)[keyof typeof SHEET_FILE_TYPE];
+
+export const SHEET_FILE_TYPE_LABELS: Record<SheetFileType, string> = {
+    xlsx: 'XLSX',
+    xls: 'XLS',
+};
+
+export const PROJECT_BILLING_METHOD = {
+    Milestone: 'milestone',
+    TimeAndMaterials: 'time-and-materials',
+} as const;
+
+export type ProjectBillingMethod =
+    (typeof PROJECT_BILLING_METHOD)[keyof typeof PROJECT_BILLING_METHOD];
+
+export const PROJECT_BILLING_METHOD_LABELS: Record<
+    ProjectBillingMethod,
+    string
+> = {
+    milestone: 'Milestone billing',
+    'time-and-materials': 'Time and materials',
+};
+
+export const PROJECT_STAGE = {
+    Upcoming: 'upcoming',
+    Evaluation: 'evaluation',
+    Running: 'running',
+    OnHold: 'on-hold',
+    Completed: 'completed',
+    Cancelled: 'cancelled',
+} as const;
+
+export type ProjectStage = (typeof PROJECT_STAGE)[keyof typeof PROJECT_STAGE];
+
+export const PROJECT_STAGE_LABELS: Record<ProjectStage, string> = {
+    upcoming: 'Upcoming',
+    evaluation: 'Evaluation',
+    running: 'Running',
+    'on-hold': 'On Hold',
+    completed: 'Completed',
+    cancelled: 'Cancelled',
 };
 
 export const THEME_MODES: Record<Theme, 'light' | 'dark'> = {

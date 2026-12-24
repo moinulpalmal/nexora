@@ -48,6 +48,7 @@ export default function FormDialogFooter({
     addAnotherTestId = `${saveTestId}-another`,
     saveVariant = 'default',
     saveIcon,
+    saveLabel = 'Save & close',
 }: {
     /** The `<Form>` slot's `processing`. */
     processing: boolean;
@@ -61,6 +62,8 @@ export default function FormDialogFooter({
     /** For a save that is also destructive — the document replace dialog. */
     saveVariant?: 'default' | 'destructive';
     saveIcon?: ReactNode;
+    /** For a save that names what it does — "Add 3 members". Defaults to "Save & close". */
+    saveLabel?: string;
 }) {
     const setBusy = useDialogBusy();
 
@@ -100,7 +103,7 @@ export default function FormDialogFooter({
                 data-test={saveTestId}
             >
                 {saveIcon}
-                Save &amp; close
+                {saveLabel}
             </Button>
         </DialogFooter>
     );

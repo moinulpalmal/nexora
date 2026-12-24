@@ -6,8 +6,11 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Factory;
 use Illuminate\Http\Client\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Testing\TestResponse;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
 
@@ -51,6 +54,41 @@ foreach ($cachedArtifacts as $kind => $cachedPath) {
 
 /*
 |--------------------------------------------------------------------------
+| A stale Vite hot file is removed before anything boots
+|--------------------------------------------------------------------------
+|
+| `composer dev` writes `public/hot`, and while it exists every page loads its
+| scripts from that Vite dev server instead of `public/build`. When the dev
+| server stops, the file stays behind, so every browser test then renders a blank
+| page and times out (found 2026-12-23: twenty unrelated browser tests failed).
+|
+| The file is deleted only when nothing answers at the address it names, so a
+| dev server that is really running keeps working. A feature test never opens
+| that address, so removing it changes nothing for them.
+|
+*/
+
+$viteHotFile = __DIR__.'/../public/hot';
+
+if (is_file($viteHotFile)) {
+    $viteHot = parse_url(trim((string) file_get_contents($viteHotFile)));
+    $viteHost = trim((string) ($viteHot['host'] ?? ''), '[]');
+    $viteSocket = $viteHost === '' ? false : @fsockopen($viteHost, (int) ($viteHot['port'] ?? 80), $errorCode, $errorMessage, 1);
+
+    if ($viteSocket === false) {
+        unlink($viteHotFile);
+
+        // STDERR, so the notice never lands in `--compact`'s JSON on stdout.
+        fwrite(STDERR, '[tests] Removed a stale public/hot file: its Vite dev server is not running.'.PHP_EOL);
+    } else {
+        fclose($viteSocket);
+    }
+}
+
+unset($viteHotFile, $viteHot, $viteHost, $viteSocket, $errorCode, $errorMessage);
+
+/*
+|--------------------------------------------------------------------------
 | Test Case
 |--------------------------------------------------------------------------
 |
@@ -72,6 +110,11 @@ pest()->extend(TestCase::class)
         fakeBreachedPasswordLookup();
     })
     ->in('Feature', 'Browser');
+
+// Command unit tests get the application (a guard's refusal is a translated
+// sentence) but no database: every repository they talk to is a double, so a
+// command that reached for Eloquent fails the test instead of passing quietly.
+pest()->extend(TestCase::class)->in('Unit/Commands');
 
 /*
 |--------------------------------------------------------------------------
@@ -131,6 +174,47 @@ function superAdmin(): User
     app(PermissionRegistrar::class)->forgetCachedPermissions();
 
     return $user;
+}
+
+/**
+ * Write an `.xlsx` from `[tabName => rows]` and return its path. An empty row
+ * list is a tab with nothing on it at all.
+ *
+ * Import tests build their workbooks here rather than committing binary
+ * fixtures, so the sheet a test proves is stated next to the assertion about it.
+ *
+ * @param  array<string, list<list<string|int|null>>>  $tabs
+ */
+function workbookFixture(array $tabs): string
+{
+    $path = sys_get_temp_dir().'/workbook-'.uniqid().'.xlsx';
+
+    $spreadsheet = new Spreadsheet;
+    $spreadsheet->removeSheetByIndex(0);
+
+    foreach ($tabs as $title => $rows) {
+        $sheet = $spreadsheet->createSheet();
+        $sheet->setTitle($title);
+
+        if ($rows !== []) {
+            $sheet->fromArray($rows, null, 'A1');
+        }
+    }
+
+    (new Xlsx($spreadsheet))->save($path);
+
+    return $path;
+}
+
+/**
+ * {@see workbookFixture()} as an upload, for posting to an importer's
+ * `import.store` route.
+ *
+ * @param  array<string, list<list<string|int|null>>>  $tabs
+ */
+function uploadedWorkbook(array $tabs, string $name = 'workbook.xlsx'): UploadedFile
+{
+    return new UploadedFile(workbookFixture($tabs), $name, null, null, true);
 }
 
 /**

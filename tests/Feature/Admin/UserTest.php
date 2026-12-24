@@ -14,7 +14,7 @@ use Illuminate\Support\Facades\Storage;
 |--------------------------------------------------------------------------
 |
 | Every action is gated by its own permission (route middleware) and every
-| self-protection rule by a UserService guard that holds for a super admin too.
+| self-protection rule by a UserGuards rule that holds for a super admin too.
 |
 */
 

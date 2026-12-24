@@ -4,8 +4,12 @@ namespace App\Http\Middleware;
 
 use App\Enums\Theme;
 use App\Listeners\CollapseNavGroupsOnLogin;
+use App\Models\Admin\Company;
 use App\Models\Admin\Role;
 use App\Models\User;
+use App\Services\Admin\BrandingService;
+use App\Services\Admin\SelectedCompany;
+use App\Services\Training\TrainingRegistry;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
@@ -53,6 +57,12 @@ class HandleInertiaRequests extends Middleware
             ...parent::share($request),
             'name' => config('app.name'),
             /*
+             * The uploaded logo and favicon, or `null` for the defaults —
+             * always, so a page saved on the Branding tab repaints the sidebar
+             * logo on the redirect back without a full reload.
+             */
+            'branding' => Inertia::always(fn (): array => app(BrandingService::class)->urls()),
+            /*
              * Always, because a partial reload is exactly when a revoked
              * permission must land: `useCan()` hides surfaces, and a page left
              * open through a permission change would otherwise go on offering
@@ -61,8 +71,15 @@ class HandleInertiaRequests extends Middleware
             'auth' => Inertia::always([
                 'user' => $request->user(),
                 'permissions' => $this->permissionsFor($request->user()),
+                ...$this->companiesFor($request->user()),
             ]),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
+            /*
+             * The width the user dragged the sidebar to, or `null` for the
+             * default. Read once when `SidebarProvider` mounts, like
+             * `sidebarOpen`, so it need not be `always`.
+             */
+            'sidebarWidth' => $request->user()?->sidebar_width,
             'collapsedNavGroups' => $this->collapsedNavGroups($request),
             'theme' => Theme::forRequest($request)->value,
             'passwordPolicy' => $this->passwordPolicy(),
@@ -76,6 +93,16 @@ class HandleInertiaRequests extends Middleware
             ),
 
             'broadcasting' => $this->broadcasting($request),
+
+            /*
+             * The guide covering this screen, for the header's help button —
+             * always, because the layout draws the button and no page's
+             * partial reload names this prop. The guide body is not shared;
+             * the dialog fetches it from `training.panel` when it opens.
+             */
+            'training' => Inertia::always(
+                $request->user() === null ? null : TrainingRegistry::forRoute($request->route()?->getName()),
+            ),
         ];
     }
 
@@ -188,5 +215,34 @@ class HandleInertiaRequests extends Middleware
             $user->getAllPermissions()->pluck('name')->all(),
             is_string(...),
         ));
+    }
+
+    /**
+     * The header switcher's data (ARCHITECTURE.md §9.10): the companies the
+     * user may work in, and the one they are working in — resolved by
+     * `SelectedCompany`, which also applies the fallback, so the switcher never
+     * shows a company the server would not honour.
+     *
+     * @return array{companies: list<array{id: int, name: string, short_code: string}>, company: array{id: int, name: string, short_code: string}|null}
+     */
+    protected function companiesFor(?User $user): array
+    {
+        if ($user === null) {
+            return ['companies' => [], 'company' => null];
+        }
+
+        $selected = app(SelectedCompany::class);
+        $describe = fn (Company $company): array => [
+            'id' => $company->id,
+            'name' => $company->name,
+            'short_code' => $company->short_code,
+        ];
+
+        $current = $selected->current();
+
+        return [
+            'companies' => array_values($selected->usable($user)->map($describe)->all()),
+            'company' => $current === null ? null : $describe($current),
+        ];
     }
 }

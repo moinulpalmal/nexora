@@ -2,6 +2,7 @@
 
 namespace App\Services\Admin;
 
+use App\Commands\Admin\UpdateQuickLoginSettingCommand;
 use App\Models\Admin\QuickLoginSetting;
 use App\Models\User;
 use Database\Seeders\Admin\DemoUserSeeder;
@@ -14,6 +15,9 @@ use Database\Seeders\Admin\DemoUserSeeder;
  * Login, *and* an environment of `local` or `testing`. Production can never
  * render them, whatever the switch says. The buttons fill the real login form
  * and submit it; there is no auth bypass.
+ *
+ * Read-only (§7): the switch is saved by
+ * {@see UpdateQuickLoginSettingCommand}.
  */
 class QuickLoginService
 {
@@ -23,15 +27,6 @@ class QuickLoginService
      * @var list<string>
      */
     public const array ENVIRONMENTS = ['local', 'testing'];
-
-    public function update(bool $enabled): QuickLoginSetting
-    {
-        $setting = QuickLoginSetting::query()->firstOrNew(['id' => QuickLoginSetting::SINGLETON_ID]);
-
-        $setting->fill(['enabled' => $enabled])->save();
-
-        return $setting;
-    }
 
     public function environmentAllows(): bool
     {

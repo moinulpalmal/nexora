@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import AuditDiffTable from '@/components/admin/audit-diff-table';
+import AuditDiffTable from '@/components/shared/audit-diff-table';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -10,6 +10,7 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/components/ui/dialog';
+import { formatDateTime } from '@/lib/utils';
 import type { AuditLogItem } from '@/types';
 
 /**
@@ -44,7 +45,7 @@ export default function AuditDiffDialog({
                 <DialogDescription>
                     {audit.event_label} by {audit.actor_name ?? 'System'}
                     {audit.created_at
-                        ? ` on ${new Date(audit.created_at).toLocaleString()}`
+                        ? ` on ${formatDateTime(audit.created_at)}`
                         : ''}
                     .
                 </DialogDescription>

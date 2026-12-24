@@ -5,6 +5,7 @@ import QuickLoginSettingController from '@/actions/App/Http/Controllers/Admin/Qu
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { useCan } from '@/hooks/use-can';
+import { formatDateTime } from '@/lib/utils';
 
 type Account = {
     label: string;
@@ -129,7 +130,7 @@ export default function QuickLoginPanel({
                     {updatedBy !== null && updatedAt !== null && (
                         <p className="text-xs text-base-content/60">
                             Last changed by {updatedBy} on{' '}
-                            {new Date(updatedAt).toLocaleString()}.
+                            {formatDateTime(updatedAt)}.
                         </p>
                     )}
 

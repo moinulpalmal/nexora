@@ -8,6 +8,14 @@ use Database\Seeders\Admin\RolePermissionSeeder;
 use Database\Seeders\Admin\SuperAdminSeeder;
 use Illuminate\Foundation\Http\Kernel;
 
+/*
+ * module.resource.action, kebab-case, with one optional named section between
+ * the module and the resource. The section vocabulary is a closed allow-list —
+ * `settings` (setup lists) and `management` (working screens) — recorded in
+ * ARCHITECTURE.md §6.2; a new section is an owner decision and an edit here.
+ */
+const PERMISSION_NAME_PATTERN = '/^[a-z0-9]+(?:-[a-z0-9]+)*(?:\.(?:settings|management))?(?:\.[a-z0-9]+(?:-[a-z0-9]+)*){2}$/';
+
 test('the models bound by spatie are the application models', function () {
     expect(config('permission.models.role'))->toBe(Role::class)
         ->and(config('permission.models.permission'))->toBe(Permission::class);
@@ -20,7 +28,7 @@ test('the seeder creates the catalogue and is idempotent', function () {
     $roles = Role::count();
 
     expect($permissions)->toBe(count(RolePermissionSeeder::names()))
-        ->and(Role::pluck('name')->sort()->values()->all())->toBe(['admin', Role::SUPER_ADMIN, 'viewer']);
+        ->and(Role::pluck('name')->sort()->values()->all())->toBe(['accountant', 'admin', 'hr-officer', 'project-manager', Role::SUPER_ADMIN, 'viewer']);
 
     $this->seed(RolePermissionSeeder::class);
 
@@ -28,9 +36,16 @@ test('the seeder creates the catalogue and is idempotent', function () {
         ->and(Role::count())->toBe($roles);
 });
 
-test('every catalogued permission name reads module.resource.action in kebab case', function (string $name) {
-    expect($name)->toMatch('/^[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9]+(?:-[a-z0-9]+)*){2}$/');
+test('every catalogued permission name reads module.resource.action in kebab case, with an optional section segment (settings or management)', function (string $name) {
+    expect($name)->toMatch(PERMISSION_NAME_PATTERN);
 })->with(fn () => RolePermissionSeeder::names());
+
+test('the permission grammar accepts the management section and refuses an unlisted one', function () {
+    expect('projects.management.projects.view')->toMatch(PERMISSION_NAME_PATTERN)
+        ->and('projects.settings.clients.view')->toMatch(PERMISSION_NAME_PATTERN)
+        ->and('projects.stuff.projects.view')->not->toMatch(PERMISSION_NAME_PATTERN)
+        ->and('projects.management.settings.projects.view')->not->toMatch(PERMISSION_NAME_PATTERN);
+});
 
 test('super-admin holds the whole catalogue', function () {
     $this->seed(RolePermissionSeeder::class);
@@ -147,6 +162,73 @@ test('the super admin seeder refuses to run in production without a password', f
 test('the demo seeder gives one account per non-super role', function () {
     $this->seed([RolePermissionSeeder::class, DemoUserSeeder::class]);
 
-    expect(User::where('username', 'admin')->sole()->hasRole('admin'))->toBeTrue()
-        ->and(User::where('username', 'viewer')->sole()->hasRole('viewer'))->toBeTrue();
+    foreach (DemoUserSeeder::ACCOUNTS as $username => $account) {
+        expect(User::where('username', $username)->sole()->hasRole($account['role']))->toBeTrue();
+    }
+
+    expect(DemoUserSeeder::ACCOUNTS)->toHaveCount(Role::where('name', '!=', Role::SUPER_ADMIN)->count());
+});
+
+test('each module role holds its own module and nothing else', function () {
+    $this->seed(RolePermissionSeeder::class);
+
+    foreach (['project-manager' => 'projects.', 'accountant' => 'accounting.', 'hr-officer' => 'hrm.'] as $role => $prefix) {
+        $names = Role::findByName($role)->permissions->pluck('name');
+
+        expect($names)->not->toBeEmpty()
+            ->and($names->every(fn (string $name): bool => str_starts_with($name, $prefix)))->toBeTrue();
+    }
+});
+
+test('countries are the administrator\'s, and the viewer may only read them', function () {
+    $this->seed(RolePermissionSeeder::class);
+
+    $countries = ['view', 'create', 'update', 'delete', 'restore', 'force-delete'];
+
+    foreach ($countries as $action) {
+        expect(Role::findByName('admin')->hasPermissionTo("admin.countries.{$action}"))->toBeTrue()
+            ->and(Role::findByName('viewer')->hasPermissionTo("admin.countries.{$action}"))->toBe($action === 'view')
+            ->and(Role::findByName('hr-officer')->hasPermissionTo("admin.countries.{$action}"))->toBeFalse();
+    }
+});
+
+test('a project manager may add and correct tender types, units, certifications and their categories but not remove them, and the viewer may only read them', function () {
+    $this->seed(RolePermissionSeeder::class);
+
+    foreach (['tender-types', 'units', 'certification-categories', 'certifications'] as $resource) {
+        foreach (['view', 'create', 'update', 'delete', 'restore', 'force-delete'] as $action) {
+            expect(Role::findByName('project-manager')->hasPermissionTo("projects.settings.{$resource}.{$action}"))->toBe(in_array($action, ['view', 'create', 'update'], true))
+                ->and(Role::findByName('viewer')->hasPermissionTo("projects.settings.{$resource}.{$action}"))->toBe($action === 'view')
+                ->and(Role::findByName('admin')->hasPermissionTo("projects.settings.{$resource}.{$action}"))->toBeFalse();
+        }
+    }
+
+    expect(Role::findByName('project-manager')->hasPermissionTo('projects.settings.clients.delete'))->toBeTrue();
+});
+
+test('a project manager holds every supplier and supplier category permission, the viewer only view, and admin none', function () {
+    $this->seed(RolePermissionSeeder::class);
+
+    foreach (['suppliers', 'supplier-categories'] as $resource) {
+        foreach (['view', 'create', 'update', 'delete', 'restore', 'force-delete'] as $action) {
+            expect(Role::findByName('project-manager')->hasPermissionTo("projects.settings.{$resource}.{$action}"))->toBeTrue()
+                ->and(Role::findByName('viewer')->hasPermissionTo("projects.settings.{$resource}.{$action}"))->toBe($action === 'view')
+                ->and(Role::findByName('admin')->hasPermissionTo("projects.settings.{$resource}.{$action}"))->toBeFalse();
+        }
+    }
+});
+
+test('an hr officer may add and correct designations but not remove them', function () {
+    $this->seed(RolePermissionSeeder::class);
+
+    $officer = Role::findByName('hr-officer');
+
+    expect($officer->hasPermissionTo('hrm.designations.view'))->toBeTrue()
+        ->and($officer->hasPermissionTo('hrm.designations.create'))->toBeTrue()
+        ->and($officer->hasPermissionTo('hrm.designations.update'))->toBeTrue()
+        ->and($officer->hasPermissionTo('hrm.designations.import'))->toBeTrue()
+        ->and($officer->hasPermissionTo('hrm.designations.delete'))->toBeFalse()
+        ->and($officer->hasPermissionTo('hrm.designations.restore'))->toBeFalse()
+        ->and($officer->hasPermissionTo('hrm.designations.force-delete'))->toBeFalse()
+        ->and($officer->hasPermissionTo('hrm.departments.delete'))->toBeTrue();
 });

@@ -39,6 +39,24 @@ enum AuditEvent: string implements LabelledEnum
     /** Roles granted to or revoked from a user. */
     case RolesChanged = 'roles-changed';
 
+    /** Companies granted to or revoked from a user (ARCHITECTURE.md §9.10). */
+    case CompaniesChanged = 'companies-changed';
+
+    /** Members added to, changed on or removed from a project's team (owner, 2026-12-23). */
+    case MembersChanged = 'members-changed';
+
+    /** Tender documents or their files added, changed or removed on a project (owner, 2026-12-23). */
+    case TenderDocumentsChanged = 'tender-documents-changed';
+
+    /** Tender product lines added, changed or removed on a project (owner, 2026-12-23). */
+    case TenderProductsChanged = 'tender-products-changed';
+
+    /** A tender document's file opened in the viewer — the one read the app audits (owner, 2026-12-23). */
+    case TenderDocumentViewed = 'tender-document-viewed';
+
+    /** A tender document's file downloaded (owner, 2026-12-23). */
+    case TenderDocumentDownloaded = 'tender-document-downloaded';
+
     /** Permissions attached to or detached from a role. */
     case PermissionsChanged = 'permissions-changed';
 
@@ -81,6 +99,12 @@ enum AuditEvent: string implements LabelledEnum
             self::Deleted => 'Deleted',
             self::Restored => 'Restored',
             self::RolesChanged => 'Roles changed',
+            self::CompaniesChanged => 'Companies changed',
+            self::MembersChanged => 'Project team changed',
+            self::TenderDocumentsChanged => 'Tender documents changed',
+            self::TenderProductsChanged => 'Tender products changed',
+            self::TenderDocumentViewed => 'Tender document viewed',
+            self::TenderDocumentDownloaded => 'Tender document downloaded',
             self::PermissionsChanged => 'Permissions changed',
             self::PasswordReset => 'Password reset by an administrator',
             self::ForceDeleted => 'Permanently deleted',

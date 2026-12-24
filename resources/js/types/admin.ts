@@ -12,6 +12,8 @@ export type UserListItem = {
     status: string;
     avatar_url: string | null;
     roles: string[];
+    /** Ids of the companies the user was granted (ARCHITECTURE.md §9.10). */
+    companies: number[];
     last_login_at: string | null;
     created_at: string | null;
     deleted_at: string | null;
@@ -29,6 +31,55 @@ export type UserFilters = ListFilters & {
     view: 'active' | 'trashed';
 };
 
+/** One row of the companies list, as `CompanyController::index()` projects it. */
+export type CompanyListItem = {
+    id: number;
+    name: string;
+    short_code: string;
+    /** `App\Enums\RecordStatus` — `'A'` or `'I'`. Inactive companies cannot be selected. */
+    status: string;
+    users_count: number;
+    created_at: string | null;
+    deleted_at: string | null;
+    /** Why the company cannot be deleted right now, or null when it can. */
+    deletion_blocker: string | null;
+};
+
+export type CompanyFilters = ListFilters & {
+    /** Which record set is listed — a tab, not a column filter. */
+    view: 'active' | 'trashed';
+};
+
+/** One row of the countries list, as `CountryController::index()` projects it. */
+export type CountryListItem = {
+    id: number;
+    name: string;
+    iso2: string;
+    iso3: string;
+    numeric_code: string | null;
+    dial_code: string | null;
+    currency_code: string | null;
+    nationality: string | null;
+    /** `App\Enums\RecordStatus` — `'A'` or `'I'`. Not a deletion. */
+    status: string;
+    created_at: string | null;
+    deleted_at: string | null;
+};
+
+export type CountryFilters = ListFilters & {
+    /** Which record set is listed — a tab, not a column filter. */
+    view: 'active' | 'trashed';
+};
+
+/** A company offered in a user's Companies dialog. */
+export type CompanyGrantOption = {
+    id: number;
+    name: string;
+    short_code: string;
+    /** An inactive company may be granted; it is usable once reactivated. */
+    is_active: boolean;
+};
+
 /** Help for one permission — `PermissionDescriptions::for()`. */
 export type PermissionHelp = {
     summary: string;
@@ -39,6 +90,7 @@ export type PermissionHelp = {
 
 /** Help for one module — `PermissionDescriptions::forModule()`. */
 export type ModuleHelp = {
+    label: string;
     summary: string;
     where: string | null;
 };
@@ -71,6 +123,16 @@ export type PermissionListItem = {
     module: string;
     roles: string[];
     help: PermissionHelp;
+};
+
+/** One enum on Admin → Enums — `EnumService::catalogue()`. */
+export type EnumCatalogueItem = {
+    id: string;
+    name: string;
+    module: string;
+    summary: string;
+    labelled: boolean;
+    cases: { case: string; value: string | number; label: string | null }[];
 };
 
 /** One audit row — `AuditLogService::describe()`. */

@@ -1,14 +1,15 @@
 import { Head } from '@inertiajs/react';
 import { Eye, History } from 'lucide-react';
 import AuditDiffDialog from '@/components/admin/audit-diff-dialog';
-import AuditHistoryDialog from '@/components/admin/audit-history-dialog';
 import Heading from '@/components/heading';
+import AuditHistoryDialog from '@/components/shared/audit-history-dialog';
 import ColumnFilterRow from '@/components/shared/column-filter-row';
 import ListToolbar from '@/components/shared/list-toolbar';
 import Pagination from '@/components/shared/pagination';
 import SortableHeader, { nextSort } from '@/components/shared/sortable-header';
 import { Button } from '@/components/ui/button';
 import { useListFilters } from '@/hooks/use-list-filters';
+import { formatDateTime } from '@/lib/utils';
 import { index } from '@/routes/admin/audit-logs';
 import type {
     ListFilters,
@@ -177,9 +178,7 @@ export default function AuditLogsIndex({
                                 <tr key={audit.id}>
                                     <td className="text-xs whitespace-nowrap">
                                         {audit.created_at
-                                            ? new Date(
-                                                  audit.created_at,
-                                              ).toLocaleString()
+                                            ? formatDateTime(audit.created_at)
                                             : '—'}
                                     </td>
 

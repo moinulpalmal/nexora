@@ -1,8 +1,10 @@
 <?php
 
 use App\Http\Controllers\Settings\AppearanceController;
+use App\Http\Controllers\Settings\CompanySelectionController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
+use App\Http\Controllers\Settings\SidebarWidthController;
 use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Route;
 
@@ -27,4 +29,10 @@ Route::middleware(['auth'])->group(function () {
 
     Route::get('settings/appearance', [AppearanceController::class, 'edit'])->name('appearance.edit');
     Route::patch('settings/appearance', [AppearanceController::class, 'update'])->name('appearance.update');
+
+    // The width the user dragged the sidebar to (ARCHITECTURE.md §8.3).
+    Route::patch('settings/sidebar-width', [SidebarWidthController::class, 'update'])->name('sidebar-width.update');
+
+    // The header's company switcher (ARCHITECTURE.md §9.10).
+    Route::put('settings/company', [CompanySelectionController::class, 'update'])->name('company-selection.update');
 });

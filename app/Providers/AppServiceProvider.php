@@ -2,10 +2,30 @@
 
 namespace App\Providers;
 
+use App\Enums\ProjectManagement\ProjectStage;
+use App\Models\Admin\BrandingSetting;
+use App\Models\Admin\Company;
+use App\Models\Admin\Country;
 use App\Models\Admin\MailSetting;
 use App\Models\Admin\Permission;
 use App\Models\Admin\QuickLoginSetting;
 use App\Models\Admin\Role;
+use App\Models\Hrm\Department;
+use App\Models\Hrm\Designation;
+use App\Models\Hrm\Employee;
+use App\Models\ImportLimit;
+use App\Models\ProjectManagement\Certification;
+use App\Models\ProjectManagement\CertificationCategory;
+use App\Models\ProjectManagement\Client;
+use App\Models\ProjectManagement\Product;
+use App\Models\ProjectManagement\ProductCategory;
+use App\Models\ProjectManagement\Project;
+use App\Models\ProjectManagement\Supplier;
+use App\Models\ProjectManagement\SupplierCategory;
+use App\Models\ProjectManagement\TenderType;
+use App\Models\ProjectManagement\Unit;
+use App\Models\ProjectManagement\VerificationItem;
+use App\Models\SheetImport;
 use App\Models\User;
 use App\Services\Admin\MailSettingService;
 use Carbon\CarbonImmutable;
@@ -16,6 +36,7 @@ use Illuminate\Mail\MailManager;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Symfony\Component\Mailer\Transport\TransportInterface;
@@ -35,9 +56,28 @@ class AppServiceProvider extends ServiceProvider
     public const array MORPH_MAP = [
         'user' => User::class,
         'role' => Role::class,
+        'company' => Company::class,
+        'country' => Country::class,
+        'department' => Department::class,
+        'designation' => Designation::class,
+        'employee' => Employee::class,
+        'client' => Client::class,
+        'project' => Project::class,
+        'product-category' => ProductCategory::class,
+        'product' => Product::class,
+        'verification-item' => VerificationItem::class,
+        'tender-type' => TenderType::class,
+        'supplier-category' => SupplierCategory::class,
+        'unit' => Unit::class,
+        'supplier' => Supplier::class,
+        'certification-category' => CertificationCategory::class,
+        'certification' => Certification::class,
         'permission' => Permission::class,
         'mail-setting' => MailSetting::class,
         'quick-login-setting' => QuickLoginSetting::class,
+        'branding-setting' => BrandingSetting::class,
+        'sheet-import' => SheetImport::class,
+        'import-limit' => ImportLimit::class,
     ];
 
     /**
@@ -55,6 +95,7 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->configureDefaults();
         $this->configureMorphMap();
+        $this->configureRouteBindings();
         $this->configureAuthorization();
         $this->configureDevCommands();
         $this->configureMailer();
@@ -79,6 +120,44 @@ class AppServiceProvider extends ServiceProvider
     protected function configureMorphMap(): void
     {
         Relation::enforceMorphMap(self::MORPH_MAP);
+    }
+
+    /**
+     * `{project}` on the Projects → Management **writes** resolves only within
+     * the stage of the route it was reached from (owner, 2026-12-22): a project
+     * that was moved to another stage meanwhile is a 404, like another company's
+     * row. Each stage's routes carry a `stage` default. Soft-deleted rows are
+     * found only on the restore and permanent-delete routes, as
+     * `Route::...->withTrashed()` does for the settings lists — and on `show`,
+     * the one read, which finds a project in any stage (owner, 2026-12-23).
+     *
+     * Registered here and not in the route file, so it survives `route:cache`.
+     */
+    private function configureRouteBindings(): void
+    {
+        Route::bind('project', function (string $value, \Illuminate\Routing\Route $route): Project {
+            $method = $route->getActionMethod();
+
+            // The details page finds the project whatever its stage, deleted or
+            // not: the controller forwards an old link to the current stage
+            // (ARCHITECTURE.md §8.9). The company scope still applies.
+            // So do the two reads of a tender document's file, `showFile` and
+            // `downloadFile` (owner, 2026-12-23): a file stays readable after the
+            // project has moved to another stage.
+            if (in_array($method, ['show', 'showFile', 'downloadFile'], true)) {
+                return Project::query()->withTrashed()->findOrFail($value);
+            }
+
+            $stage = ProjectStage::from((string) ($route->defaults['stage'] ?? ''));
+
+            $query = Project::query()->inStage($stage);
+
+            if (in_array($method, ['restore', 'forceDelete'], true)) {
+                $query->withTrashed();
+            }
+
+            return $query->findOrFail($value);
+        });
     }
 
     /**

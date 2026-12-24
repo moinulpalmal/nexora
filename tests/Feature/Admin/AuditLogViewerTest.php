@@ -64,11 +64,30 @@ test('the model type filter is the morph map, never hand-listed', function () {
     $this->actingAs(superAdmin())
         ->get(route('admin.audit-logs.index'))
         ->assertInertia(fn ($page) => $page->where('modelTypes', [
+            ['value' => 'branding-setting', 'label' => 'Branding setting'],
+            ['value' => 'certification', 'label' => 'Certification'],
+            ['value' => 'certification-category', 'label' => 'Certification category'],
+            ['value' => 'client', 'label' => 'Client'],
+            ['value' => 'company', 'label' => 'Company'],
+            ['value' => 'country', 'label' => 'Country'],
+            ['value' => 'department', 'label' => 'Department'],
+            ['value' => 'designation', 'label' => 'Designation'],
+            ['value' => 'employee', 'label' => 'Employee'],
+            ['value' => 'import-limit', 'label' => 'Import limit'],
             ['value' => 'mail-setting', 'label' => 'Mail setting'],
             ['value' => 'permission', 'label' => 'Permission'],
+            ['value' => 'product', 'label' => 'Product'],
+            ['value' => 'product-category', 'label' => 'Product category'],
+            ['value' => 'project', 'label' => 'Project'],
             ['value' => 'quick-login-setting', 'label' => 'Quick login setting'],
             ['value' => 'role', 'label' => 'Role'],
+            ['value' => 'sheet-import', 'label' => 'Sheet import'],
+            ['value' => 'supplier', 'label' => 'Supplier'],
+            ['value' => 'supplier-category', 'label' => 'Supplier category'],
+            ['value' => 'tender-type', 'label' => 'Tender type'],
+            ['value' => 'unit', 'label' => 'Unit'],
             ['value' => 'user', 'label' => 'User'],
+            ['value' => 'verification-item', 'label' => 'Verification item'],
         ]));
 });
 

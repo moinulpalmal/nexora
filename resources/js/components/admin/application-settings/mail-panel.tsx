@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useCan } from '@/hooks/use-can';
 import { MAIL_TRANSPORT } from '@/lib/enums';
+import { formatDateTime } from '@/lib/utils';
 import type { StatusOption } from '@/types';
 
 type Props = {
@@ -290,7 +291,7 @@ export default function MailPanel({
                         {updatedBy !== null && updatedAt !== null && (
                             <p className="text-xs text-base-content/60">
                                 Last changed by {updatedBy} on{' '}
-                                {new Date(updatedAt).toLocaleString()}.
+                                {formatDateTime(updatedAt)}.
                             </p>
                         )}
 

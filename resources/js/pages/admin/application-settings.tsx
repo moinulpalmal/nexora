@@ -1,5 +1,7 @@
 import { Head, router, usePage } from '@inertiajs/react';
 import { useMemo } from 'react';
+import BrandingPanel from '@/components/admin/application-settings/branding-panel';
+import ImportLimitsPanel from '@/components/admin/application-settings/import-limits-panel';
 import MailPanel from '@/components/admin/application-settings/mail-panel';
 import QuickLoginPanel from '@/components/admin/application-settings/quick-login-panel';
 import Heading from '@/components/heading';
@@ -33,12 +35,28 @@ type QuickLoginSection = {
     updatedAt: string | null;
 };
 
-type TabKey = 'mail' | 'quick-login';
+type BrandingSection = {
+    logoUrl: string | null;
+    faviconUrl: string | null;
+    updatedBy: string | null;
+    updatedAt: string | null;
+};
+
+type ImportLimitsSection = {
+    limits: { max_rows: number; max_columns: number; max_sheets: number };
+    maxFileSizeKb: number;
+    updatedBy: string | null;
+    updatedAt: string | null;
+};
+
+type TabKey = 'mail' | 'quick-login' | 'branding' | 'import-limits';
 
 type Props = {
     sections: {
         mail: MailSection | null;
         'quick-login': QuickLoginSection | null;
+        branding: BrandingSection | null;
+        'import-limits': ImportLimitsSection | null;
     };
 };
 
@@ -70,6 +88,14 @@ export default function ApplicationSettings({ sections }: Props) {
                         key: 'quick-login' as const,
                         label: 'Quick Login',
                     },
+                    sections.branding && {
+                        key: 'branding' as const,
+                        label: 'Branding',
+                    },
+                    sections['import-limits'] && {
+                        key: 'import-limits' as const,
+                        label: 'Import Limits',
+                    },
                 ] as const
             ).filter((tab): tab is { key: TabKey; label: string } =>
                 Boolean(tab),
@@ -99,7 +125,7 @@ export default function ApplicationSettings({ sections }: Props) {
             <div className="flex h-full flex-1 flex-col gap-6 p-4">
                 <Heading
                     title="Application Settings"
-                    description="Software-level setup: how mail goes out, and the development quick login."
+                    description="Software-level setup: how mail goes out, the development quick login, the logo and favicon, and the spreadsheet import limits."
                 />
 
                 {tabs.length === 0 ? (
@@ -130,6 +156,17 @@ export default function ApplicationSettings({ sections }: Props) {
                         {activeTab === 'quick-login' &&
                             sections['quick-login'] && (
                                 <QuickLoginPanel {...sections['quick-login']} />
+                            )}
+
+                        {activeTab === 'branding' && sections.branding && (
+                            <BrandingPanel {...sections.branding} />
+                        )}
+
+                        {activeTab === 'import-limits' &&
+                            sections['import-limits'] && (
+                                <ImportLimitsPanel
+                                    {...sections['import-limits']}
+                                />
                             )}
                     </>
                 )}

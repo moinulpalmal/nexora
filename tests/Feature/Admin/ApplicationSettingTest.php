@@ -1,5 +1,6 @@
 <?php
 
+use App\Commands\Admin\UpdateQuickLoginSettingCommand;
 use App\Enums\Admin\MailTransport;
 use App\Exceptions\Admin\MailNotConfiguredException;
 use App\Mail\Admin\MailSettingTestMail;
@@ -159,7 +160,7 @@ test('the login page offers quick login only when switched on, for accounts that
 
     $this->get(route('login'))->assertInertia(fn ($page) => $page->where('quickLoginAccounts', []));
 
-    app(QuickLoginService::class)->update(true);
+    app(UpdateQuickLoginSettingCommand::class)->handle(true);
 
     $this->get(route('login'))->assertInertia(fn ($page) => $page
         ->where('quickLoginAccounts', [['label' => 'Demo Admin', 'username' => 'admin']]),
@@ -168,7 +169,7 @@ test('the login page offers quick login only when switched on, for accounts that
 
 test('quick login never renders in production, whatever the switch says', function () {
     User::factory()->create(['username' => 'admin']);
-    app(QuickLoginService::class)->update(true);
+    app(UpdateQuickLoginSettingCommand::class)->handle(true);
 
     app()->detectEnvironment(fn () => 'production');
 

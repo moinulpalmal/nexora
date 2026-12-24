@@ -2,12 +2,16 @@
 
 namespace App\Http\Controllers\Admin;
 
+use App\Commands\Admin\CreateRoleCommand;
+use App\Commands\Admin\DeleteRoleCommand;
+use App\Commands\Admin\UpdateRoleCommand;
+use App\Concerns\RespondsWithCommandResult;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\RoleIndexRequest;
 use App\Http\Requests\Admin\RoleRequest;
 use App\Models\Admin\Role;
+use App\Queries\Admin\RoleListQuery;
 use App\Services\Admin\PermissionService;
-use App\Services\Admin\RoleService;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -15,39 +19,25 @@ use Inertia\Response;
 /**
  * Admin → Roles: one index page with a form dialog (name + grouped permission
  * picker) for create and edit.
+ *
+ * The super-admin and still-assigned rules are the commands' own guards
+ * (`Commands\Admin\RoleDeletionGuard`), which also choose the toast's severity:
+ * a held role is a `warning` the actor can clear, the super-admin role an
+ * `error` no work lifts (ARCHITECTURE.md §8.8).
  */
 class RoleController extends Controller
 {
-    public function __construct(
-        protected RoleService $roles,
-        protected PermissionService $permissions,
-    ) {}
+    use RespondsWithCommandResult;
 
-    public function index(RoleIndexRequest $request): Response
+    public function __construct(protected PermissionService $permissions) {}
+
+    public function index(RoleIndexRequest $request, RoleListQuery $list): Response
     {
         $filters = $request->filters();
-
-        $roles = Role::query()
-            ->with('permissions:id,name')
-            ->withCount(['permissions', 'users'])
-            ->filterColumns($filters['filter'])
-            ->sortBy($filters['sort'], $filters['direction'])
-            ->paginate($filters['per_page'])
-            ->withQueryString()
-            ->through(fn (Role $role): array => [
-                'id' => $role->id,
-                'name' => $role->name,
-                'permissions' => $role->permissions->pluck('name')->sort()->values(),
-                'permissions_count' => $role->permissions_count,
-                'users_count' => $role->users_count,
-                'is_super_admin' => $role->isSuperAdmin(),
-                'deletion_blocker' => $this->roles->deletionBlocker($role),
-            ]);
-
         $permissions = $this->permissions->groupedByModule();
 
         return Inertia::render('admin/roles/index', [
-            'roles' => $roles,
+            'roles' => $list->handle($filters),
             'permissions' => $permissions,
             'moduleHelp' => $this->permissions->moduleHelp(array_keys($permissions)),
             'sortable' => Role::SORTABLE,
@@ -57,51 +47,18 @@ class RoleController extends Controller
         ]);
     }
 
-    public function store(RoleRequest $request): RedirectResponse
+    public function store(RoleRequest $request, CreateRoleCommand $create): RedirectResponse
     {
-        $this->roles->create($request->string('name')->value(), $request->submittedPermissions());
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Role created.')]);
-
-        return back();
+        return $this->respond($create->handle($request->toData()), __('Role created.'));
     }
 
-    public function update(RoleRequest $request, Role $role): RedirectResponse
+    public function update(RoleRequest $request, Role $role, UpdateRoleCommand $update): RedirectResponse
     {
-        $blocker = $this->roles->updateBlocker($role);
-
-        if ($blocker !== null) {
-            return $this->refuse($blocker);
-        }
-
-        $this->roles->update($role, $request->string('name')->value(), $request->submittedPermissions());
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Role updated.')]);
-
-        return back();
+        return $this->respond($update->handle($role, $request->toData()), __('Role updated.'));
     }
 
-    public function destroy(Role $role): RedirectResponse
+    public function destroy(Role $role, DeleteRoleCommand $delete): RedirectResponse
     {
-        $blocker = $this->roles->deletionBlocker($role);
-
-        if ($blocker !== null) {
-            // A held role is a `warning` — the actor can clear it by unassigning
-            // it; the super-admin role is an `error` that no work lifts (§8.8).
-            return $this->refuse($blocker, $role->isSuperAdmin() ? 'error' : 'warning');
-        }
-
-        $this->roles->delete($role);
-
-        Inertia::flash('toast', ['type' => 'success', 'message' => __('Role deleted.')]);
-
-        return back();
-    }
-
-    protected function refuse(string $message, string $type = 'error'): RedirectResponse
-    {
-        Inertia::flash('toast', ['type' => $type, 'message' => $message]);
-
-        return back();
+        return $this->respond($delete->handle($role), __('Role deleted.'));
     }
 }

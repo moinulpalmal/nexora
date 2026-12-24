@@ -32,10 +32,14 @@ class RolePermissionSeeder extends Seeder
      * @var array<string, list<string>>
      */
     protected const array CATALOGUE = [
-        'admin.users' => ['view', 'create', 'update', 'delete', 'restore', 'force-delete', 'reset-password', 'assign-roles'],
+        'admin.users' => ['view', 'create', 'update', 'delete', 'restore', 'force-delete', 'reset-password', 'assign-roles', 'assign-companies'],
         'admin.roles' => ['view', 'create', 'update', 'delete'],
+        'admin.companies' => ['view', 'create', 'update', 'delete', 'restore', 'force-delete'],
+        'admin.countries' => ['view', 'create', 'update', 'delete', 'restore', 'force-delete'],
         // `view` alone: the catalogue is defined in code, never edited in the UI.
         'admin.permissions' => ['view'],
+        // `view` alone: enums are code, like the permission catalogue.
+        'admin.enums' => ['view'],
         // `view` alone: the audit trail is read, never written or corrected.
         'admin.audit-logs' => ['view'],
         /*
@@ -45,7 +49,86 @@ class RolePermissionSeeder extends Seeder
          */
         'admin.mail-settings' => ['view', 'update'],
         'admin.quick-login' => ['view', 'update'],
+        'admin.branding' => ['view', 'update'],
+        'admin.import-limits' => ['view', 'update'],
         'admin.sent-mails' => ['view'],
+
+        // One overview per ERP module; each opens the module's dashboard.
+        'projects.dashboard' => ['view'],
+        // The ERP's one customer list, kept per company (owner, 2026-11-02).
+        'projects.settings.clients' => ['view', 'create', 'update', 'delete', 'restore', 'force-delete'],
+        // Kept per company, each starting with a starter set (owner, 2026-11-03).
+        'projects.settings.product-categories' => ['view', 'create', 'update', 'delete', 'restore', 'force-delete'],
+        'projects.settings.products' => ['view', 'create', 'update', 'delete', 'restore', 'force-delete'],
+        // Kept per company; what will use an item is still to be named (owner, 2026-11-03).
+        'projects.settings.verification-items' => ['view', 'create', 'update', 'delete', 'restore', 'force-delete'],
+        // Group-wide (§9.10): one list every company's suppliers are classified by (owner, 2026-11-02).
+        'projects.settings.supplier-categories' => ['view', 'create', 'update', 'delete', 'restore', 'force-delete'],
+        // The ERP's one supplier list, kept per company (owner, 2026-11-02).
+        'projects.settings.suppliers' => ['view', 'create', 'update', 'delete', 'restore', 'force-delete'],
+        // Group-wide (§9.10): one list of procurement methods every company shares (owner, 2026-11-02).
+        'projects.settings.tender-types' => ['view', 'create', 'update', 'delete', 'restore', 'force-delete'],
+        // Group-wide (§9.10): one list of units of measure every company shares, seeded (owner, 2026-11-02).
+        'projects.settings.units' => ['view', 'create', 'update', 'delete', 'restore', 'force-delete'],
+        // Group-wide (§9.10): one catalogue of standards and its categories, seeded (owner, 2026-11-02).
+        'projects.settings.certification-categories' => ['view', 'create', 'update', 'delete', 'restore', 'force-delete'],
+        'projects.settings.certifications' => ['view', 'create', 'update', 'delete', 'restore', 'force-delete'],
+        // Projects → Management (owner, 2026-12-22): one permission set behind all six stage lists.
+        // `change-stage` moves a project between lists; `reopen` is the extra word to leave Completed or Cancelled.
+        'projects.management.projects' => ['view', 'create', 'update', 'delete', 'restore', 'force-delete', 'change-stage', 'reopen'],
+        // The team under a project's manager, kept on the Project Details page (owner, 2026-12-23).
+        // Seeing the team needs only `projects.management.projects.view`.
+        'projects.management.members' => ['create', 'update', 'delete'],
+        // The papers a tender needs, kept on the Project Details page (owner, 2026-12-23). Seeing them,
+        // opening a file and downloading it need only `projects.management.projects.view`; `upload`
+        // adds and removes the files, and `TenderDocumentUploadGuard` decides who of the team may.
+        'projects.management.tender-documents' => ['create', 'update', 'delete', 'upload'],
+        // The goods a tender asks for, kept on the Project Details page (owner, 2026-12-23). Seeing them
+        // needs only `projects.management.projects.view`; `TenderProductGuard` adds who of the team may write.
+        'projects.management.tender-products' => ['create', 'update', 'delete'],
+        'accounting.dashboard' => ['view'],
+        'hrm.dashboard' => ['view'],
+        'hrm.departments' => ['view', 'create', 'update', 'delete', 'restore', 'force-delete', 'import'],
+        // Group-wide (§9.10): one list every company shares.
+        'hrm.designations' => ['view', 'create', 'update', 'delete', 'restore', 'force-delete', 'import'],
+        // `create-account` opens an employee's sign-in account; `view-compensation`
+        // shows and edits the salary (owner, 2026-10-29).
+        'hrm.employees' => ['view', 'create', 'update', 'delete', 'restore', 'force-delete', 'import', 'create-account', 'view-compensation'],
+    ];
+
+    /**
+     * Permissions a role's rules would match but the role must not receive.
+     *
+     * Designations are shared by every company, so an HR officer — who works
+     * for one — may add and correct them but not remove one from all of them
+     * (owner, 2026-10-29). Tender types, units of measure, certifications and
+     * certification categories are shared the same way, so a project manager is
+     * held to the same rule (owner, 2026-11-02).
+     * Applied after
+     * {@see self::ROLES}; an administrator can still grant one to a role by hand.
+     *
+     * @var array<string, list<string>>
+     */
+    protected const array ROLE_EXCLUSIONS = [
+        'hr-officer' => [
+            'hrm.designations.delete',
+            'hrm.designations.restore',
+            'hrm.designations.force-delete',
+        ],
+        'project-manager' => [
+            'projects.settings.tender-types.delete',
+            'projects.settings.tender-types.restore',
+            'projects.settings.tender-types.force-delete',
+            'projects.settings.units.delete',
+            'projects.settings.units.restore',
+            'projects.settings.units.force-delete',
+            'projects.settings.certification-categories.delete',
+            'projects.settings.certification-categories.restore',
+            'projects.settings.certification-categories.force-delete',
+            'projects.settings.certifications.delete',
+            'projects.settings.certifications.restore',
+            'projects.settings.certifications.force-delete',
+        ],
     ];
 
     /**
@@ -53,8 +136,9 @@ class RolePermissionSeeder extends Seeder
      *
      * Each one is a read or a switch that is sensitive in itself: the audit trail
      * is every recorded value in the application, the mail settings hold SMTP
-     * credentials, the sent-mail log shows every recipient's mail, and quick
-     * login signs anyone in as anyone. An administrator can still grant one to a
+     * credentials, the sent-mail log shows every recipient's mail, quick
+     * login signs anyone in as anyone, and the import limits decide how much
+     * memory one upload may take from the server. An administrator can still grant one to a
      * role by hand; this only keeps the rules below from handing them out.
      *
      * @var list<string>
@@ -65,6 +149,8 @@ class RolePermissionSeeder extends Seeder
         'admin.mail-settings.update',
         'admin.quick-login.view',
         'admin.quick-login.update',
+        'admin.import-limits.view',
+        'admin.import-limits.update',
         'admin.sent-mails.view',
     ];
 
@@ -83,6 +169,9 @@ class RolePermissionSeeder extends Seeder
         Role::SUPER_ADMIN => [],
         'admin' => ['admin.', 'settings.'],
         'viewer' => ['.view'],
+        'project-manager' => ['projects.'],
+        'accountant' => ['accounting.'],
+        'hr-officer' => ['hrm.'],
     ];
 
     /**
@@ -101,7 +190,8 @@ class RolePermissionSeeder extends Seeder
                 $name === Role::SUPER_ADMIN
                     ? $permissions
                     : $permissions->filter(
-                        fn (Permission $permission): bool => $this->matchesAny($permission->name, $rules),
+                        fn (Permission $permission): bool => $this->matchesAny($permission->name, $rules)
+                            && ! in_array($permission->name, self::ROLE_EXCLUSIONS[$name] ?? [], true),
                     ),
             );
         }
