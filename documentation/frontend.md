@@ -139,8 +139,14 @@ with `aria-invalid`. `submit` is a Wayfinder `Controller.action.form(id)`.
 
 Reference: `pages/projects/management/projects/show.tsx` ([`ARCHITECTURE.md` §8.9](../ARCHITECTURE.md#89-a-details-page-shows-one-record-and-everything-done-to-it)).
 
-- A link back to the list, then identity (code, state badges, name) with the actions beside it, then a
-  two-column grid of `Card`s holding `<dl>` label/value pairs; an empty value reads "—".
+- A link back to the list, then identity (code, state badges, name) with the actions beside it, then
+  **tabs** (owner, 2026-12-24): Overview first, then one per child list. Overview is a summary (tiles and
+  blocks with a *View …* link to the tab they summarise) over a two-column grid of `Card`s holding `<dl>`
+  label/value pairs; an empty value reads "—". Each fact appears once.
+- **The open tab is `?tab=` in the address** (daisyUI `tabs-box`, `role="tablist"`, `aria-selected`), read from
+  `usePage().url` and switched with `router.replace({ url, preserveState, preserveScroll })` — client-side, so
+  no request. No tab, or an unknown one, is Overview. A tab label may carry a count and a `badge-error` for
+  what needs attention.
 - Actions reuse the list's dialogs and routes. No second form for the same write.
 - Breadcrumbs depend on the record, so the page calls `setLayoutProps({ breadcrumbs })`.
 - **A moment in the reader's time zone** (`formatDateTime`) is filled in by the browser only — the

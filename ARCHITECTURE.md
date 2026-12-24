@@ -176,7 +176,8 @@ resources/
                               category, tender type, unit, certification category,
                               certification, verification item and project form dialogs, the
                               project stage dialog and `project-stage-routes.ts`
-                              (the Project Details page is `pages/projects/management/projects/show.tsx`);
+                              (the Project Details page is `pages/projects/management/projects/show.tsx`,
+                              its Overview tab `project-overview-tab.tsx`);
                               hrm/ also the department, designation and employee form dialogs
     components/training/      the manual: vocabulary, guide loader, language toggle, the header's ?,
                               table of contents; guides/{general,admin,settings,projects,hrm,shared}/
@@ -687,7 +688,13 @@ dismiss after 5 s. Tests assert the type with `assertToast($response, 'warning')
 page at `{list URL}/{record}`, route `….show`, gated by the list's `view` permission:
 
 - **A link back to its list**, breadcrumbs from the record (`setLayoutProps`), identity and actions on
-  top, then cards. Tabs arrive with the first child feature that needs one.
+  top, then **tabs** (owner, 2026-12-24 — the page had grown to nine stacked blocks): **Overview** first and
+  by default, holding a summary of the record and its facts, then one tab per child list. The open tab is in
+  the address as `?tab={key}` (Overview has none; an unknown value is Overview), switched with a client-side
+  `router.replace` so it costs no request, and kept by a refresh, by a write that answers `back()`, and by the
+  redirect `show` makes when the record's address changes. A link to the page that is about one child list
+  (a notification) names its tab. The summary is derived from props the page already has, and **a fact is shown
+  once**. Reference: `components/projects/project-overview-tab.tsx`.
 - **Actions are the list's**, through the same dialogs and routes: no second form for a write. A write
   answers `back()`, so it returns to this page.
 - **A record whose address changes** (a project's stage) is forwarded from the old address to the new one
@@ -886,7 +893,8 @@ when there is none, and `app.blade.php` links the uploaded favicon (falling back
 - **Tender products notify the project manager** (owner, 2026-12-23), through
   `Services\ProjectManagement\TenderProductNotifier`: a `TenderProductChanged` notice (add, edit or removal)
   whenever someone **other than the manager** changes the list — only through an employee with an *active*
-  sign-in account, best effort. No reminder, no schedule.
+  sign-in account, best effort. No reminder, no schedule. Document and product notices link to their own tab
+  of the details page (`?tab=documents`, `?tab=products`, owner, 2026-12-24).
 - Development ports: Reverb listens on **6001** (`REVERB_SERVER_PORT`); 8080 is Laragon's Apache.
 
 ### 9.8 The enum registry

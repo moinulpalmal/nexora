@@ -215,17 +215,34 @@ Guide: Projects → Management → Project details (`projects/project-details`, 
 
 - **Opened** from the number or name in a list; the row icons stay on the lists. Permission
   `projects.management.projects.view`, nothing new.
-- **Layout:** a link back to the stage's list; number, stage and status; the name; the actions; then the
-  cards *Overview*, *Tender*, *Client*, *Project manager*, *Description* and *Record*, then the full-width
-  [*Team* card](#project-members--built), the full-width [*Tender documents* card](#tender-documents--built) and the
-  full-width [*Tender products* card](#tender-products--built).
-  No tabs until the first later feature needs one.
+- **Layout:** a link back to the stage's list; number, stage and status; the name; the actions; the
+  deleted / closed notices; then **four tabs** (owner, 2026-12-24) on every stage: **Overview** (the default),
+  **Team (n)**, **Tender documents (n)** and **Tender products (n)**. The counts are in the labels, the
+  Team count includes the manager, and the documents tab carries a red badge with the number of **overdue**
+  papers while the project is Upcoming and not deleted (a closed project does not carry a standing warning).
+  The open tab is in the address — `?tab=team`, `documents` or `products`; Overview has none, and an unknown
+  value is Overview — so a refresh, a saved dialog and a shared link stay on it. Switching is client-side: it
+  does not re-run the page's queries. A change of stage forwards the old address to the new stage's one and
+  **keeps `?tab=`**.
+- **Overview tab:** a **summary**, then the facts. The tiles are *Budget*, *Estimated tender products* (the
+  total of the priced lines) and — only when the project has a tender type — *Tender security* and *Time left
+  to submit*; the countdown (*5 days left*, *1 day left*, *Due today*, *Date passed*) runs **only while the
+  project is Upcoming** and is worked out in the browser, by calendar day; on any other stage the tile shows the
+  submission date. Three blocks follow, each with a **View …** link to its tab: **Tender documents** (*3 of 7
+  uploaded*, how many are overdue while Upcoming, the next deadline among papers with no file), **Team** (how
+  many people, including the manager, and their names) and **Tender products** (how many lines, and how many
+  have no price). Then the cards *Key facts* (project manager, billing method, currency, start and end dates),
+  *Tender* (type, submission date, description), *Client*, *Description* and *Record*. **Each fact is shown
+  once**: the budget and the security amount are tiles and are not repeated in a card.
+- **Team tab** is the [*Team* card](#project-members--built) — the manager is its first row, so there is no
+  separate *Project manager* card any more. The **Tender documents** and **Tender products** tabs are the
+  [documents](#tender-documents--built) and [products](#tender-products--built) cards, unchanged.
 - **Contacts:** the client's code, contact person, phone and email; the manager's employee ID,
   designation, **official** mobile and email. The salary and the personal mobile are never sent.
 - **Actions** are the row's, through the same dialogs and routes, each behind its own permission: *Change
-  stage*, *Edit* (not on a Completed or Cancelled project), *Delete*, and — on the Team card — *Add
-  members* and each member's *Change role* and *Remove*, and — on the Tender documents card — *Add document*, each
-  document's *Files*, *Edit* and *Remove* and the file viewer, and — on the Tender products card — *Add product* and each
+  stage*, *Edit* (not on a Completed or Cancelled project), *Delete*, and — on the Team tab — *Add
+  members* and each member's *Change role* and *Remove*, and — on the Tender documents tab — *Add document*, each
+  document's *Files*, *Edit* and *Remove* and the file viewer, and — on the Tender products tab — *Add product* and each
   line's *Edit* and *Remove*. A **deleted** project opens read-only
   with *Restore* and *Delete permanently*. **History** opens the audit history dialog for people with
   `admin.audit-logs.view`.
@@ -245,7 +262,7 @@ employees working under the project's manager, each with a role on **this** proj
 `ProjectMember`, table `project_members`; reached only from the details page, so it has no list, no
 sidebar link and no guide of its own — [`projects/project-details`](#project-details-page) covers it.
 
-- **Team leader is the project manager.** The Team card shows the manager first (badge *Project manager*),
+- **Team leader is the project manager.** The Team tab shows the manager first (badge *Project manager*),
   then the members in the order they joined. Nobody is both: the manager cannot be added as a member, and
   someone on the team cannot be made the manager until removed from it (the project form says so on the
   *Project manager* field; the command refuses it too).
@@ -358,7 +375,8 @@ DOCX). It has no screen of its own — it is the *Tender documents* card, one mo
   task, so a deployment must run `php artisan schedule:run` every minute) for a document **with no file yet**:
   **three days before** its deadline, **on the day**, and **every day while overdue**, and nothing in
   between. It stops once a file is uploaded, the project leaves Upcoming or is deleted. The manager is reminded
-  of unassigned documents too.
+  of unassigned documents too. Both notices open the project's details page on its **Tender documents** tab
+  (`?tab=documents`, owner, 2026-12-24).
 - **Routes:** `projects.management.{stage}.tender-documents.{store,update,destroy}` at
   `{project}/tender-documents[/{tenderDocument}]`, `….files.{store,destroy}` at `/files[/{file}]`, and the two
   reads `….files.view` and `….files.download`; one set per stage, `{tenderDocument}` scoped to `{project}` and
@@ -427,7 +445,8 @@ an **estimated unit price**, with a **description** (the specification), a **del
 - **Notifications** (the bell, live through Reverb; best effort, [ARCHITECTURE §9.7](../ARCHITECTURE.md#97-notifications--broadcasting)):
   the **project manager** is told of every add, edit and removal **made by someone else**, only through an
   employee with an **active** sign-in account; nothing when the manager made the change. The notice opens the
-  project's details page.
+  project's details page on its **Tender products** tab (`?tab=products`); the document notices open the
+  **Tender documents** tab (`?tab=documents`). A notice sent before 2026-12-24 has no tab and opens Overview.
 - **Outward guards** ([§9.14](../ARCHITECTURE.md#914-master-data-and-deletion-guards)): a **product** or a **unit**
   named by any tender product line cannot be deleted or permanently deleted, one or several at once — *"Used on 3
   tender products. Remove them first."*, a `warning` ([Products](#products--built), [Units](#units-of-measure--built));

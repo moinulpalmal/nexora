@@ -567,7 +567,7 @@ test('the manager is told through the bell when a team member adds, changes or r
     Notification::assertSentTo($this->managerUser, TenderProductChanged::class, function (TenderProductChanged $notification) {
         $data = $notification->toArray($this->managerUser);
 
-        return $data['url'] === route('projects.management.upcoming.show', $this->project, absolute: false)
+        return $data['url'] === route('projects.management.upcoming.show', ['project' => $this->project, 'tab' => 'products'], absolute: false)
             && $data['title'] !== ''
             && $data['body'] !== '';
     });

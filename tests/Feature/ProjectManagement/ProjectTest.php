@@ -548,6 +548,15 @@ test('an old link forwards to the stage the project is in now', function () {
         ->assertRedirect(stageRoute(ProjectStage::Running, 'show', $project));
 });
 
+test('an old link keeps the open tab when it forwards', function () {
+    $company = Company::factory()->create();
+    $project = Project::factory()->for($company)->inStage(ProjectStage::Running)->create();
+
+    $this->actingAs(projectActor($company, 'view'))
+        ->get(stageRoute(ProjectStage::Upcoming, 'show', $project).'?tab=documents&other=1')
+        ->assertRedirect(stageRoute(ProjectStage::Running, 'show', $project).'?tab=documents');
+});
+
 test('a deleted project still opens', function () {
     $company = Company::factory()->create();
     $project = Project::factory()->for($company)->create();

@@ -1,4 +1,4 @@
-import { Head, Link, setLayoutProps } from '@inertiajs/react';
+import { Head, Link, router, setLayoutProps, usePage } from '@inertiajs/react';
 import {
     ArrowLeft,
     ArrowRightLeft,
@@ -7,9 +7,9 @@ import {
     RotateCcw,
     Trash2,
 } from 'lucide-react';
-import { useSyncExternalStore } from 'react';
-import type { ReactNode } from 'react';
 import ProjectFormDialog from '@/components/projects/project-form-dialog';
+import ProjectOverviewTab from '@/components/projects/project-overview-tab';
+import type { ProjectTabKey } from '@/components/projects/project-overview-tab';
 import ProjectStageDialog from '@/components/projects/project-stage-dialog';
 import { PROJECT_STAGE_ROUTES } from '@/components/projects/project-stage-routes';
 import ProjectTeamCard from '@/components/projects/project-team-card';
@@ -18,11 +18,9 @@ import TenderProductsCard from '@/components/projects/tender-products-card';
 import AuditHistoryDialog from '@/components/shared/audit-history-dialog';
 import ConfirmActionDialog from '@/components/shared/confirm-action-dialog';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useCan } from '@/hooks/use-can';
-import { PROJECT_BILLING_METHOD_LABELS, RECORD_STATUS } from '@/lib/enums';
+import { RECORD_STATUS } from '@/lib/enums';
 import type { ProjectStage } from '@/lib/enums';
-import { formatDateTime, formatLocalDateTime } from '@/lib/utils';
 import { upcoming as upcomingList } from '@/routes/projects/management';
 import type {
     CurrencyOption,
@@ -124,6 +122,54 @@ export default function ProjectShow({
 
     const isDeleted = project.deleted_at !== null;
     const isClosed = stage.value === 'completed' || stage.value === 'cancelled';
+    const isUpcoming = !isDeleted && stage.value === 'upcoming';
+
+    // The open tab lives in the address (`?tab=`), as on Application Settings,
+    // so a refresh, a saved dialog and a shared link stay on it; no tab, or an
+    // unknown one, is Overview (owner, 2026-12-24).
+    const { url } = usePage();
+    const overdueDocuments = isUpcoming
+        ? tenderDocuments.filter((document) => document.state === 'overdue')
+              .length
+        : 0;
+    const tabs: { key: ProjectTabKey; label: string; overdue: number }[] = [
+        { key: 'overview', label: 'Overview', overdue: 0 },
+        { key: 'team', label: `Team (${members.length + 1})`, overdue: 0 },
+        {
+            key: 'documents',
+            label: `Tender documents (${tenderDocuments.length})`,
+            overdue: overdueDocuments,
+        },
+        {
+            key: 'products',
+            label: `Tender products (${tenderProducts.length})`,
+            overdue: 0,
+        },
+    ];
+    const requestedTab = new URLSearchParams(url.split('?')[1] ?? '').get(
+        'tab',
+    );
+    const activeTab =
+        tabs.find((tab) => tab.key === requestedTab)?.key ?? 'overview';
+
+    const selectTab = (tab: ProjectTabKey) => {
+        const [path, query = ''] = url.split('?');
+        const params = new URLSearchParams(query);
+
+        if (tab === 'overview') {
+            params.delete('tab');
+        } else {
+            params.set('tab', tab);
+        }
+
+        const search = params.toString();
+
+        router.replace({
+            url: search === '' ? path : `${path}?${search}`,
+            preserveState: true,
+            preserveScroll: true,
+        });
+    };
 
     return (
         <>
@@ -314,178 +360,79 @@ export default function ProjectShow({
                     </div>
                 )}
 
-                <div className="grid items-start gap-4 lg:grid-cols-2">
-                    <DetailsCard title="Overview">
-                        <Fact label="Billing method">
-                            {PROJECT_BILLING_METHOD_LABELS[
-                                project.billing_method as keyof typeof PROJECT_BILLING_METHOD_LABELS
-                            ] ?? project.billing_method}
-                        </Fact>
-                        <Fact label="Currency">{project.currency}</Fact>
-                        <Fact label="Budget">
-                            {money(project.budget, project.currency)}
-                        </Fact>
-                        <Fact label="Start date">{project.start_date}</Fact>
-                        <Fact label="End date">{project.end_date}</Fact>
-                    </DetailsCard>
-
-                    <DetailsCard title="Tender">
-                        <Fact label="Tender type">
-                            {project.tender_type_name}
-                        </Fact>
-                        <Fact label="Submission date">
-                            {project.tender_submission_at &&
-                                formatLocalDateTime(
-                                    project.tender_submission_at,
-                                )}
-                        </Fact>
-                        <Fact label="Security amount">
-                            {money(
-                                project.tender_security_amount,
-                                project.currency,
+                <div
+                    role="tablist"
+                    className="tabs tabs-box w-full overflow-x-auto"
+                    data-test="project-tabs"
+                >
+                    {tabs.map((tab) => (
+                        <button
+                            key={tab.key}
+                            type="button"
+                            role="tab"
+                            aria-selected={activeTab === tab.key}
+                            className={`tab shrink-0 gap-2 ${activeTab === tab.key ? 'tab-active' : ''}`}
+                            onClick={() => selectTab(tab.key)}
+                            data-test={`project-tab-${tab.key}`}
+                        >
+                            {tab.label}
+                            {tab.overdue > 0 && (
+                                <span
+                                    className="badge badge-xs badge-error"
+                                    data-test="project-tab-overdue"
+                                    title={`${tab.overdue} overdue`}
+                                >
+                                    {tab.overdue}
+                                </span>
                             )}
-                        </Fact>
-                        <Fact label="Tender description" wide>
-                            {project.tender_description}
-                        </Fact>
-                    </DetailsCard>
-
-                    <DetailsCard title="Client">
-                        <Fact label="Name">{project.client.name}</Fact>
-                        <Fact label="Code">{project.client.code}</Fact>
-                        <Fact label="Contact person">
-                            {project.client.contact_person}
-                        </Fact>
-                        <Fact label="Phone">{project.client.phone}</Fact>
-                        <Fact label="Email">{project.client.email}</Fact>
-                    </DetailsCard>
-
-                    <DetailsCard title="Project manager">
-                        <Fact label="Name">{project.manager.name}</Fact>
-                        <Fact label="Employee ID">
-                            {project.manager.employee_code}
-                        </Fact>
-                        <Fact label="Designation">
-                            {project.manager.designation}
-                        </Fact>
-                        <Fact label="Phone">{project.manager.phone}</Fact>
-                        <Fact label="Email">{project.manager.email}</Fact>
-                    </DetailsCard>
-
-                    <DetailsCard title="Description">
-                        <Fact label="Project description" wide>
-                            {project.description}
-                        </Fact>
-                    </DetailsCard>
-
-                    <DetailsCard title="Record">
-                        <Fact label="Created by">{project.created_by}</Fact>
-                        <Fact label="Created on">
-                            {project.created_at && (
-                                <Moment value={project.created_at} />
-                            )}
-                        </Fact>
-                        <Fact label="Last updated by">
-                            {project.updated_by}
-                        </Fact>
-                        <Fact label="Last updated on">
-                            {project.updated_at && (
-                                <Moment value={project.updated_at} />
-                            )}
-                        </Fact>
-                    </DetailsCard>
+                        </button>
+                    ))}
                 </div>
 
-                <ProjectTeamCard
-                    project={project}
-                    members={members}
-                    memberOptions={memberOptions}
-                    routes={routes}
-                    editable={!isDeleted && !isClosed}
-                />
+                {activeTab === 'overview' && (
+                    <ProjectOverviewTab
+                        project={project}
+                        members={members}
+                        tenderDocuments={tenderDocuments}
+                        tenderProducts={tenderProducts}
+                        tenderProductsTotal={tenderProductsTotal}
+                        isUpcoming={isUpcoming}
+                        onSelectTab={selectTab}
+                    />
+                )}
 
-                <TenderDocumentsCard
-                    project={project}
-                    documents={tenderDocuments}
-                    members={members}
-                    routes={routes}
-                    editable={tenderDocumentsEditable}
-                />
+                {activeTab === 'team' && (
+                    <ProjectTeamCard
+                        project={project}
+                        members={members}
+                        memberOptions={memberOptions}
+                        routes={routes}
+                        editable={!isDeleted && !isClosed}
+                    />
+                )}
 
-                <TenderProductsCard
-                    project={project}
-                    lines={tenderProducts}
-                    total={tenderProductsTotal}
-                    editable={tenderProductsEditable}
-                    mayWrite={tenderProductsMayWrite}
-                    productOptions={productOptions}
-                    unitOptions={unitOptions}
-                />
+                {activeTab === 'documents' && (
+                    <TenderDocumentsCard
+                        project={project}
+                        documents={tenderDocuments}
+                        members={members}
+                        routes={routes}
+                        editable={tenderDocumentsEditable}
+                    />
+                )}
+
+                {activeTab === 'products' && (
+                    <TenderProductsCard
+                        project={project}
+                        lines={tenderProducts}
+                        total={tenderProductsTotal}
+                        editable={tenderProductsEditable}
+                        mayWrite={tenderProductsMayWrite}
+                        productOptions={productOptions}
+                        unitOptions={unitOptions}
+                    />
+                )}
             </div>
         </>
-    );
-}
-
-/** An amount in the project's currency, as the lists show the budget. */
-function money(amount: string | null, currency: string) {
-    return (
-        amount &&
-        `${currency} ${Number(amount).toLocaleString('en-GB', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-    );
-}
-
-const noSubscription = () => () => {};
-
-/**
- * A moment in the reader's own time zone. The server that renders the page
- * first does not know that zone, so it leaves the text out and the browser
- * fills it in — otherwise the two differ and React reports a hydration error.
- */
-function Moment({ value }: { value: string }) {
-    return useSyncExternalStore(
-        noSubscription,
-        () => formatDateTime(value),
-        () => null,
-    );
-}
-
-function DetailsCard({
-    title,
-    children,
-}: {
-    title: string;
-    children: ReactNode;
-}) {
-    return (
-        <Card className="h-full gap-3 border-base-300/70 py-4">
-            <CardHeader className="px-4">
-                <CardTitle>{title}</CardTitle>
-            </CardHeader>
-            <CardContent className="px-4">
-                <dl className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
-                    {children}
-                </dl>
-            </CardContent>
-        </Card>
-    );
-}
-
-/** One labelled value; an empty one reads "—". */
-function Fact({
-    label,
-    wide = false,
-    children,
-}: {
-    label: string;
-    wide?: boolean;
-    children: ReactNode;
-}) {
-    return (
-        <div className={wide ? 'sm:col-span-2' : undefined}>
-            <dt className="text-xs text-base-content/60">{label}</dt>
-            <dd className="text-sm break-words whitespace-pre-wrap">
-                {children || '—'}
-            </dd>
-        </div>
     );
 }

@@ -26,8 +26,8 @@ export default function ProjectDetailsGuide() {
         <Guide>
             <GuideSection kind="purpose">
                 <Para
-                    en="Everything about one project on one page — its billing and budget, the tender it came from and the papers and products the tender needs, the client, the project manager and the team working under them, with their contact details — and every action you can take on it."
-                    bn="একটি প্রকল্পের সবকিছু এক পেজে — বিলিং ও বাজেট, যে টেন্ডার থেকে এসেছে ও তার জন্য লাগা কাগজপত্র ও পণ্য, ক্লায়েন্ট, প্রকল্প ম্যানেজার এবং তাঁর অধীনে কাজ করা টিম, তাঁদের যোগাযোগের তথ্যসহ — আর এর উপর যা যা করা যায় সব।"
+                    en="Everything about one project on one page — its billing and budget, the tender it came from and the papers and products the tender needs, the client, the project manager and the team working under them, with their contact details — and every action you can take on it. It opens on an Overview tab that summarises the project; the team, the tender documents and the tender products each have a tab of their own."
+                    bn="একটি প্রকল্পের সবকিছু এক পেজে — বিলিং ও বাজেট, যে টেন্ডার থেকে এসেছে ও তার জন্য লাগা কাগজপত্র ও পণ্য, ক্লায়েন্ট, প্রকল্প ম্যানেজার এবং তাঁর অধীনে কাজ করা টিম, তাঁদের যোগাযোগের তথ্যসহ — আর এর উপর যা যা করা যায় সব। পেজটি খোলে Overview ট্যাবে, যা প্রকল্পের সারসংক্ষেপ দেখায়; টিম, টেন্ডার ডকুমেন্ট ও টেন্ডার পণ্যের জন্য আলাদা আলাদা ট্যাব আছে।"
                 />
             </GuideSection>
 
@@ -43,13 +43,13 @@ export default function ProjectDetailsGuide() {
                             <Ui>…force-delete</Ui>. <Ui>History</Ui> appears
                             only if you may read the audit log (
                             <Ui>admin.audit-logs.view</Ui>). Anyone who can open
-                            the page reads the Team card; changing the team has
+                            the page reads the Team tab; changing the team has
                             its own permissions:{' '}
                             <Ui>projects.management.members.create</Ui> (Add
                             members), <Ui>…members.update</Ui> (change a role)
                             and <Ui>…members.delete</Ui> (remove). The
                             project-manager role holds all three. The Tender
-                            documents card is read by everyone who can open the
+                            documents tab is read by everyone who can open the
                             page; writing it needs{' '}
                             <Ui>projects.management.tender-documents.create</Ui>
                             , <Ui>…update</Ui> and <Ui>…delete</Ui> for the list
@@ -58,7 +58,7 @@ export default function ProjectDetailsGuide() {
                             for the document or the project manager (or, when
                             nobody is responsible, any member of the team). A
                             super admin may upload to any document. The Tender
-                            products card is read by everyone who can open the
+                            products tab is read by everyone who can open the
                             page, prices included; changing its list needs{' '}
                             <Ui>projects.management.tender-products.create</Ui>,{' '}
                             <Ui>…update</Ui> or <Ui>…delete</Ui> and you must
@@ -77,13 +77,13 @@ export default function ProjectDetailsGuide() {
                             <Ui>…force-delete</Ui>। <Ui>History</Ui> শুধু তখনই
                             দেখা যায় যখন আপনি অডিট লগ পড়তে পারেন (
                             <Ui>admin.audit-logs.view</Ui>)। পেজটি যিনি খুলতে
-                            পারেন তিনিই Team কার্ড দেখতে পান; টিম বদলানোর আলাদা
+                            পারেন তিনিই Team ট্যাব দেখতে পান; টিম বদলানোর আলাদা
                             অনুমতি আছে:{' '}
                             <Ui>projects.management.members.create</Ui> (Add
                             members), <Ui>…members.update</Ui> (ভূমিকা বদলানো) ও{' '}
                             <Ui>…members.delete</Ui> (বাদ দেওয়া)।
                             project-manager রোলের কাছে তিনটিই আছে। Tender
-                            documents কার্ড পেজটি যিনি খুলতে পারেন তিনিই পড়তে
+                            documents ট্যাব পেজটি যিনি খুলতে পারেন তিনিই পড়তে
                             পারেন; কাগজের তালিকা লেখার জন্য লাগে{' '}
                             <Ui>projects.management.tender-documents.create</Ui>
                             , <Ui>…update</Ui> ও <Ui>…delete</Ui>, আর ফাইলের
@@ -91,7 +91,7 @@ export default function ProjectDetailsGuide() {
                             দায়িত্বপ্রাপ্ত ব্যক্তি বা প্রকল্প ম্যানেজার হতে হবে
                             (কেউ দায়িত্বে না থাকলে টিমের যেকোনো সদস্য)। সুপার
                             অ্যাডমিন যেকোনো ডকুমেন্টে ফাইল আপলোড করতে পারেন।
-                            Tender products কার্ড পেজটি যিনি খুলতে পারেন তিনিই
+                            Tender products ট্যাব পেজটি যিনি খুলতে পারেন তিনিই
                             পড়তে পারেন, দামসহ; তালিকা বদলাতে লাগে{' '}
                             <Ui>projects.management.tender-products.create</Ui>,{' '}
                             <Ui>…update</Ui> বা <Ui>…delete</Ui>, সাথে আপনাকে
@@ -113,15 +113,44 @@ export default function ProjectDetailsGuide() {
             <GuideSection kind="steps">
                 <Steps>
                     <Step
-                        en="Read the project in the cards. The line above the name shows its number, its stage and whether it is Active. The link at the top goes back to the list of that stage."
-                        bn="কার্ডগুলোতে প্রকল্পটি পড়ুন। নামের উপরের সারিতে নম্বর, ধাপ এবং এটি Active কি না দেখা যায়। উপরের লিংকটি সেই ধাপের তালিকায় ফিরিয়ে নেয়।"
+                        en="Read the project on the Overview tab, which the page always opens on. The line above the name shows its number, its stage and whether it is Active; the link at the top goes back to the list of that stage. Below it come the figures (budget, tender security, time left, the estimated total of the tender products), a block each for the tender documents, the team and the tender products, and then the cards of facts."
+                        bn="Overview ট্যাবে প্রকল্পটি পড়ুন — পেজটি সবসময় এখানেই খোলে। নামের উপরের সারিতে নম্বর, ধাপ এবং এটি Active কি না দেখা যায়; উপরের লিংকটি সেই ধাপের তালিকায় ফিরিয়ে নেয়। তার নিচে অঙ্কগুলো (বাজেট, টেন্ডার জামানত, বাকি সময়, টেন্ডার পণ্যের আনুমানিক মোট), টেন্ডার ডকুমেন্ট, টিম ও টেন্ডার পণ্যের জন্য একটি করে ব্লক, তারপর তথ্যের কার্ডগুলো।"
                     >
                         <Shot
                             id="overview"
-                            en="One project: its actions at the top, its details in cards."
-                            bn="একটি প্রকল্প: উপরে কাজের বোতাম, নিচে কার্ডে বিবরণ।"
+                            en="One project on its Overview tab: its actions at the top, the tabs, the summary and the cards of facts."
+                            bn="একটি প্রকল্প তার Overview ট্যাবে: উপরে কাজের বোতাম, ট্যাব, সারসংক্ষেপ ও তথ্যের কার্ড।"
                         />
                     </Step>
+                    <Step
+                        en={
+                            <>
+                                Move between the tabs: <Ui>Overview</Ui>,{' '}
+                                <Ui>Team</Ui>, <Ui>Tender documents</Ui> and{' '}
+                                <Ui>Tender products</Ui>. Each shows how many it
+                                holds, and a red number on Tender documents
+                                counts the papers that are overdue. The{' '}
+                                <Ui>View …</Ui> links in the summary open the
+                                same tabs. The tab you are on stays in the
+                                page's address, so refreshing the page, saving a
+                                change or sending someone the link keeps you on
+                                it.
+                            </>
+                        }
+                        bn={
+                            <>
+                                ট্যাবগুলোর মধ্যে যান: <Ui>Overview</Ui>,{' '}
+                                <Ui>Team</Ui>, <Ui>Tender documents</Ui> ও{' '}
+                                <Ui>Tender products</Ui>। প্রতিটিতে কয়টি আছে তা
+                                লেখা থাকে, আর Tender documents-এ একটি লাল সংখ্যা
+                                মেয়াদ পেরোনো কাগজ গোনে। সারসংক্ষেপের{' '}
+                                <Ui>View …</Ui> লিংকগুলো একই ট্যাব খোলে। আপনি যে
+                                ট্যাবে আছেন তা পেজের ঠিকানায় থাকে, তাই পেজ
+                                রিফ্রেশ করলে, কোনো বদল সংরক্ষণ করলে বা লিংক
+                                পাঠালে সেই ট্যাবেই থাকবেন।
+                            </>
+                        }
+                    />
                     <Step
                         en={
                             <>
@@ -176,7 +205,7 @@ export default function ProjectDetailsGuide() {
                         en={
                             <>
                                 To put people on the project, press{' '}
-                                <Ui>Add members</Ui> on the Team card. Choose an
+                                <Ui>Add members</Ui> on the Team tab. Choose an
                                 employee — a row appears with their designation
                                 as the role — and choose as many more as you
                                 need. Change any role, then press{' '}
@@ -186,7 +215,7 @@ export default function ProjectDetailsGuide() {
                         }
                         bn={
                             <>
-                                প্রকল্পে লোক যোগ করতে Team কার্ডে{' '}
+                                প্রকল্পে লোক যোগ করতে Team ট্যাবে{' '}
                                 <Ui>Add members</Ui> চাপুন। একজন কর্মচারী বেছে
                                 নিন — তাঁর পদবি ভূমিকা হিসেবে বসে একটি সারি আসবে
                                 — এভাবে যত জন লাগে বেছে নিন। দরকার হলে ভূমিকা
@@ -198,8 +227,8 @@ export default function ProjectDetailsGuide() {
                     >
                         <Shot
                             id="members"
-                            en="The team: on an open project the Add members dialog with two people chosen, each with a role; on a Completed or Cancelled project the read-only Team card."
-                            bn="টিম: চলমান প্রকল্পে দুজন বেছে নেওয়া অবস্থায় Add members ডায়ালগ, প্রতিজনের ভূমিকাসহ; Completed বা Cancelled প্রকল্পে শুধু পড়া যায় এমন Team কার্ড।"
+                            en="The team: on an open project the Add members dialog with two people chosen, each with a role; on a Completed or Cancelled project the read-only Team tab."
+                            bn="টিম: চলমান প্রকল্পে দুজন বেছে নেওয়া অবস্থায় Add members ডায়ালগ, প্রতিজনের ভূমিকাসহ; Completed বা Cancelled প্রকল্পে শুধু পড়া যায় এমন Team ট্যাব।"
                         />
                     </Step>
                     <Step
@@ -225,7 +254,7 @@ export default function ProjectDetailsGuide() {
                             <>
                                 While the project is Upcoming, list the papers
                                 its tender needs on the{' '}
-                                <Ui>Tender documents</Ui> card: press{' '}
+                                <Ui>Tender documents</Ui> tab: press{' '}
                                 <Ui>Add document</Ui>, give it a name, an upload
                                 deadline and — if you know who — the team member
                                 responsible for collecting and uploading it. The
@@ -237,7 +266,7 @@ export default function ProjectDetailsGuide() {
                         bn={
                             <>
                                 প্রকল্প Upcoming থাকা অবস্থায়{' '}
-                                <Ui>Tender documents</Ui> কার্ডে টেন্ডারের জন্য
+                                <Ui>Tender documents</Ui> ট্যাবে টেন্ডারের জন্য
                                 লাগা কাগজের তালিকা করুন: <Ui>Add document</Ui>{' '}
                                 চেপে একটি নাম, আপলোডের শেষ তারিখ এবং — জানা
                                 থাকলে — যে টিম সদস্য সেটি সংগ্রহ ও আপলোডের
@@ -249,8 +278,8 @@ export default function ProjectDetailsGuide() {
                     >
                         <Shot
                             id="documents"
-                            en="The Tender documents card: each paper with who is responsible, its deadline and its state."
-                            bn="Tender documents কার্ড: প্রতিটি কাগজ, দায়িত্বপ্রাপ্ত ব্যক্তি, শেষ তারিখ ও অবস্থাসহ।"
+                            en="The Tender documents tab: each paper with who is responsible, its deadline and its state."
+                            bn="Tender documents ট্যাব: প্রতিটি কাগজ, দায়িত্বপ্রাপ্ত ব্যক্তি, শেষ তারিখ ও অবস্থাসহ।"
                         />
                     </Step>
                     <Step
@@ -321,7 +350,7 @@ export default function ProjectDetailsGuide() {
                             <>
                                 While the project is Upcoming, list the goods
                                 its tender asks for on the{' '}
-                                <Ui>Tender products</Ui> card — if you are the
+                                <Ui>Tender products</Ui> tab — if you are the
                                 project manager or on the team. Press{' '}
                                 <Ui>Add product</Ui>, choose the{' '}
                                 <Ui>Product</Ui> from the list of Projects →
@@ -336,7 +365,7 @@ export default function ProjectDetailsGuide() {
                                 next product straight away. The same product may
                                 be listed twice, for instance with different
                                 specifications. Each priced line shows its
-                                total, and the card's footer adds them up. The
+                                total, and the table's footer adds them up. The
                                 pencil changes a line, the bin removes it. The
                                 project manager is told through the bell when
                                 someone else changes the list.
@@ -346,7 +375,7 @@ export default function ProjectDetailsGuide() {
                             <>
                                 প্রকল্প Upcoming থাকা অবস্থায় — আপনি প্রকল্প
                                 ম্যানেজার বা টিমের সদস্য হলে —{' '}
-                                <Ui>Tender products</Ui> কার্ডে টেন্ডারে চাওয়া
+                                <Ui>Tender products</Ui> ট্যাবে টেন্ডারে চাওয়া
                                 পণ্যের তালিকা করুন। <Ui>Add product</Ui> চেপে
                                 Projects → Settings → Products-এর তালিকা থেকে{' '}
                                 <Ui>Product</Ui>, যে এককে গোনা হয় সেই{' '}
@@ -359,7 +388,7 @@ export default function ProjectDetailsGuide() {
                                 দিতে <Ui>Save &amp; add another</Ui> ব্যবহার
                                 করুন। একই পণ্য দুবার তোলা যায়, যেমন আলাদা
                                 বিবরণসহ। দাম দেওয়া প্রতিটি লাইনে তার মোট
-                                দেখায়, আর কার্ডের নিচে সবগুলোর যোগফল থাকে।
+                                দেখায়, আর তালিকার নিচে সবগুলোর যোগফল থাকে।
                                 পেনসিল লাইন বদলায়, ডাস্টবিন মুছে দেয়। অন্য কেউ
                                 তালিকা বদলালে প্রকল্প ম্যানেজারকে বেল আইকনে
                                 জানানো হয়।
@@ -368,8 +397,8 @@ export default function ProjectDetailsGuide() {
                     >
                         <Shot
                             id="products"
-                            en="The Tender products card: each line with its quantity and unit, estimated price, line total and delivery timeline, and the total."
-                            bn="Tender products কার্ড: প্রতিটি লাইনের পরিমাণ ও একক, আনুমানিক দাম, লাইনের মোট ও ডেলিভারি সময়সীমা, এবং সর্বমোট।"
+                            en="The Tender products tab: each line with its quantity and unit, estimated price, line total and delivery timeline, and the total."
+                            bn="Tender products ট্যাব: প্রতিটি লাইনের পরিমাণ ও একক, আনুমানিক দাম, লাইনের মোট ও ডেলিভারি সময়সীমা, এবং সর্বমোট।"
                         />
                     </Step>
                     <Step
@@ -393,17 +422,25 @@ export default function ProjectDetailsGuide() {
             </GuideSection>
 
             <GuideSection kind="fields">
-                <Para en="The cards:" bn="কার্ডগুলো:" />
+                <Para
+                    en="The tabs and the cards on them:"
+                    bn="ট্যাব ও তাদের কার্ড:"
+                />
                 <Fields>
                     <Field
-                        label="Overview"
-                        en="Billing method, currency, budget, start date and end date."
-                        bn="বিলিং পদ্ধতি, মুদ্রা, বাজেট, শুরু ও শেষের তারিখ।"
+                        label="Summary (Overview tab)"
+                        en="Tiles: the budget; the estimated total of the tender products (only lines with a price count); and — when the project has a tender type — the tender security amount in the project's currency (0.00 means none was asked for) and the time left to submit. The countdown (5 days left, Due today, Date passed) runs only while the project is Upcoming; on any other stage the tile shows the submission date instead. Below the tiles, one block each for the tender documents (how many are uploaded, how many are overdue, the next deadline), the team (how many people and who) and the tender products (how many lines, how many without a price), each with a View link to its tab."
+                        bn="টাইল: বাজেট; টেন্ডার পণ্যের আনুমানিক মোট (শুধু দাম-দেওয়া লাইন গোনা হয়); এবং — প্রকল্পে টেন্ডার টাইপ থাকলে — প্রকল্পের মুদ্রায় টেন্ডার জামানতের অঙ্ক (0.00 মানে কোনো জামানত চাওয়া হয়নি) ও জমা দেওয়ার বাকি সময়। কাউন্টডাউন (৫ দিন বাকি, Due today, Date passed) শুধু প্রকল্প Upcoming থাকা অবস্থায় চলে; অন্য ধাপে টাইলটি জমার তারিখ দেখায়। টাইলের নিচে টেন্ডার ডকুমেন্ট (কয়টি আপলোড হয়েছে, কয়টি মেয়াদ পেরিয়েছে, পরের শেষ তারিখ), টিম (কতজন ও কারা) ও টেন্ডার পণ্যের (কয়টি লাইন, কয়টিতে দাম নেই) জন্য একটি করে ব্লক, প্রতিটিতে তার ট্যাবের View লিংক।"
+                    />
+                    <Field
+                        label="Key facts"
+                        en="The project manager (name and employee ID), billing method, currency, start date and end date."
+                        bn="প্রকল্প ম্যানেজার (নাম ও কর্মী আইডি), বিলিং পদ্ধতি, মুদ্রা, শুরু ও শেষের তারিখ।"
                     />
                     <Field
                         label="Tender"
-                        en="Tender type, the date and time it was submitted (shown exactly as entered), the security amount in the project's currency (0.00 means none was asked for) and the description."
-                        bn="টেন্ডার টাইপ, জমা দেওয়ার তারিখ ও সময় (যেভাবে লেখা হয়েছিল ঠিক সেভাবে), প্রকল্পের মুদ্রায় জামানতের অঙ্ক (0.00 মানে কোনো জামানত চাওয়া হয়নি) এবং বিবরণ।"
+                        en="Tender type, the date and time it was submitted (shown exactly as entered) and the description."
+                        bn="টেন্ডার টাইপ, জমা দেওয়ার তারিখ ও সময় (যেভাবে লেখা হয়েছিল ঠিক সেভাবে) এবং বিবরণ।"
                     />
                     <Field
                         label="Client"
@@ -411,24 +448,19 @@ export default function ProjectDetailsGuide() {
                         bn="নাম, কোড, যোগাযোগের ব্যক্তি, ফোন ও ইমেইল — Projects → Settings → Clients থেকে।"
                     />
                     <Field
-                        label="Project manager"
-                        en="Name, employee ID, designation, official mobile number and email, from HRM → Employees. Salary and personal numbers are never shown here."
-                        bn="নাম, কর্মী আইডি, পদবি, অফিসিয়াল মোবাইল নম্বর ও ইমেইল — HRM → Employees থেকে। বেতন বা ব্যক্তিগত নম্বর এখানে কখনো দেখানো হয় না।"
+                        label="Team tab"
+                        en="The project manager first, who leads the team (name, employee ID, designation, official mobile number and email, from HRM → Employees — salary and personal numbers are never shown), then the members in the order they joined: name and employee ID, the role on this project, designation, official mobile number and email. An Inactive mark means the employee has since been deactivated. Everyone who can open the project can read it; the buttons show only for those who may change the team, and not on a Completed, Cancelled or deleted project."
+                        bn="প্রথমে প্রকল্প ম্যানেজার, যিনি টিমের নেতা (নাম, কর্মী আইডি, পদবি, অফিসিয়াল মোবাইল নম্বর ও ইমেইল — HRM → Employees থেকে; বেতন বা ব্যক্তিগত নম্বর কখনো দেখানো হয় না), তারপর সদস্যরা যোগ হওয়ার ক্রমে: নাম ও কর্মী আইডি, এই প্রকল্পে ভূমিকা, পদবি, অফিসিয়াল মোবাইল নম্বর ও ইমেইল। Inactive চিহ্ন মানে কর্মচারীকে পরে নিষ্ক্রিয় করা হয়েছে। সবাই এটি পড়তে পারেন; বোতামগুলো শুধু তাঁদের কাছে দেখা যায় যাঁরা টিম বদলাতে পারেন, আর Completed, Cancelled বা মোছা প্রকল্পে দেখা যায় না।"
                     />
                     <Field
-                        label="Team"
-                        en="The project manager first, who leads the team, then the members in the order they joined: name and employee ID, the role on this project, designation, official mobile number and email. An Inactive mark means the employee has since been deactivated. Everyone can read it; the buttons show only for those who may change the team, and not on a Completed, Cancelled or deleted project."
-                        bn="প্রথমে প্রকল্প ম্যানেজার, যিনি টিমের নেতা, তারপর সদস্যরা যোগ হওয়ার ক্রমে: নাম ও কর্মী আইডি, এই প্রকল্পে ভূমিকা, পদবি, অফিসিয়াল মোবাইল নম্বর ও ইমেইল। Inactive চিহ্ন মানে কর্মচারীকে পরে নিষ্ক্রিয় করা হয়েছে। সবাই এটি পড়তে পারেন; বোতামগুলো শুধু তাঁদের কাছে দেখা যায় যাঁরা টিম বদলাতে পারেন, আর Completed, Cancelled বা মোছা প্রকল্পে দেখা যায় না।"
+                        label="Tender documents tab"
+                        en="The papers the tender needs: name (with its description and remarks), the team member responsible, the upload deadline, the state and how many files it has. The state is Uploaded once there is at least one file; otherwise Overdue when the deadline has passed, else Pending. Everyone can read the tab and open the files; the buttons show only to those who may use them, and only while the project is Upcoming — on every other stage the tab is read-only."
+                        bn="টেন্ডারের জন্য লাগা কাগজ: নাম (বিবরণ ও মন্তব্যসহ), দায়িত্বপ্রাপ্ত টিম সদস্য, আপলোডের শেষ তারিখ, অবস্থা এবং ফাইলের সংখ্যা। অন্তত একটি ফাইল থাকলে অবস্থা Uploaded; নইলে শেষ তারিখ পেরিয়ে গেলে Overdue, না হলে Pending। ট্যাবটি পড়া ও ফাইল খোলা সবার জন্য; বোতামগুলো শুধু যাঁরা ব্যবহার করতে পারেন তাঁদের কাছে এবং প্রকল্প Upcoming থাকা অবস্থায় দেখা যায় — অন্য সব ধাপে ট্যাবটি শুধু পড়া যায়।"
                     />
                     <Field
-                        label="Tender documents"
-                        en="The papers the tender needs: name (with its description and remarks), the team member responsible, the upload deadline, the state and how many files it has. The state is Uploaded once there is at least one file; otherwise Overdue when the deadline has passed, else Pending. Everyone can read the card and open the files; the buttons show only to those who may use them, and only while the project is Upcoming — on every other stage the card is read-only."
-                        bn="টেন্ডারের জন্য লাগা কাগজ: নাম (বিবরণ ও মন্তব্যসহ), দায়িত্বপ্রাপ্ত টিম সদস্য, আপলোডের শেষ তারিখ, অবস্থা এবং ফাইলের সংখ্যা। অন্তত একটি ফাইল থাকলে অবস্থা Uploaded; নইলে শেষ তারিখ পেরিয়ে গেলে Overdue, না হলে Pending। কার্ডটি পড়া ও ফাইল খোলা সবার জন্য; বোতামগুলো শুধু যাঁরা ব্যবহার করতে পারেন তাঁদের কাছে এবং প্রকল্প Upcoming থাকা অবস্থায় দেখা যায় — অন্য সব ধাপে কার্ডটি শুধু পড়া যায়।"
-                    />
-                    <Field
-                        label="Tender products"
-                        en="The goods the tender asks for, one line each: the product (with its code), a description of what is required, the quantity and its unit, the estimated unit price in the project's currency, the line total (quantity × price, shown only when a price is given), the delivery timeline and remarks. The footer adds up the priced lines; a line with no price adds nothing. Everyone who can open the project reads the card, prices included; the buttons show only to the project manager and team members who hold the permission, and only while the project is Upcoming — on every other stage the card is read-only."
-                        bn="টেন্ডারে চাওয়া পণ্য, প্রতিটি আলাদা লাইনে: পণ্য (কোডসহ), কী লাগবে তার বিবরণ, পরিমাণ ও তার একক, প্রকল্পের মুদ্রায় আনুমানিক একক দাম, লাইনের মোট (পরিমাণ × দাম, দাম দেওয়া থাকলেই দেখায়), ডেলিভারি সময়সীমা ও মন্তব্য। নিচের সারি দাম-দেওয়া লাইনগুলোর যোগফল দেখায়; দাম না থাকলে লাইনটি যোগে ধরা হয় না। প্রকল্প খুলতে পারেন এমন সবাই কার্ডটি দামসহ পড়তে পারেন; বোতামগুলো শুধু প্রকল্প ম্যানেজার ও টিমের সেই সদস্যদের কাছে দেখা যায় যাঁদের অনুমতি আছে, এবং প্রকল্প Upcoming থাকা অবস্থায় — অন্য সব ধাপে কার্ডটি শুধু পড়া যায়।"
+                        label="Tender products tab"
+                        en="The goods the tender asks for, one line each: the product (with its code), a description of what is required, the quantity and its unit, the estimated unit price in the project's currency, the line total (quantity × price, shown only when a price is given), the delivery timeline and remarks. The footer adds up the priced lines; a line with no price adds nothing. Everyone who can open the project reads the tab, prices included; the buttons show only to the project manager and team members who hold the permission, and only while the project is Upcoming — on every other stage the tab is read-only."
+                        bn="টেন্ডারে চাওয়া পণ্য, প্রতিটি আলাদা লাইনে: পণ্য (কোডসহ), কী লাগবে তার বিবরণ, পরিমাণ ও তার একক, প্রকল্পের মুদ্রায় আনুমানিক একক দাম, লাইনের মোট (পরিমাণ × দাম, দাম দেওয়া থাকলেই দেখায়), ডেলিভারি সময়সীমা ও মন্তব্য। নিচের সারি দাম-দেওয়া লাইনগুলোর যোগফল দেখায়; দাম না থাকলে লাইনটি যোগে ধরা হয় না। প্রকল্প খুলতে পারেন এমন সবাই ট্যাবটি দামসহ পড়তে পারেন; বোতামগুলো শুধু প্রকল্প ম্যানেজার ও টিমের সেই সদস্যদের কাছে দেখা যায় যাঁদের অনুমতি আছে, এবং প্রকল্প Upcoming থাকা অবস্থায় — অন্য সব ধাপে ট্যাবটি শুধু পড়া যায়।"
                     />
                     <Field
                         label="Record"
@@ -461,8 +493,8 @@ export default function ProjectDetailsGuide() {
                 />
                 <Message
                     text="The project manager leads the team and cannot also be a member."
-                    en="You chose the project's own manager. They are already at the top of the Team card."
-                    bn="আপনি প্রকল্পের নিজের ম্যানেজারকে বেছেছেন। তিনি ইতিমধ্যে Team কার্ডের উপরে আছেন।"
+                    en="You chose the project's own manager. They are already at the top of the Team tab."
+                    bn="আপনি প্রকল্পের নিজের ম্যানেজারকে বেছেছেন। তিনি ইতিমধ্যে Team ট্যাবের উপরে আছেন।"
                 />
                 <Message
                     text="Someone you chose is already on the team."

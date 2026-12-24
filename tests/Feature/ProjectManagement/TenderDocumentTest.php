@@ -578,7 +578,10 @@ test('the responsible member and the manager are told of an assignment, but not 
         ->post(tdRoute(ProjectStage::Upcoming, 'store', $this->project), tdPayload(['project_member_id' => $member->id]));
 
     Notification::assertSentTo($memberUser, TenderDocumentAssigned::class);
-    Notification::assertSentTo($managerUser, TenderDocumentAssigned::class);
+    Notification::assertSentTo($managerUser, TenderDocumentAssigned::class, function (TenderDocumentAssigned $notification) use ($managerUser) {
+        return $notification->toArray($managerUser)['url']
+            === route('projects.management.upcoming.show', ['project' => $this->project, 'tab' => 'documents'], absolute: false);
+    });
     Notification::assertCount(2);
 });
 

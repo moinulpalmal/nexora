@@ -107,7 +107,11 @@ class ProjectController extends Controller
         TenderProductGuard $tenderProductGuard,
     ): Response|RedirectResponse {
         if ($project->stage !== $this->listStage($request)) {
-            return to_route("projects.management.{$project->stage->value}.show", $project);
+            // The open tab (`?tab=`) goes with the project to its new stage (owner, 2026-12-24).
+            return to_route(
+                "projects.management.{$project->stage->value}.show",
+                ['project' => $project, ...$request->only('tab')],
+            );
         }
 
         // The team is read-only on a deleted or closed project, so the picker

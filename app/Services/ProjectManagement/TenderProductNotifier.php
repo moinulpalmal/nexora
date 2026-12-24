@@ -43,7 +43,7 @@ class TenderProductNotifier
             $manager->notify(new TenderProductChanged(
                 __('Tender products changed'),
                 $body,
-                route("projects.management.{$project->stage->value}.show", $project, absolute: false),
+                route("projects.management.{$project->stage->value}.show", ['project' => $project, 'tab' => 'products'], absolute: false),
             ));
         } catch (Throwable $exception) {
             report($exception);

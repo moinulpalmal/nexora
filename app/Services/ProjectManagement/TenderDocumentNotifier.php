@@ -104,7 +104,7 @@ class TenderDocumentNotifier
     {
         $project = $document->project;
 
-        return route("projects.management.{$project->stage->value}.show", $project, absolute: false);
+        return route("projects.management.{$project->stage->value}.show", ['project' => $project, 'tab' => 'documents'], absolute: false);
     }
 
     private function send(User $user, TenderDocumentAssigned|TenderDocumentDeadlineReminder $notification): void

@@ -431,10 +431,11 @@ test('projects.management', function (ProjectStage $stage) {
     $siteEngineer = ProjectMember::factory()->for($project)->create(['employee_id' => $colleagues[0]->id, 'role' => 'Site Engineer']);
     ProjectMember::factory()->for($project)->create(['employee_id' => $colleagues[1]->id, 'role' => 'Quality Inspector']);
 
-    $details = visitForTraining(route("projects.management.{$stage->value}.show", $project, absolute: false), height: 1250)
-        ->assertSee('Open Tender')
+    // The details page is tabbed (owner, 2026-12-24): each picture visits its own
+    // tab, and the Overview is taken last, once there is a checklist and a goods
+    // list for its summary to count.
+    $details = visitForTraining(route("projects.management.{$stage->value}.show", ['project' => $project, 'tab' => 'team'], absolute: false), height: 900)
         ->assertSee('Quality Inspector');
-    captureTrainingShot($details, "{$key}.show", 'overview');
 
     if ($stage->isClosed()) {
         // A closed project's team is read-only, so there is no dialog to show:
@@ -483,7 +484,7 @@ test('projects.management', function (ProjectStage $stage) {
     TenderDocumentFile::factory()->for($licence, 'document')->create(['original_name' => 'trade-licence.png', 'path' => 'tender-documents/sample-licence.png', 'mime' => 'image/png', 'size' => strlen($png)]);
     Storage::disk('local')->put('tender-documents/sample-licence.png', $png);
 
-    $documents = visitForTraining(route("projects.management.{$stage->value}.show", $project, absolute: false), height: 1500)
+    $documents = visitForTraining(route("projects.management.{$stage->value}.show", ['project' => $project, 'tab' => 'documents'], absolute: false), height: 1100)
         ->assertSee('Bank solvency certificate');
     captureTrainingShot($documents, "{$key}.show", 'documents');
 
@@ -519,9 +520,14 @@ test('projects.management', function (ProjectStage $stage) {
         ]);
     }
 
-    $products = visitForTraining(route("projects.management.{$stage->value}.show", $project, absolute: false), height: 1900)
+    $products = visitForTraining(route("projects.management.{$stage->value}.show", ['project' => $project, 'tab' => 'products'], absolute: false), height: 1100)
         ->assertSee('Copper Cable 4 sq mm');
     captureTrainingShot($products, "{$key}.show", 'products');
+
+    $overview = visitForTraining(route("projects.management.{$stage->value}.show", $project, absolute: false), height: 1500)
+        ->assertSee('Open Tender')
+        ->assertSee('Key facts');
+    captureTrainingShot($overview, "{$key}.show", 'overview');
 })->with(ProjectStage::cases());
 
 test('projects.settings.products', function () {
