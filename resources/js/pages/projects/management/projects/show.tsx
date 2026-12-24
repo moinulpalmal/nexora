@@ -371,7 +371,7 @@ export default function ProjectShow({
                             type="button"
                             role="tab"
                             aria-selected={activeTab === tab.key}
-                            className={`tab shrink-0 gap-2 ${activeTab === tab.key ? 'tab-active' : ''}`}
+                            className={`tab shrink-0 gap-2 font-bold ${activeTab === tab.key ? 'tab-active' : ''}`}
                             onClick={() => selectTab(tab.key)}
                             data-test={`project-tab-${tab.key}`}
                         >
