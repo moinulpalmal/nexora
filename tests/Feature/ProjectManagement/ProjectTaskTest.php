@@ -10,10 +10,13 @@ use App\Models\ProjectManagement\Project;
 use App\Models\ProjectManagement\ProjectMember;
 use App\Models\ProjectManagement\ProjectTask;
 use App\Models\ProjectManagement\ProjectTaskComment;
+use App\Models\ProjectManagement\ProjectTaskCommentFile;
 use App\Models\User;
 use App\Services\ProjectManagement\ProjectTaskNotifier;
 use Database\Seeders\Admin\RolePermissionSeeder;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Storage;
 
 /*
 |--------------------------------------------------------------------------
@@ -62,8 +65,8 @@ function taskAudits(Project $project): Collection
 }
 
 beforeEach(function () {
-    // The notifier is being built in another change; a bound fake lets a
-    // report or a review complete without it existing yet.
+    // Who is notified is ProjectTaskNotificationsTest's; here the notifier
+    // only stands in.
     $this->app->instance(ProjectTaskNotifier::class, Mockery::mock(ProjectTaskNotifier::class)->shouldIgnoreMissing());
 
     $this->company = Company::factory()->create();
@@ -177,20 +180,57 @@ test('a task is updated, audited before and after', function () {
         ->and($audit->new_values['task']['name'])->toBe('Lay the slab');
 });
 
-test('moving the deadline later without a reason is refused, and nothing changes', function () {
+test('moving the deadline later without a reason is refused under the reason field, and nothing changes', function () {
     $task = ProjectTask::factory()->for($this->project)->create(['project_member_id' => $this->member->id, 'assignee_employee_id' => $this->member->employee_id, 'deadline' => today()->addDays(5)]);
 
-    $response = $this->actingAs(taskActor($this->company, ['update']))
+    $this->actingAs(taskActor($this->company, ['update']))
         ->put(taskRoute(ProjectStage::Running, 'update', $this->project, $task), [
             'project_member_id' => $this->member->id,
             'name' => $task->name,
             'deadline' => today()->addDays(10)->toDateString(),
-        ]);
+        ])
+        ->assertSessionHasErrors(['extension_reason' => 'Moving the deadline later needs a reason.']);
 
-    assertToast($response, 'warning');
-    $response->assertSessionHas('inertia.flash_data.toast.message', 'Moving the deadline later needs a reason.');
     expect($task->refresh()->deadline->toDateString())->toBe(today()->addDays(5)->toDateString());
 });
+
+test('a deadline the rules refuse is named by its field', function (Closure $deadline, string $message) {
+    $this->project->forceFill(['start_date' => today()->addDays(2), 'end_date' => today()->addDays(30)])->saveQuietly();
+    $task = ProjectTask::factory()->for($this->project)->create(['project_member_id' => $this->member->id, 'assignee_employee_id' => $this->member->employee_id, 'deadline' => today()->addDays(10)]);
+    $payload = ['project_member_id' => $this->member->id, 'name' => 'Lay the slab', 'deadline' => $deadline()];
+
+    $this->actingAs(taskActor($this->company, ['create', 'update']));
+
+    $this->post(taskRoute(ProjectStage::Running, 'store', $this->project), $payload)
+        ->assertSessionHasErrors('deadline');
+    expect(session('errors')->first('deadline'))->toStartWith($message);
+
+    $this->put(taskRoute(ProjectStage::Running, 'update', $this->project, $task), $payload)
+        ->assertSessionHasErrors('deadline');
+
+    expect(ProjectTask::query()->sole()->name)->not->toBe('Lay the slab');
+})->with([
+    'in the past' => [fn () => today()->subDay()->toDateString(), 'The deadline cannot be in the past.'],
+    'before the project starts' => [fn () => today()->addDay()->toDateString(), 'The deadline cannot be before the project\'s start date'],
+    'after the project ends' => [fn () => today()->addDays(40)->toDateString(), 'The deadline cannot be after the project\'s end date'],
+]);
+
+test('a completed task takes no further report, not even from a super admin', function (bool $superAdmin) {
+    $actor = $superAdmin ? superAdmin() : taskActor($this->company, ['report'], $this->member->employee);
+    $actor->forceFill(['selected_company_id' => $this->company->id])->saveQuietly();
+    $task = ProjectTask::factory()->for($this->project)->create(['project_member_id' => $this->member->id, 'assignee_employee_id' => $this->member->employee_id, 'status' => ProjectTaskStatus::Completed]);
+
+    $response = $this->actingAs($actor)
+        ->post(taskRoute(ProjectStage::Running, 'report', $this->project, $task), ['body' => 'Again.']);
+
+    assertToast($response, 'warning');
+    $response->assertSessionHas('inertia.flash_data.toast.message', 'A completed task takes no further report.');
+    expect($task->refresh()->status)->toBe(ProjectTaskStatus::Completed)
+        ->and(ProjectTaskComment::query()->count())->toBe(0);
+
+    $this->get(route('projects.management.running.show', $this->project))
+        ->assertInertia(fn ($page) => $page->where('tasks.0.can_report', false));
+})->with(['the assignee' => [false], 'a super admin' => [true]]);
 
 test('moving the deadline later with a reason keeps it as its own entry in the thread', function () {
     $task = ProjectTask::factory()->for($this->project)->create(['project_member_id' => $this->member->id, 'assignee_employee_id' => $this->member->employee_id, 'deadline' => today()->addDays(5)]);
@@ -293,6 +333,25 @@ test('someone who is neither the assignee nor the manager may not file a report'
 /*
 | Commenting
 */
+
+test('a report and a comment may carry files, kept for the project\'s company', function (string $verb) {
+    Storage::fake('local');
+    $memberUser = taskActor($this->company, ['report'], $this->member->employee);
+    $task = ProjectTask::factory()->for($this->project)->create(['project_member_id' => $this->member->id, 'assignee_employee_id' => $this->member->employee_id]);
+    $route = $verb === 'report'
+        ? taskRoute(ProjectStage::Running, 'report', $this->project, $task)
+        : taskCommentRoute(ProjectStage::Running, 'store', $this->project, $task);
+
+    assertToast($this->actingAs($memberUser)->post($route, [
+        'body' => 'See attached.',
+        'files' => [UploadedFile::fake()->create('proof.pdf', 10, 'application/pdf')],
+    ]), 'success');
+
+    $file = ProjectTaskCommentFile::query()->sole();
+    expect($file->company_id)->toBe($this->company->id)
+        ->and($file->original_name)->toBe('proof.pdf');
+    Storage::disk('local')->assertExists($file->path);
+})->with(['report', 'comment']);
 
 test('an active team member may comment, and the thread is read on the details page', function () {
     $memberUser = taskActor($this->company, [], $this->member->employee);

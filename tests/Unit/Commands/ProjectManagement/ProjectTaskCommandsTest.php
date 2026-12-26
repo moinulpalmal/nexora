@@ -37,9 +37,8 @@ use App\Services\ProjectManagement\ProjectTaskNotifier;
 | (ARCHITECTURE.md §7; owner, 2026-12-26). That the rules are reached over HTTP,
 | and that the project's history gets its `tasks-changed` entries, is
 | `tests/Feature/ProjectManagement/ProjectTaskTest.php`'s job; that the rows
-| really are scoped and counted is the repository test's. `ProjectTaskNotifier`
-| does not exist yet at the time this was written — Mockery mocks a class name
-| whether or not it is defined, so this file does not depend on it landing.
+| really are scoped and counted is the repository test's. Who is notified is
+| `ProjectTaskNotificationsTest`'s, so the notifier here only stands in.
 |
 */
 
@@ -137,7 +136,7 @@ test('a task is created for an active member of an open project', function (Proj
 
     $members = Mockery::mock(ProjectMemberRepository::class);
 
-    $result = (new CreateProjectTaskCommand($tasks, tGuard($members), new AuditRecorder))->handle($project, $member, $data);
+    $result = (new CreateProjectTaskCommand($tasks, tGuard($members), new AuditRecorder, tNotifier()))->handle($project, $member, $data);
 
     expect($result->ok)->toBeTrue();
 })->with([ProjectStage::Upcoming, ProjectStage::Evaluation, ProjectStage::Running, ProjectStage::OnHold]);
@@ -150,7 +149,7 @@ test('no task is created on a closed project, and nothing is written', function 
     $tasks = Mockery::mock(ProjectTaskRepository::class);
     $tasks->shouldNotReceive('create');
 
-    $result = (new CreateProjectTaskCommand($tasks, tGuard(Mockery::mock(ProjectMemberRepository::class)), new AuditRecorder))
+    $result = (new CreateProjectTaskCommand($tasks, tGuard(Mockery::mock(ProjectMemberRepository::class)), new AuditRecorder, tNotifier()))
         ->handle($project, $member, $data);
 
     expect($result->ok)->toBeFalse()
@@ -165,7 +164,7 @@ test('the assignee must be an active member of this project\'s team', function (
     $tasks = Mockery::mock(ProjectTaskRepository::class);
     $tasks->shouldNotReceive('create');
 
-    $result = (new CreateProjectTaskCommand($tasks, tGuard(Mockery::mock(ProjectMemberRepository::class)), new AuditRecorder))
+    $result = (new CreateProjectTaskCommand($tasks, tGuard(Mockery::mock(ProjectMemberRepository::class)), new AuditRecorder, tNotifier()))
         ->handle($project, $inactive, $data);
 
     expect($result->ok)->toBeFalse()
@@ -180,7 +179,7 @@ test('the deadline cannot be in the past', function () {
     $tasks = Mockery::mock(ProjectTaskRepository::class);
     $tasks->shouldNotReceive('create');
 
-    $result = (new CreateProjectTaskCommand($tasks, tGuard(Mockery::mock(ProjectMemberRepository::class)), new AuditRecorder))
+    $result = (new CreateProjectTaskCommand($tasks, tGuard(Mockery::mock(ProjectMemberRepository::class)), new AuditRecorder, tNotifier()))
         ->handle($project, $member, $data);
 
     expect($result->ok)->toBeFalse()
@@ -195,7 +194,7 @@ test('the deadline cannot fall outside the project\'s own dates', function () {
     $tasks = Mockery::mock(ProjectTaskRepository::class);
     $tasks->shouldNotReceive('create');
 
-    $result = (new CreateProjectTaskCommand($tasks, tGuard(Mockery::mock(ProjectMemberRepository::class)), new AuditRecorder))
+    $result = (new CreateProjectTaskCommand($tasks, tGuard(Mockery::mock(ProjectMemberRepository::class)), new AuditRecorder, tNotifier()))
         ->handle($project, $member, $data);
 
     expect($result->ok)->toBeFalse()
@@ -217,7 +216,7 @@ test('moving the deadline later without a reason is refused, and nothing is writ
     $comments = Mockery::mock(ProjectTaskCommentRepository::class);
     $comments->shouldNotReceive('create');
 
-    $result = (new UpdateProjectTaskCommand($tasks, $comments, tGuard(Mockery::mock(ProjectMemberRepository::class)), new AuditRecorder))
+    $result = (new UpdateProjectTaskCommand($tasks, $comments, tGuard(Mockery::mock(ProjectMemberRepository::class)), new AuditRecorder, tNotifier()))
         ->handle($task, $member, $data, null);
 
     expect($result->ok)->toBeFalse()
@@ -235,7 +234,7 @@ test('moving the deadline later with a reason records it as an extension entry i
     $comments = Mockery::mock(ProjectTaskCommentRepository::class);
     $comments->shouldReceive('create')->once()->with($task, ProjectTaskCommentKind::Extension, 'The client asked for more time.');
 
-    $result = (new UpdateProjectTaskCommand($tasks, $comments, tGuard(Mockery::mock(ProjectMemberRepository::class)), new AuditRecorder))
+    $result = (new UpdateProjectTaskCommand($tasks, $comments, tGuard(Mockery::mock(ProjectMemberRepository::class)), new AuditRecorder, tNotifier()))
         ->handle($task, $member, $data, 'The client asked for more time.');
 
     expect($result->ok)->toBeTrue();
@@ -252,7 +251,7 @@ test('moving the deadline earlier needs no reason, and nothing is written to the
     $comments = Mockery::mock(ProjectTaskCommentRepository::class);
     $comments->shouldNotReceive('create');
 
-    $result = (new UpdateProjectTaskCommand($tasks, $comments, tGuard(Mockery::mock(ProjectMemberRepository::class)), new AuditRecorder))
+    $result = (new UpdateProjectTaskCommand($tasks, $comments, tGuard(Mockery::mock(ProjectMemberRepository::class)), new AuditRecorder, tNotifier()))
         ->handle($task, $member, $data, null);
 
     expect($result->ok)->toBeTrue();
@@ -267,7 +266,7 @@ test('a closed project\'s task cannot be updated', function (ProjectStage $close
     $tasks = Mockery::mock(ProjectTaskRepository::class);
     $tasks->shouldNotReceive('update');
 
-    $result = (new UpdateProjectTaskCommand($tasks, Mockery::mock(ProjectTaskCommentRepository::class), tGuard(Mockery::mock(ProjectMemberRepository::class)), new AuditRecorder))
+    $result = (new UpdateProjectTaskCommand($tasks, Mockery::mock(ProjectTaskCommentRepository::class), tGuard(Mockery::mock(ProjectMemberRepository::class)), new AuditRecorder, tNotifier()))
         ->handle($task, $member, $data, null);
 
     expect($result->ok)->toBeFalse();

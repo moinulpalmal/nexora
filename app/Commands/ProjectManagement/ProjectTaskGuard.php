@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Commands\ProjectManagement;
 
 use App\Data\ProjectManagement\ProjectTaskData;
+use App\Enums\ProjectManagement\ProjectTaskStatus;
 use App\Models\Admin\Role;
 use App\Models\ProjectManagement\Project;
 use App\Models\ProjectManagement\ProjectMember;
@@ -74,9 +75,17 @@ class ProjectTaskGuard
      * manager may act for someone else, because work reported verbally still
      * has to reach the thread. Reviewing (accepting or returning) is not
      * blocked by this: the manager may accept a report they filed themselves.
+     *
+     * **A completed task takes no further report** (owner, 2026-12-26): a new
+     * one would send accepted work back to `submitted`. This part binds a
+     * super admin too.
      */
     public function reportBlocker(Project $project, ProjectTask $task, ?User $actor): ?string
     {
+        if ($task->status === ProjectTaskStatus::Completed) {
+            return __('A completed task takes no further report.');
+        }
+
         if ($actor?->hasRole(Role::SUPER_ADMIN)) {
             return null;
         }
@@ -109,33 +118,46 @@ class ProjectTaskGuard
         return __('Only the project manager can review this task.');
     }
 
-    /**
-     * What a form request also checks, held here because a task may be
-     * written without a form: the assignee is an **active** member of this
-     * project's team, the deadline is not in the past, and — when the
-     * project names dates — not outside them. Moving the deadline **later**
-     * is an extension and needs a reason; moving it earlier, or leaving it,
-     * is an ordinary edit.
-     */
     public function dataBlocker(Project $project, ProjectMember $member, ProjectTaskData $data, ?string $previousDeadline, ?string $extensionReason): ?string
     {
         if ((int) $member->project_id !== (int) $project->id || ! $member->isActive()) {
             return __('Choose an active member of this project\'s team.');
         }
 
-        if ($data->deadline < today()->toDateString()) {
+        return $this->deadlineBlocker($project, $data->deadline)
+            ?? $this->extensionBlocker($previousDeadline, $data->deadline, $extensionReason);
+    }
+
+    /**
+     * A deadline is not in the past and, when the project names dates, not
+     * outside them. The task's form requests ask this too, so the refusal is
+     * shown under the field and the dialog keeps what was typed.
+     */
+    public function deadlineBlocker(Project $project, string $deadline): ?string
+    {
+        if ($deadline < today()->toDateString()) {
             return __('The deadline cannot be in the past.');
         }
 
-        if ($project->start_date !== null && $data->deadline < $project->start_date->toDateString()) {
+        if ($project->start_date !== null && $deadline < $project->start_date->toDateString()) {
             return __('The deadline cannot be before the project\'s start date (:date).', ['date' => $project->start_date->format('Y-m-d')]);
         }
 
-        if ($project->end_date !== null && $data->deadline > $project->end_date->toDateString()) {
+        if ($project->end_date !== null && $deadline > $project->end_date->toDateString()) {
             return __('The deadline cannot be after the project\'s end date (:date).', ['date' => $project->end_date->format('Y-m-d')]);
         }
 
-        if ($previousDeadline !== null && $data->deadline > $previousDeadline && ($extensionReason === null || trim($extensionReason) === '')) {
+        return null;
+    }
+
+    /**
+     * Moving a deadline **later** is an extension and needs a reason; moving it
+     * earlier, or leaving it, is an ordinary edit. A new task has no previous
+     * deadline.
+     */
+    public function extensionBlocker(?string $previousDeadline, string $deadline, ?string $reason): ?string
+    {
+        if ($previousDeadline !== null && $deadline > $previousDeadline && ($reason === null || trim($reason) === '')) {
             return __('Moving the deadline later needs a reason.');
         }
 

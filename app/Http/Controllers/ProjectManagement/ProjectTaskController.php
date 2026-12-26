@@ -39,12 +39,12 @@ class ProjectTaskController extends Controller
 
     public function store(ProjectTaskStoreRequest $request, Project $project, CreateProjectTaskCommand $create): RedirectResponse
     {
-        return $this->respond($create->handle($project, $request->member(), $request->toData()), __('Task created.'));
+        return $this->respond($create->handle($project, $request->member(), $request->toData(), $request->user()), __('Task created.'));
     }
 
     public function update(ProjectTaskUpdateRequest $request, Project $project, ProjectTask $task, UpdateProjectTaskCommand $update): RedirectResponse
     {
-        return $this->respond($update->handle($task, $request->member(), $request->toData(), $request->extensionReason()), __('Task updated.'));
+        return $this->respond($update->handle($task, $request->member(), $request->toData(), $request->extensionReason(), $request->user()), __('Task updated.'));
     }
 
     public function destroy(Project $project, ProjectTask $task, DeleteProjectTaskCommand $delete): RedirectResponse

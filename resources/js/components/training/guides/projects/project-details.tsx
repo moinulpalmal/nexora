@@ -252,6 +252,9 @@ export default function ProjectDetailsGuide() {
                                 they carry open tasks or are responsible for a
                                 tender document, you are asked who takes those
                                 over — another active member of the same team.
+                                They are told through the bell about each task
+                                they take over, and, while the project is
+                                Upcoming, about each tender document.
                             </>
                         }
                         bn={
@@ -265,7 +268,8 @@ export default function ProjectDetailsGuide() {
                                 কাছে চলমান টাস্ক থাকলে বা তিনি কোনো টেন্ডার
                                 ডকুমেন্টের দায়িত্বে থাকলে, সেই টিমেরই আরেকজন
                                 সক্রিয় সদস্যকে বেছে নিতে বলা হয়, যিনি তা গ্রহণ
-                                করবেন।
+                                করবেন। যে টাস্কগুলো তিনি গ্রহণ করেন, তার প্রতিটি
+                                সম্পর্কে তাঁকে বেল আইকনে জানানো হয়।
                             </>
                         }
                     >
@@ -451,23 +455,25 @@ export default function ProjectDetailsGuide() {
                                 work on the <Ui>Tasks</Ui> tab: press{' '}
                                 <Ui>Add task</Ui>, choose an active team member,
                                 a name, a deadline and optionally a description
-                                and remarks. The assignee files a report —
-                                words, files, or both — with <Ui>Report</Ui>,
-                                which the project manager then <Ui>Accept</Ui>s
-                                or <Ui>Return</Ui>s with a reason; a returned
-                                task is reported again. The manager may also
-                                file a report on the assignee's behalf. Moving a
-                                task's deadline <strong>later</strong> asks for
-                                a reason, kept in the thread; moving it earlier
-                                does not. Anyone on the team may add a plain
-                                comment to a task's thread, with files of its
-                                own; only its author or the manager may delete a
-                                comment, and every deletion stays in the
-                                project's History. A stage cannot move forward
-                                while an earlier phase still has open tasks —
-                                complete, reassign or delete them first, or move
-                                the project back, to On Hold, or to Cancelled
-                                instead.
+                                and remarks. The assignee is told through the
+                                bell when a task is given to them, and files a
+                                report — words, files, or both — with{' '}
+                                <Ui>Report</Ui>, which the project manager then{' '}
+                                <Ui>Accept</Ui>s or <Ui>Return</Ui>s with a
+                                reason; a returned task is reported again, and a
+                                completed one takes no further report. The
+                                manager may also file a report on the assignee's
+                                behalf. Moving a task's deadline{' '}
+                                <strong>later</strong> asks for a reason, kept
+                                in the thread; moving it earlier does not.
+                                Anyone on the team may add a plain comment to a
+                                task's thread, with files of its own; only its
+                                author or the manager may delete a comment, and
+                                every deletion stays in the project's History. A
+                                stage cannot move forward while an earlier phase
+                                still has open tasks — complete, reassign or
+                                delete them first, or move the project back, to
+                                On Hold, or to Cancelled instead.
                             </>
                         }
                         bn={
@@ -476,11 +482,13 @@ export default function ProjectDetailsGuide() {
                                 <Ui>Tasks</Ui> ট্যাবে কাজ বরাদ্দ করুন:{' '}
                                 <Ui>Add task</Ui> চেপে একজন সক্রিয় টিম সদস্য,
                                 একটি নাম, শেষ তারিখ এবং চাইলে একটি বিবরণ ও
-                                মন্তব্য দিন। দায়িত্বপ্রাপ্ত ব্যক্তি{' '}
+                                মন্তব্য দিন। কাউকে টাস্ক দেওয়া হলে তাঁকে বেল
+                                আইকনে জানানো হয়। দায়িত্বপ্রাপ্ত ব্যক্তি{' '}
                                 <Ui>Report</Ui> দিয়ে লেখা, ফাইল বা দুটোই জমা
                                 দেন, যা প্রকল্প ম্যানেজার <Ui>Accept</Ui> করেন
                                 বা কারণসহ <Ui>Return</Ui> করেন; ফেরত আসা টাস্ক
-                                আবার রিপোর্ট করতে হয়। ম্যানেজার চাইলে
+                                আবার রিপোর্ট করতে হয়, আর সম্পন্ন টাস্কে নতুন
+                                রিপোর্ট নেওয়া হয় না। ম্যানেজার চাইলে
                                 দায়িত্বপ্রাপ্ত ব্যক্তির পক্ষেও রিপোর্ট জমা দিতে
                                 পারেন। টাস্কের শেষ তারিখ <strong>পরে</strong>{' '}
                                 নিলে কারণ লাগে, যা থ্রেডে থেকে যায়; আগে আনলে

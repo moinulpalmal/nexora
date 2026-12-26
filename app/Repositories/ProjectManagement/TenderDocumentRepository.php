@@ -46,8 +46,10 @@ interface TenderDocumentRepository
      * Move every document responsible for `$fromMemberId` to `$toMemberId`
      * (owner, 2026-12-26), part of deactivating a member whose tasks and
      * tender-document responsibilities transfer in the same act.
+     *
+     * @return Collection<int, TenderDocument> the documents moved
      */
-    public function reassignResponsibility(int $fromMemberId, int $toMemberId): void;
+    public function reassignResponsibility(int $fromMemberId, int $toMemberId): Collection;
 
     /**
      * The documents a reminder is due for: no file yet, on a project that is

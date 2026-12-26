@@ -32,7 +32,7 @@
 | `hover-card` | the permission help cards |
 | `sidebar` | the app sidebar (collapsible to icons; **resizable**, 12–24rem — see [The sidebar](#the-sidebar)) |
 | `sonner` | toasts in daisyUI colours |
-| `document-viewer` | the application's file viewer (owner, 2026-12-23): a large modal over `dialog` showing one file of a list — `files: {id, name, mime, viewUrl \| null, downloadUrl}[]`, `openId`, `onClose` — with Previous / Next and Download. An image is fitted and can be zoomed and rotated; a PDF is the browser's own reader in a sandboxed `<iframe>` (no dependency); anything with a `null` `viewUrl` (a DOCX) shows "Preview not available" and a download button. General on purpose: the first user is Project Details → Tender documents ([`projects.md`](projects.md#tender-documents--built)) |
+| `document-viewer` | the application's file viewer (owner, 2026-12-23): a large modal over `dialog` showing one file of a list — `files: {id, name, mime, viewUrl \| null, downloadUrl}[]`, `openId`, `onClose` — with Previous / Next and Download. An image is fitted and can be zoomed and rotated; a PDF is the browser's own reader in an `<iframe>` (no dependency) that carries **no `sandbox` attribute**, because Chrome will not start its PDF reader in a sandboxed frame — the file response's own CSP and `nosniff` are what stop it running anything; anything with a `null` `viewUrl` (a DOCX) shows "Preview not available" and a download button. General on purpose: the first user is Project Details → Tender documents ([`projects.md`](projects.md#tender-documents--built)) |
 
 ## 3. Shared — `components/shared/`
 

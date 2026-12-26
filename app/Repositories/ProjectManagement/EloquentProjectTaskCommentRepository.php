@@ -7,6 +7,7 @@ namespace App\Repositories\ProjectManagement;
 use App\Enums\ProjectManagement\ProjectTaskCommentKind;
 use App\Models\ProjectManagement\ProjectTask;
 use App\Models\ProjectManagement\ProjectTaskComment;
+use App\Models\ProjectManagement\ProjectTaskCommentFile;
 
 /**
  * The project_task_comments table over Eloquent.
@@ -35,12 +36,15 @@ class EloquentProjectTaskCommentRepository implements ProjectTaskCommentReposito
 
     public function attachFile(ProjectTaskComment $comment, string $originalName, string $path, string $mime, int $size): void
     {
-        $comment->files()->create([
-            'company_id' => $comment->company_id,
-            'original_name' => $originalName,
-            'path' => $path,
-            'mime' => $mime,
-            'size' => $size,
-        ]);
+        // Assigned one by one: nothing on the file is mass-assignable, as on
+        // a tender document's file.
+        $file = new ProjectTaskCommentFile;
+        $file->project_task_comment_id = $comment->id;
+        $file->company_id = $comment->company_id;
+        $file->original_name = $originalName;
+        $file->path = $path;
+        $file->mime = $mime;
+        $file->size = $size;
+        $file->save();
     }
 }

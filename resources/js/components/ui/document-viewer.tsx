@@ -161,9 +161,9 @@ function Stage({ file }: { file: ViewerFile }) {
             <iframe
                 src={file.viewUrl}
                 title={file.name}
-                // The response carries its own sandbox and CSP; this keeps a
-                // frame from navigating the page or running anything either.
-                sandbox="allow-same-origin"
+                // No `sandbox` attribute: Chrome will not start its PDF
+                // reader in a sandboxed frame. The response's own CSP and
+                // `nosniff` are what keep the file from running anything.
                 className="size-full rounded-box border border-base-300 bg-base-200"
                 data-test="viewer-pdf"
             />

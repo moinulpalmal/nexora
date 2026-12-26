@@ -154,9 +154,10 @@ test('reassigning open tasks moves the live assignment and the durable record, b
     $open = ProjectTask::factory()->for($project)->create(['project_member_id' => $member->id, 'assignee_employee_id' => $member->employee_id, 'status' => ProjectTaskStatus::Pending]);
     $completed = ProjectTask::factory()->for($project)->create(['project_member_id' => $member->id, 'assignee_employee_id' => $member->employee_id, 'status' => ProjectTaskStatus::Completed]);
 
-    $this->tasks->reassignOpen($member->id, $successor);
+    $moved = $this->tasks->reassignOpen($member->id, $successor);
 
-    expect($open->refresh()->project_member_id)->toBe($successor->id)
+    expect($moved->pluck('id')->all())->toBe([$open->id])
+        ->and($open->refresh()->project_member_id)->toBe($successor->id)
         ->and($open->assignee_employee_id)->toBe($successor->employee_id)
         ->and($completed->refresh()->project_member_id)->toBe($member->id);
 });

@@ -10,9 +10,11 @@ use App\Enums\Admin\AuditEvent;
 use App\Enums\ProjectManagement\ProjectTaskCommentKind;
 use App\Models\ProjectManagement\ProjectMember;
 use App\Models\ProjectManagement\ProjectTask;
+use App\Models\User;
 use App\Repositories\ProjectManagement\ProjectTaskCommentRepository;
 use App\Repositories\ProjectManagement\ProjectTaskRepository;
 use App\Services\Admin\AuditRecorder;
+use App\Services\ProjectManagement\ProjectTaskNotifier;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -21,6 +23,7 @@ use Illuminate\Support\Facades\DB;
  * Saving nothing new records nothing; the project's history keeps before and
  * after. **Moving the deadline later is an extension**: the reason is kept as
  * its own entry in the task's thread, in the same transaction as the write.
+ * A new assignee is told once it is saved (ARCHITECTURE.md §9.7).
  */
 class UpdateProjectTaskCommand
 {
@@ -29,9 +32,10 @@ class UpdateProjectTaskCommand
         private readonly ProjectTaskCommentRepository $comments,
         private readonly ProjectTaskGuard $guard,
         private readonly AuditRecorder $audits,
+        private readonly ProjectTaskNotifier $notifier,
     ) {}
 
-    public function handle(ProjectTask $task, ProjectMember $member, ProjectTaskData $data, ?string $extensionReason): CommandResult
+    public function handle(ProjectTask $task, ProjectMember $member, ProjectTaskData $data, ?string $extensionReason, ?User $actor = null): CommandResult
     {
         $project = $task->project;
         $previousDeadline = $task->deadline->toDateString();
@@ -41,6 +45,8 @@ class UpdateProjectTaskCommand
         if ($blocker !== null) {
             return CommandResult::refused($blocker);
         }
+
+        $reassigned = (int) $task->project_member_id !== (int) $member->id;
 
         DB::transaction(function () use ($project, $task, $member, $data, $previousDeadline, $extensionReason): void {
             $task->loadMissing('assignee');
@@ -59,6 +65,10 @@ class UpdateProjectTaskCommand
                 $this->comments->create($task, ProjectTaskCommentKind::Extension, $extensionReason);
             }
         });
+
+        if ($reassigned) {
+            $this->notifier->assigned($task->setRelation('member', $member), $actor);
+        }
 
         return CommandResult::ok($task);
     }

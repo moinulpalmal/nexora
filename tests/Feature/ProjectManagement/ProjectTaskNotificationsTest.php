@@ -1,16 +1,19 @@
 <?php
 
 use App\Console\Commands\SendProjectTaskReminders;
+use App\Enums\ProjectManagement\ProjectStage;
 use App\Enums\ProjectManagement\ProjectTaskStatus;
 use App\Models\Admin\Company;
 use App\Models\ProjectManagement\Project;
 use App\Models\ProjectManagement\ProjectMember;
 use App\Models\ProjectManagement\ProjectTask;
+use App\Models\ProjectManagement\TenderDocument;
 use App\Models\User;
 use App\Notifications\ProjectManagement\ProjectTaskAssigned;
 use App\Notifications\ProjectManagement\ProjectTaskDeadlineReminder;
 use App\Notifications\ProjectManagement\ProjectTaskReviewed;
 use App\Notifications\ProjectManagement\ProjectTaskSubmitted;
+use App\Notifications\ProjectManagement\TenderDocumentAssigned;
 use App\Services\ProjectManagement\ProjectTaskNotifier;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Notification;
@@ -67,6 +70,103 @@ test('the assignee is told of an assignment, but not the one who made it', funct
     Notification::assertSentTo($memberUser, ProjectTaskAssigned::class);
     Notification::assertCount(1);
 });
+
+/**
+ * A signed-in user working in the project's company with the given
+ * permissions, to drive the writes that should notify.
+ */
+function ptActor(Project $project, string ...$permissions): User
+{
+    $user = userWithPermissions('projects.management.projects.view', ...$permissions);
+    $user->companies()->attach($project->company_id);
+    $user->forceFill(['selected_company_id' => $project->company_id])->saveQuietly();
+
+    return $user;
+}
+
+/**
+ * A second team member of the project with an active account.
+ *
+ * @return array{0: ProjectMember, 1: User}
+ */
+function ptColleague(Project $project): array
+{
+    $member = ProjectMember::factory()->for($project)->create();
+    $user = User::factory()->create();
+    $member->employee->forceFill(['user_id' => $user->id])->saveQuietly();
+
+    return [$member, $user];
+}
+
+test('adding a task through the page tells its assignee', function () {
+    Notification::fake();
+    ['project' => $project, 'member' => $member, 'memberUser' => $memberUser] = ptSetup();
+    $actor = ptActor($project, 'projects.management.tasks.create');
+
+    assertToast($this->actingAs($actor)->post(route("projects.management.{$project->stage->value}.tasks.store", $project), [
+        'project_member_id' => $member->id,
+        'name' => 'Order the steel',
+        'deadline' => today()->addDays(5)->toDateString(),
+    ]), 'success');
+
+    Notification::assertSentTo($memberUser, ProjectTaskAssigned::class);
+    Notification::assertCount(1);
+});
+
+test('a task tells a new assignee, and nobody when the assignee stays', function () {
+    Notification::fake();
+    ['project' => $project, 'member' => $member, 'task' => $task] = ptSetup(['deadline' => today()->addDays(5)]);
+    [$colleague, $colleagueUser] = ptColleague($project);
+    $this->actingAs(ptActor($project, 'projects.management.tasks.update'));
+    $url = route("projects.management.{$project->stage->value}.tasks.update", [$project, $task]);
+    $payload = ['name' => 'Renamed', 'deadline' => today()->addDays(5)->toDateString()];
+
+    assertToast($this->put($url, [...$payload, 'project_member_id' => $member->id]), 'success');
+    Notification::assertNothingSent();
+
+    assertToast($this->put($url, [...$payload, 'project_member_id' => $colleague->id]), 'success');
+    Notification::assertSentTo($colleagueUser, ProjectTaskAssigned::class);
+    Notification::assertCount(1);
+});
+
+test('deactivating a member tells the successor of each open task handed over', function () {
+    Notification::fake();
+    ['project' => $project, 'member' => $member] = ptSetup();
+    [$successor, $successorUser] = ptColleague($project);
+    ProjectTask::factory()->for($project)->create([
+        'project_member_id' => $member->id,
+        'assignee_employee_id' => $member->employee_id,
+    ])->delete();
+
+    assertToast($this->actingAs(ptActor($project, 'projects.management.members.deactivate'))
+        ->patch(route("projects.management.{$project->stage->value}.members.deactivate", [$project, $member]), [
+            'successor_member_id' => $successor->id,
+        ]), 'success');
+
+    // One open task and one deleted one moved; only the open one is news.
+    Notification::assertSentToTimes($successorUser, ProjectTaskAssigned::class, 1);
+    Notification::assertCount(1);
+});
+
+test('deactivating a member tells the successor of a tender document only while the project is Upcoming', function (ProjectStage $stage, int $notices) {
+    Notification::fake();
+    ['project' => $project, 'member' => $member] = ptSetup();
+    $project->forceFill(['stage' => $stage])->saveQuietly();
+    [$successor, $successorUser] = ptColleague($project);
+    TenderDocument::factory()->for($project)->create(['project_member_id' => $member->id]);
+    // The task from the setup is finished, so only the document moves.
+    ProjectTask::query()->update(['status' => ProjectTaskStatus::Completed]);
+
+    assertToast($this->actingAs(ptActor($project, 'projects.management.members.deactivate'))
+        ->patch(route("projects.management.{$stage->value}.members.deactivate", [$project, $member]), [
+            'successor_member_id' => $successor->id,
+        ]), 'success');
+
+    Notification::assertSentToTimes($successorUser, TenderDocumentAssigned::class, $notices);
+})->with([
+    'upcoming' => [ProjectStage::Upcoming, 1],
+    'running' => [ProjectStage::Running, 0],
+]);
 
 test('the assignee is not told when they made the change themselves', function () {
     Notification::fake();

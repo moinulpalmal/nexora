@@ -298,7 +298,7 @@ sidebar link and no guide of its own — [`projects/project-details`](#project-d
   - **Deactivate** (`projects.management.members.deactivate`) is refused outright while the member carries
     an **open task** or is **responsible for a tender document**: a successor — another **active** member of
     the same team — must be named, and both the open tasks and the responsibility transfer to them in the
-    same write (*"Choose who takes over 3 open tasks and 1 tender document."*; *"Add another active member
+    same write, and the successor is told through the bell of each open task handed over — and, while the project is Upcoming, of each tender document, as the manager is too (*"Choose who takes over 3 open tasks and 1 tender document."*; *"Add another active member
     to the team before deactivating this one."* when nobody else is active). With nothing to transfer, no
     successor is asked for.
   - **Activate** (`projects.management.members.activate`) brings a deactivated member back; nothing from
@@ -529,11 +529,15 @@ tender products. It has no screen of its own — it is the *Tasks* tab of
 - **The deadline** cannot be in the past, and — when the project names a start or end date — not outside
   them; `UpdateProjectCommand` carries the mirror rule, so a project's own dates can never be saved in a
   way that strands a task's deadline. Moving a deadline **earlier** is an ordinary edit; moving it
-  **later** is an *extension* and needs a reason, kept in the thread.
+  **later** is an *extension* and needs a reason, kept in the thread. Both task form requests ask
+  `ProjectTaskGuard::deadlineBlocker()`, so a refused deadline is shown under its field and the dialog
+  keeps what was typed.
 - **The lifecycle**: `pending` → the assignee files a **report** — words, files, or both — with
   `…tasks.report`, becoming `submitted`; the **project manager alone** (`ProjectTaskGuard::reviewBlocker()`)
   reviews it with `…tasks.review`, accepting (`completed` — the only status that clears the stage gate
-  below) or returning it with a required reason (`returned`, reported again). **The manager may file a
+  below) or returning it with a required reason (`returned`, reported again). **A completed task takes
+  no further report** (owner, 2026-12-26) — not from anyone, a super admin included — so accepted work
+  cannot drift back to `submitted`. **The manager may file a
   report on the assignee's behalf** (work reported verbally still has to reach the thread), and may then
   accept their own submission — there is no second approver, unlike the approvals pattern of
   [ARCHITECTURE §9.11](../ARCHITECTURE.md#911-approvals-planned); both acts are named under the manager in
@@ -572,7 +576,8 @@ tender products. It has no screen of its own — it is the *Tasks* tab of
   names the task, who wrote it and the text, because erasing part of an otherwise-unaudited record is the
   one act that has to be traceable.
 - **Notifications** (the bell; best effort, [ARCHITECTURE §9.7](../ARCHITECTURE.md#97-notifications--broadcasting)):
-  the assignee when assigned or reassigned, the manager when a report is submitted, the assignee when it
+  the assignee when assigned or reassigned (a successor taking over a deactivated member's open tasks
+  included), the manager when a report is submitted, the assignee when it
   is reviewed — each skipping the actor themselves, each only through an employee with an **active**
   sign-in account — and a **daily reminder** to the assignee *and* the manager while a task is not
   `completed`: three days before its deadline, on the day, then every day overdue

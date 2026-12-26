@@ -48,7 +48,7 @@ class ProjectMemberController extends Controller
         $successorId = $request->successorId();
         $successor = $successorId !== null ? ProjectMember::query()->find($successorId) : null;
 
-        return $this->respond($deactivate->handle($member, $successor), __('Member deactivated.'));
+        return $this->respond($deactivate->handle($member, $successor, $request->user()), __('Member deactivated.'));
     }
 
     public function activate(Project $project, ProjectMember $member, ActivateProjectMemberCommand $activate): RedirectResponse

@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\ProjectManagement;
 
+use App\Commands\ProjectManagement\ProjectTaskGuard;
 use App\Data\ProjectManagement\ProjectTaskData;
 use App\Enums\RecordStatus;
 use App\Models\ProjectManagement\Project;
 use App\Models\ProjectManagement\ProjectMember;
+use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -25,7 +27,7 @@ class ProjectTaskStoreRequest extends FormRequest
     /**
      * @return array<string, ValidationRule|array<mixed>|string>
      */
-    public function rules(): array
+    public function rules(ProjectTaskGuard $guard): array
     {
         $project = $this->route('project');
 
@@ -34,13 +36,21 @@ class ProjectTaskStoreRequest extends FormRequest
             'name' => ['required', 'string', 'max:150'],
             'description' => ['nullable', 'string', 'max:2000'],
             'remarks' => ['nullable', 'string', 'max:2000'],
-            'deadline' => ['required', 'date_format:Y-m-d'],
+            'deadline' => ['bail', 'required', 'date_format:Y-m-d'],
         ];
 
         if ($project instanceof Project) {
             $rules['project_member_id'][] = Rule::exists('project_members', 'id')
                 ->where('project_id', $project->id)
                 ->where('status', RecordStatus::Active->value);
+
+            $rules['deadline'][] = function (string $attribute, mixed $value, Closure $fail) use ($guard, $project): void {
+                $blocker = $guard->deadlineBlocker($project, (string) $value);
+
+                if ($blocker !== null) {
+                    $fail($blocker);
+                }
+            };
         }
 
         return $rules;

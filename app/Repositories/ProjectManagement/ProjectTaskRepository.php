@@ -78,8 +78,10 @@ interface ProjectTaskRepository
      * assignment and the durable employee record (owner, 2026-12-26) — part of
      * deactivating a member whose unfinished work transfers in the same act.
      * A completed task is never moved: its author is permanent.
+     *
+     * @return Collection<int, ProjectTask> the tasks moved, deleted ones included
      */
-    public function reassignOpen(int $fromMemberId, ProjectMember $toMember): void;
+    public function reassignOpen(int $fromMemberId, ProjectMember $toMember): Collection;
 
     /**
      * The tasks a reminder is due for: still open (not completed), not

@@ -435,7 +435,8 @@ onto the row at write time, so a completed task still names who did it after its
 **The lifecycle**: `pending` → the assignee (or, on their behalf, the project manager) files a **report** —
 words, files, or both, on the private disk `ProjectFileStorage` already serves tender documents from
 (renamed, §3) — → `submitted` → the **manager alone** reviews it, accepting (`completed`, the only status
-that clears the stage gate below) or returning it with a reason (`returned`, reported again). **Its
+that clears the stage gate below) or returning it with a reason (`returned`, reported again). **A completed
+task takes no further report** (owner, 2026-12-26). **Its
 thread** holds the report, a return's reason, a deadline **extension**'s reason (required only when a new
 deadline is **later** than the old one — moving it earlier is an ordinary edit) and ordinary comments from
 the manager or any **active** team member; a comment, and only a comment, may be deleted by its author or

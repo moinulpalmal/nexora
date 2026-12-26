@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\ProjectManagement;
 
+use App\Commands\ProjectManagement\ProjectTaskGuard;
 use App\Data\ProjectManagement\ProjectTaskData;
 use App\Enums\RecordStatus;
 use App\Models\ProjectManagement\Project;
 use App\Models\ProjectManagement\ProjectMember;
+use App\Models\ProjectManagement\ProjectTask;
+use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -17,25 +20,26 @@ use Illuminate\Validation\Rule;
  * 2026-12-26), under the rules of {@see ProjectTaskStoreRequest}.
  *
  * **Whether an `extension_reason` is required is the guard's to decide**
- * ({@see ProjectTaskGuard::dataBlocker()}), because it depends on comparing
- * the posted deadline against the task's *current* one — this form only
- * carries the value along.
+ * ({@see ProjectTaskGuard::extensionBlocker()}), by comparing the posted
+ * deadline with the task's *current* one. The deadline rules are asked of the
+ * guard too, so a refusal lands under its field.
  */
 class ProjectTaskUpdateRequest extends FormRequest
 {
     /**
      * @return array<string, ValidationRule|array<mixed>|string>
      */
-    public function rules(): array
+    public function rules(ProjectTaskGuard $guard): array
     {
         $project = $this->route('project');
+        $task = $this->route('task');
 
         $rules = [
             'project_member_id' => ['required', 'integer'],
             'name' => ['required', 'string', 'max:150'],
             'description' => ['nullable', 'string', 'max:2000'],
             'remarks' => ['nullable', 'string', 'max:2000'],
-            'deadline' => ['required', 'date_format:Y-m-d'],
+            'deadline' => ['bail', 'required', 'date_format:Y-m-d'],
             'extension_reason' => ['nullable', 'string', 'max:1000'],
         ];
 
@@ -43,6 +47,22 @@ class ProjectTaskUpdateRequest extends FormRequest
             $rules['project_member_id'][] = Rule::exists('project_members', 'id')
                 ->where('project_id', $project->id)
                 ->where('status', RecordStatus::Active->value);
+
+            $rules['deadline'][] = function (string $attribute, mixed $value, Closure $fail) use ($guard, $project): void {
+                $blocker = $guard->deadlineBlocker($project, (string) $value);
+
+                if ($blocker !== null) {
+                    $fail($blocker);
+                }
+            };
+        }
+
+        if ($task instanceof ProjectTask) {
+            $rules['extension_reason'][] = Rule::requiredIf(fn (): bool => $guard->extensionBlocker(
+                $task->deadline->toDateString(),
+                (string) $this->input('deadline'),
+                null,
+            ) !== null);
         }
 
         return $rules;
@@ -58,6 +78,7 @@ class ProjectTaskUpdateRequest extends FormRequest
             'project_member_id.exists' => __('Choose an active member of this project\'s team.'),
             'name.required' => __('Enter the name of the task.'),
             'deadline.required' => __('Choose the deadline.'),
+            'extension_reason.required' => __('Moving the deadline later needs a reason.'),
         ];
     }
 

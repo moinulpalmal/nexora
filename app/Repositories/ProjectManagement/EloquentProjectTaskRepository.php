@@ -109,9 +109,9 @@ class EloquentProjectTaskRepository implements ProjectTaskRepository
             ->count();
     }
 
-    public function reassignOpen(int $fromMemberId, ProjectMember $toMember): void
+    public function reassignOpen(int $fromMemberId, ProjectMember $toMember): Collection
     {
-        ProjectTask::withoutGlobalScopes()
+        return ProjectTask::withoutGlobalScopes()
             ->where('project_member_id', $fromMemberId)
             ->where('status', '!=', ProjectTaskStatus::Completed->value)
             ->get()

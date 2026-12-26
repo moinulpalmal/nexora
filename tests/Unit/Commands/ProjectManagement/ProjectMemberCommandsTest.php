@@ -15,6 +15,8 @@ use App\Repositories\ProjectManagement\ProjectMemberRepository;
 use App\Repositories\ProjectManagement\ProjectTaskRepository;
 use App\Repositories\ProjectManagement\TenderDocumentRepository;
 use App\Services\Admin\AuditRecorder;
+use App\Services\ProjectManagement\ProjectTaskNotifier;
+use App\Services\ProjectManagement\TenderDocumentNotifier;
 
 /*
 |--------------------------------------------------------------------------
@@ -30,9 +32,19 @@ use App\Services\Admin\AuditRecorder;
 |
 */
 
+function deactivationNotifier(): ProjectTaskNotifier
+{
+    return Mockery::mock(ProjectTaskNotifier::class)->shouldIgnoreMissing();
+}
+
 /**
  * An unsaved project standing in for a row, managed by employee 1.
  */
+function deactivationDocumentNotifier(): TenderDocumentNotifier
+{
+    return Mockery::mock(TenderDocumentNotifier::class)->shouldIgnoreMissing();
+}
+
 function teamProject(ProjectStage $stage = ProjectStage::Running): Project
 {
     return (new Project)->forceFill(['id' => 1, 'company_id' => 1, 'stage' => $stage, 'manager_employee_id' => 1]);
@@ -133,7 +145,7 @@ test('a closed project\'s team is not changed, deactivated or activated', functi
     $members->shouldNotReceive('activate');
 
     $update = (new UpdateProjectMemberCommand($members, teamGuard($members), new AuditRecorder))->handle($member, 'Lead');
-    $deactivate = (new DeactivateProjectMemberCommand($members, teamGuard($members), Mockery::mock(ProjectTaskRepository::class), Mockery::mock(TenderDocumentRepository::class), new AuditRecorder))->handle($member, null);
+    $deactivate = (new DeactivateProjectMemberCommand($members, teamGuard($members), Mockery::mock(ProjectTaskRepository::class), Mockery::mock(TenderDocumentRepository::class), new AuditRecorder, deactivationNotifier(), deactivationDocumentNotifier()))->handle($member, null);
     $activate = (new ActivateProjectMemberCommand($members, teamGuard($members), new AuditRecorder))->handle($member);
 
     expect($update->ok)->toBeFalse()
@@ -153,7 +165,7 @@ test('a member with no open work is deactivated without a successor', function (
     $documents = Mockery::mock(TenderDocumentRepository::class);
     $documents->shouldReceive('countForMember')->with(5)->andReturn(0);
 
-    $result = (new DeactivateProjectMemberCommand($members, teamGuard($members), $tasks, $documents, new AuditRecorder))->handle($member, null);
+    $result = (new DeactivateProjectMemberCommand($members, teamGuard($members), $tasks, $documents, new AuditRecorder, deactivationNotifier(), deactivationDocumentNotifier()))->handle($member, null);
 
     expect($result->ok)->toBeTrue();
 });
@@ -174,7 +186,7 @@ test('deactivating a member with open work is refused without a successor, namin
     $documents->shouldReceive('countForMember')->with(5)->andReturn($responsibleFor);
     $documents->shouldNotReceive('reassignResponsibility');
 
-    $result = (new DeactivateProjectMemberCommand($members, teamGuard($members), $tasks, $documents, new AuditRecorder))->handle($member, null);
+    $result = (new DeactivateProjectMemberCommand($members, teamGuard($members), $tasks, $documents, new AuditRecorder, deactivationNotifier(), deactivationDocumentNotifier()))->handle($member, null);
 
     expect($result->ok)->toBeFalse()
         ->and($result->message)->toBe($sentence);
@@ -198,7 +210,7 @@ test('deactivating is refused when there is no other active member to take over'
     $documents = Mockery::mock(TenderDocumentRepository::class);
     $documents->shouldReceive('countForMember')->with(5)->andReturn(0);
 
-    $result = (new DeactivateProjectMemberCommand($members, teamGuard($members), $tasks, $documents, new AuditRecorder))->handle($member, null);
+    $result = (new DeactivateProjectMemberCommand($members, teamGuard($members), $tasks, $documents, new AuditRecorder, deactivationNotifier(), deactivationDocumentNotifier()))->handle($member, null);
 
     expect($result->ok)->toBeFalse()
         ->and($result->message)->toBe('Add another active member to the team before deactivating this one.');
@@ -218,7 +230,7 @@ test('a successor outside the team, inactive or the member itself is refused', f
     $documents = Mockery::mock(TenderDocumentRepository::class);
     $documents->shouldReceive('countForMember')->with(5)->andReturn(0);
 
-    $result = (new DeactivateProjectMemberCommand($members, teamGuard($members), $tasks, $documents, new AuditRecorder))->handle($member, $successor);
+    $result = (new DeactivateProjectMemberCommand($members, teamGuard($members), $tasks, $documents, new AuditRecorder, deactivationNotifier(), deactivationDocumentNotifier()))->handle($member, $successor);
 
     expect($result->ok)->toBeFalse()
         ->and($result->message)->toBe('Choose another active member of this project\'s team to take over.');
@@ -238,13 +250,13 @@ test('deactivating with a valid successor transfers the open tasks and the tende
 
     $tasks = Mockery::mock(ProjectTaskRepository::class);
     $tasks->shouldReceive('openCountForMember')->with(5)->andReturn(2);
-    $tasks->shouldReceive('reassignOpen')->once()->with(5, $successor);
+    $tasks->shouldReceive('reassignOpen')->once()->with(5, $successor)->andReturn(collect());
 
     $documents = Mockery::mock(TenderDocumentRepository::class);
     $documents->shouldReceive('countForMember')->with(5)->andReturn(1);
-    $documents->shouldReceive('reassignResponsibility')->once()->with(5, 6);
+    $documents->shouldReceive('reassignResponsibility')->once()->with(5, 6)->andReturn(collect());
 
-    $result = (new DeactivateProjectMemberCommand($members, teamGuard($members), $tasks, $documents, new AuditRecorder))->handle($member, $successor);
+    $result = (new DeactivateProjectMemberCommand($members, teamGuard($members), $tasks, $documents, new AuditRecorder, deactivationNotifier(), deactivationDocumentNotifier()))->handle($member, $successor);
 
     expect($result->ok)->toBeTrue();
 });

@@ -22,8 +22,8 @@ import type { RouteFormDefinition } from '@/wayfinder';
 /**
  * Create or edit a task on a project (owner, 2026-12-26) — the form-modal
  * standard of ARCHITECTURE.md §8.10. The assignee is one of the project's
- * active team members; `member_id` is posted under that name, server-side
- * mapped to a `project_member_id`.
+ * active team members, posted as `project_member_id` — the name the task
+ * requests validate and answer errors under.
  *
  * **Editing to a later deadline asks why** (owner, 2026-12-26): pushing the
  * date out, rather than pulling it in or leaving it, is an extension the
@@ -72,20 +72,26 @@ export default function ProjectTaskFormDialog({
                         <>
                             <div className="field-grid">
                                 <div className="grid content-start gap-1.5">
-                                    <Label htmlFor="member_id">Assignee</Label>
+                                    <Label htmlFor="project_member_id">
+                                        Assignee
+                                    </Label>
                                     <Combobox
-                                        id="member_id"
-                                        name="member_id"
+                                        id="project_member_id"
+                                        name="project_member_id"
                                         defaultValue={
                                             task?.project_member_id ?? null
                                         }
                                         options={members}
                                         required
                                         autoFocus
-                                        aria-invalid={Boolean(errors.member_id)}
+                                        aria-invalid={Boolean(
+                                            errors.project_member_id,
+                                        )}
                                         data-test="task-member"
                                     />
-                                    <InputError message={errors.member_id} />
+                                    <InputError
+                                        message={errors.project_member_id}
+                                    />
                                 </div>
 
                                 <div className="grid content-start gap-1.5">
