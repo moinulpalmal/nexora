@@ -83,7 +83,7 @@ class ProjectMembersStoreRequest extends FormRequest
             'members.max' => __('At most :max employees can be added at once.', ['max' => self::MAX_ROWS]),
             'members.*.employee_id.exists' => __('Choose an active employee of this company.'),
             'members.*.employee_id.distinct' => __('Each employee can be added once.'),
-            'members.*.employee_id.not_in' => __('The project manager leads the team, and someone already on the team cannot be added again.'),
+            'members.*.employee_id.not_in' => __('The project manager leads the team, and anyone already on the team — active or inactive — cannot be added again. Activate an inactive member from the Team tab instead.'),
             'members.*.role.required' => __('Enter the role this person has on the project.'),
         ];
     }

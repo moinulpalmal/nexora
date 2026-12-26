@@ -13,6 +13,11 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * reads the team, so an employee's salary and personal number never travel with
  * their name (owner, 2026-12-23; as {@see ProjectDetailsResource}).
  *
+ * `status` is the **employee's** own active/inactive flag; `member_status`
+ * (owner, 2026-12-26) is the **membership's** — whether this person is
+ * currently an active member of *this* project's team, independent of
+ * whether their employee record is active.
+ *
  * @mixin ProjectMember
  */
 class ProjectMemberResource extends JsonResource
@@ -32,6 +37,7 @@ class ProjectMemberResource extends JsonResource
             'phone' => $this->employee->official_mobile_no,
             'email' => $this->employee->email,
             'status' => $this->employee->status->value,
+            'member_status' => $this->status->value,
             'deleted' => $this->employee->trashed(),
         ];
     }

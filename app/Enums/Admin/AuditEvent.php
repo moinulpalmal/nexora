@@ -51,6 +51,12 @@ enum AuditEvent: string implements LabelledEnum
     /** Tender product lines added, changed or removed on a project (owner, 2026-12-23). */
     case TenderProductsChanged = 'tender-products-changed';
 
+    /** A task's lifecycle changed on a project: created, reassigned, extended, submitted, reviewed, deleted, restored, permanently deleted, or a file added or removed (owner, 2026-12-26). */
+    case TasksChanged = 'tasks-changed';
+
+    /** A comment was deleted from a task's thread — the one entry the thread allows erasing, so the erasure is recorded (owner, 2026-12-26). */
+    case TaskCommentDeleted = 'task-comment-deleted';
+
     /** A tender document's file opened in the viewer — the one read the app audits (owner, 2026-12-23). */
     case TenderDocumentViewed = 'tender-document-viewed';
 
@@ -103,6 +109,8 @@ enum AuditEvent: string implements LabelledEnum
             self::MembersChanged => 'Project team changed',
             self::TenderDocumentsChanged => 'Tender documents changed',
             self::TenderProductsChanged => 'Tender products changed',
+            self::TasksChanged => 'Project tasks changed',
+            self::TaskCommentDeleted => 'Task comment deleted',
             self::TenderDocumentViewed => 'Tender document viewed',
             self::TenderDocumentDownloaded => 'Tender document downloaded',
             self::PermissionsChanged => 'Permissions changed',

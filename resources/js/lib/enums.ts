@@ -117,6 +117,8 @@ export const AUDIT_EVENT = {
     MembersChanged: 'members-changed',
     TenderDocumentsChanged: 'tender-documents-changed',
     TenderProductsChanged: 'tender-products-changed',
+    TasksChanged: 'tasks-changed',
+    TaskCommentDeleted: 'task-comment-deleted',
     TenderDocumentViewed: 'tender-document-viewed',
     TenderDocumentDownloaded: 'tender-document-downloaded',
     PermissionsChanged: 'permissions-changed',
@@ -143,6 +145,8 @@ export const AUDIT_EVENT_LABELS: Record<AuditEvent, string> = {
     'members-changed': 'Project team changed',
     'tender-documents-changed': 'Tender documents changed',
     'tender-products-changed': 'Tender products changed',
+    'tasks-changed': 'Project tasks changed',
+    'task-comment-deleted': 'Task comment deleted',
     'tender-document-viewed': 'Tender document viewed',
     'tender-document-downloaded': 'Tender document downloaded',
     'permissions-changed': 'Permissions changed',
@@ -259,6 +263,43 @@ export const PROJECT_STAGE_LABELS: Record<ProjectStage, string> = {
     'on-hold': 'On Hold',
     completed: 'Completed',
     cancelled: 'Cancelled',
+};
+
+export const PROJECT_TASK_COMMENT_KIND = {
+    Comment: 'comment',
+    Report: 'report',
+    Returned: 'returned',
+    Extension: 'extension',
+} as const;
+
+export type ProjectTaskCommentKind =
+    (typeof PROJECT_TASK_COMMENT_KIND)[keyof typeof PROJECT_TASK_COMMENT_KIND];
+
+export const PROJECT_TASK_COMMENT_KIND_LABELS: Record<
+    ProjectTaskCommentKind,
+    string
+> = {
+    comment: 'Comment',
+    report: 'Report',
+    returned: 'Returned',
+    extension: 'Deadline extended',
+};
+
+export const PROJECT_TASK_STATUS = {
+    Pending: 'pending',
+    Submitted: 'submitted',
+    Returned: 'returned',
+    Completed: 'completed',
+} as const;
+
+export type ProjectTaskStatus =
+    (typeof PROJECT_TASK_STATUS)[keyof typeof PROJECT_TASK_STATUS];
+
+export const PROJECT_TASK_STATUS_LABELS: Record<ProjectTaskStatus, string> = {
+    pending: 'Pending',
+    submitted: 'Submitted',
+    returned: 'Returned',
+    completed: 'Completed',
 };
 
 export const THEME_MODES: Record<Theme, 'light' | 'dark'> = {

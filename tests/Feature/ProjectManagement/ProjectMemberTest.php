@@ -10,6 +10,7 @@ use App\Models\Hrm\Employee;
 use App\Models\ProjectManagement\Client;
 use App\Models\ProjectManagement\Project;
 use App\Models\ProjectManagement\ProjectMember;
+use App\Models\ProjectManagement\ProjectTask;
 use App\Models\User;
 use Database\Seeders\Admin\RolePermissionSeeder;
 
@@ -20,12 +21,14 @@ use Database\Seeders\Admin\RolePermissionSeeder;
 |
 | Employees on a project under its manager (owner, 2026-12-23), written from the
 | details page. Everything is the selected company's (ARCHITECTURE.md §9.10), the
-| team is audited on the *project* (§9.3), and a Completed or Cancelled project's
-| team is read-only.
+| team is audited on the *project* (§9.3), a Completed or Cancelled project's
+| team is read-only, and **a member is deactivated, never deleted** (owner,
+| 2026-12-26) — their open tasks and tender-document responsibilities transfer
+| to a chosen successor.
 |
 */
 
-const MEMBER_PERMISSIONS = ['create', 'update', 'delete'];
+const MEMBER_PERMISSIONS = ['create', 'update', 'deactivate', 'activate'];
 
 /**
  * A user working in the company with the given team permissions, and the right to
@@ -110,7 +113,8 @@ test('each team write is refused without its own permission', function (string $
 })->with([
     'add' => ['post', 'store', false],
     'change role' => ['put', 'update', true],
-    'remove' => ['delete', 'destroy', true],
+    'deactivate' => ['patch', 'deactivate', true],
+    'activate' => ['patch', 'activate', true],
 ]);
 
 test('guests are sent to the login page', function () {
@@ -216,7 +220,7 @@ test('no more than fifty rows are taken at once', function () {
 });
 
 /*
-| Changing a role and removing
+| Changing a role, deactivating and activating
 */
 
 test('a role is changed, audited before and after, and saving the same one records nothing', function () {
@@ -248,41 +252,80 @@ test('a role is required', function () {
         ->assertSessionHasErrors('role');
 });
 
-test('a member is removed, and the project\'s history keeps who they were', function () {
+test('a member with no open work is deactivated, and the project\'s history keeps who they were', function () {
     $member = ProjectMember::factory()->for($this->project)->create(['role' => 'Designer']);
     $label = $member->load('employee')->auditLabel();
 
-    $this->actingAs(teamActor($this->company, 'delete'));
+    $this->actingAs(teamActor($this->company, 'deactivate'));
     config(['audit.console' => true]);
 
-    assertToast($this->delete(memberRoute(ProjectStage::Running, 'destroy', $this->project, $member)), 'success');
+    assertToast($this->patch(memberRoute(ProjectStage::Running, 'deactivate', $this->project, $member)), 'success');
 
-    expect(ProjectMember::query()->count())->toBe(0);
+    expect($member->refresh()->isActive())->toBeFalse()
+        ->and(ProjectMember::query()->count())->toBe(1);
 
     $audit = AuditLog::where('event', 'members-changed')->where('auditable_id', $this->project->id)->sole();
 
     expect($audit->old_values['members'])->toBe([$label])
-        ->and($audit->new_values)->toBe([]);
+        ->and($audit->new_values['members'][0])->toContain('deactivated');
 });
 
-test('a removed member can be added again', function () {
+test('a deactivated member cannot be added again, and is told to activate instead', function () {
     $member = ProjectMember::factory()->for($this->project)->create();
     $employee = $member->employee;
-    $member->delete();
+    $member->update(['status' => RecordStatus::Inactive]);
 
     $this->actingAs(teamActor($this->company, 'create'))
-        ->post(memberRoute(ProjectStage::Running, 'store', $this->project), membersPayload([[$employee, 'Back again']]));
+        ->post(memberRoute(ProjectStage::Running, 'store', $this->project), membersPayload([[$employee, 'Back again']]))
+        ->assertSessionHasErrors('members.0.employee_id');
 
-    expect(ProjectMember::query()->where('employee_id', $employee->id)->sole()->role)->toBe('Back again');
+    expect(ProjectMember::query()->count())->toBe(1);
+});
+
+test('a deactivated member is activated again, and the history keeps who they were', function () {
+    $member = ProjectMember::factory()->for($this->project)->create(['role' => 'Designer', 'status' => RecordStatus::Inactive]);
+    $label = $member->load('employee')->auditLabel();
+
+    $this->actingAs(teamActor($this->company, 'activate'));
+    config(['audit.console' => true]);
+
+    assertToast($this->patch(memberRoute(ProjectStage::Running, 'activate', $this->project, $member)), 'success');
+
+    expect($member->refresh()->isActive())->toBeTrue();
+
+    $audit = AuditLog::where('event', 'members-changed')->where('auditable_id', $this->project->id)->sole();
+    expect($audit->new_values['members'])->toBe([$label]);
+});
+
+test('deactivating a member with open work needs a successor, and transfers the work to them', function () {
+    $member = ProjectMember::factory()->for($this->project)->create();
+    $successor = ProjectMember::factory()->for($this->project)->create();
+    $task = ProjectTask::factory()->for($this->project)->create([
+        'project_member_id' => $member->id,
+        'assignee_employee_id' => $member->employee_id,
+    ]);
+
+    $this->actingAs(teamActor($this->company, 'deactivate'));
+
+    assertToast($this->patch(memberRoute(ProjectStage::Running, 'deactivate', $this->project, $member)), 'warning');
+    expect($member->refresh()->isActive())->toBeTrue();
+
+    assertToast($this->patch(memberRoute(ProjectStage::Running, 'deactivate', $this->project, $member), [
+        'successor_member_id' => $successor->id,
+    ]), 'success');
+
+    expect($member->refresh()->isActive())->toBeFalse()
+        ->and($task->refresh()->project_member_id)->toBe($successor->id)
+        ->and($task->assignee_employee_id)->toBe($successor->employee_id);
 });
 
 /*
 | A closed project's team is read-only
 */
 
-test('the team of a Completed or Cancelled project cannot be changed, by anyone', function (ProjectStage $closed) {
+test('the team of a Completed or Cancelled project cannot be changed, deactivated or activated, by anyone', function (ProjectStage $closed) {
     $project = Project::factory()->for($this->company)->inStage($closed)->create();
-    $member = ProjectMember::factory()->for($project)->create(['role' => 'Developer']);
+    $member = ProjectMember::factory()->for($project)->create(['role' => 'Developer', 'status' => RecordStatus::Inactive]);
     $employee = Employee::factory()->for($this->company)->create();
 
     foreach ([teamActor($this->company, ...MEMBER_PERMISSIONS), superAdmin()] as $actor) {
@@ -292,11 +335,13 @@ test('the team of a Completed or Cancelled project cannot be changed, by anyone'
 
         assertToast($this->post(memberRoute($closed, 'store', $project), membersPayload([[$employee, 'Dev']])), 'warning');
         assertToast($this->put(memberRoute($closed, 'update', $project, $member), ['role' => 'Lead']), 'warning');
-        assertToast($this->delete(memberRoute($closed, 'destroy', $project, $member)), 'warning');
+        assertToast($this->patch(memberRoute($closed, 'activate', $project, $member)), 'warning');
+        assertToast($this->patch(memberRoute($closed, 'deactivate', $project, $member)), 'warning');
     }
 
     expect(ProjectMember::query()->count())->toBe(1)
-        ->and($member->refresh()->role)->toBe('Developer');
+        ->and($member->refresh()->role)->toBe('Developer')
+        ->and($member->isActive())->toBeFalse();
 })->with([ProjectStage::Completed, ProjectStage::Cancelled]);
 
 test('reopening a project opens its team again', function () {
@@ -327,15 +372,15 @@ test('a team write from a stale stage, another project, another company or a del
     // This project is in Running; the page was rendered when it was in Upcoming.
     $this->post(memberRoute(ProjectStage::Upcoming, 'store', $this->project), membersPayload([[$employee, 'Dev']]))->assertNotFound();
     $this->put(memberRoute(ProjectStage::Upcoming, 'update', $this->project, $member), ['role' => 'X'])->assertNotFound();
-    $this->delete(memberRoute(ProjectStage::Upcoming, 'destroy', $this->project, $member))->assertNotFound();
+    $this->patch(memberRoute(ProjectStage::Upcoming, 'deactivate', $this->project, $member))->assertNotFound();
 
     // A member that belongs to another project.
     $this->put(memberRoute(ProjectStage::Running, 'update', $elsewhere, $member), ['role' => 'X'])->assertNotFound();
-    $this->delete(memberRoute(ProjectStage::Running, 'destroy', $elsewhere, $member))->assertNotFound();
+    $this->patch(memberRoute(ProjectStage::Running, 'deactivate', $elsewhere, $member))->assertNotFound();
 
     // Another company's project and member.
     $this->post(memberRoute(ProjectStage::Upcoming, 'store', $foreign), membersPayload([[$employee, 'Dev']]))->assertNotFound();
-    $this->delete(memberRoute(ProjectStage::Running, 'destroy', $this->project, $foreignMember))->assertNotFound();
+    $this->patch(memberRoute(ProjectStage::Running, 'deactivate', $this->project, $foreignMember))->assertNotFound();
 
     // A deleted project is read-only.
     $this->post(memberRoute(ProjectStage::Running, 'store', $deleted), membersPayload([[$employee, 'Dev']]))->assertNotFound();
@@ -371,6 +416,7 @@ test('the details page lists the team, with official contacts only', function ()
                 'phone' => '01700000001',
                 'email' => $employee->email,
                 'status' => RecordStatus::Active->value,
+                'member_status' => RecordStatus::Active->value,
                 'deleted' => false,
             ]),
         );
@@ -413,7 +459,7 @@ test('no one is offered for a closed or deleted project', function () {
 | The manager and the team
 */
 
-test('someone on the team cannot be made the manager, and the field says so', function () {
+test('someone actively on the team cannot be made the manager, and the field says so', function () {
     $member = ProjectMember::factory()->for($this->project)->create();
     $payload = teamProjectPayload($this->company, [
         'client_id' => $this->project->client_id,
@@ -425,6 +471,19 @@ test('someone on the team cannot be made the manager, and the field says so', fu
         ->assertSessionHasErrors(['manager_employee_id' => 'This person is a member of the project. Remove them from the team first.']);
 
     expect($this->project->refresh()->manager_employee_id)->not->toBe($member->employee_id);
+});
+
+test('a deactivated member of the team can be made the manager', function () {
+    $member = ProjectMember::factory()->for($this->project)->create(['status' => RecordStatus::Inactive]);
+    $payload = teamProjectPayload($this->company, [
+        'client_id' => $this->project->client_id,
+        'manager_employee_id' => $member->employee_id,
+    ]);
+
+    assertToast($this->actingAs(teamProjectActor($this->company, 'update'))
+        ->put(teamPage(ProjectStage::Running, $this->project, 'update'), $payload), 'success');
+
+    expect($this->project->refresh()->manager_employee_id)->toBe($member->employee_id);
 });
 
 test('a manager who is not on the team can be changed to', function () {
@@ -441,7 +500,7 @@ test('a manager who is not on the team can be changed to', function () {
 | An employee on a team, and a project that goes
 */
 
-test('an employee on a team cannot be deleted, singly or permanently, until removed from it', function () {
+test('an employee actively on a team cannot be deleted until deactivated from every team', function () {
     $member = ProjectMember::factory()->for($this->project)->create();
     $employee = $member->employee;
     $actor = userWithPermissions('hrm.employees.delete', 'hrm.employees.force-delete');
@@ -455,7 +514,7 @@ test('an employee on a team cannot be deleted, singly or permanently, until remo
     $response->assertSessionHas('inertia.flash_data.toast.message', 'Is a member of one project team. Remove them from it first, or deactivate this employee instead.');
     expect($employee->fresh()->trashed())->toBeFalse();
 
-    $member->delete();
+    $member->update(['status' => RecordStatus::Inactive]);
 
     assertToast($this->delete(route('hrm.employees.destroy', $employee)), 'success');
     expect($employee->fresh()->trashed())->toBeTrue();

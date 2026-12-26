@@ -75,7 +75,7 @@ function tpGuard(?Product $product = null, ?Unit $unit = null, array $teamEmploy
     ));
 
     $members = Mockery::mock(ProjectMemberRepository::class);
-    $members->shouldReceive('employeeIdsIn')->andReturn($teamEmployeeIds);
+    $members->shouldReceive('activeEmployeeIdsIn')->andReturn($teamEmployeeIds);
 
     return new TenderProductGuard($products, $units, $members);
 }

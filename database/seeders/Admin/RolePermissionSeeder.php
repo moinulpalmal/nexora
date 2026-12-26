@@ -74,11 +74,15 @@ class RolePermissionSeeder extends Seeder
         'projects.settings.certification-categories' => ['view', 'create', 'update', 'delete', 'restore', 'force-delete'],
         'projects.settings.certifications' => ['view', 'create', 'update', 'delete', 'restore', 'force-delete'],
         // Projects → Management (owner, 2026-12-22): one permission set behind all six stage lists.
-        // `change-stage` moves a project between lists; `reopen` is the extra word to leave Completed or Cancelled.
-        'projects.management.projects' => ['view', 'create', 'update', 'delete', 'restore', 'force-delete', 'change-stage', 'reopen'],
-        // The team under a project's manager, kept on the Project Details page (owner, 2026-12-23).
-        // Seeing the team needs only `projects.management.projects.view`.
-        'projects.management.members' => ['create', 'update', 'delete'],
+        // `change-stage` moves a project between lists; `reopen` is the extra word to leave Completed or
+        // Cancelled. `view-all` sees every project in the company; `view` alone (owner, 2026-12-26) sees
+        // only the projects the actor manages or is an active member of — see `ProjectVisibility`.
+        'projects.management.projects' => ['view', 'view-all', 'create', 'update', 'delete', 'restore', 'force-delete', 'change-stage', 'reopen'],
+        // The team under a project's manager, kept on the Project Details page (owner, 2026-12-23;
+        // `delete` replaced by `activate`/`deactivate` on 2026-12-26 — a member is deactivated, never
+        // removed, so completed work always keeps its author). Seeing the team needs only
+        // `projects.management.projects.view`.
+        'projects.management.members' => ['create', 'update', 'activate', 'deactivate'],
         // The papers a tender needs, kept on the Project Details page (owner, 2026-12-23). Seeing them,
         // opening a file and downloading it need only `projects.management.projects.view`; `upload`
         // adds and removes the files, and `TenderDocumentUploadGuard` decides who of the team may.
@@ -86,6 +90,13 @@ class RolePermissionSeeder extends Seeder
         // The goods a tender asks for, kept on the Project Details page (owner, 2026-12-23). Seeing them
         // needs only `projects.management.projects.view`; `TenderProductGuard` adds who of the team may write.
         'projects.management.tender-products' => ['create', 'update', 'delete'],
+        // Work a project manager assigns to a team member, with a deadline, on every phase (owner,
+        // 2026-12-26). Seeing the list needs only `projects.management.projects.view`; `report` is the
+        // assignee's submission (the manager may also file it), `review` is the manager's accept or
+        // return. Extending a deadline is `update`; commenting needs no permission, only the project's
+        // `view` plus `ProjectTaskGuard`'s team lock. Unfinished tasks of a lower-ranked stage block a
+        // forward stage change (`ProjectTaskGateGuard`).
+        'projects.management.tasks' => ['create', 'update', 'delete', 'restore', 'force-delete', 'report', 'review'],
         'accounting.dashboard' => ['view'],
         'hrm.dashboard' => ['view'],
         'hrm.departments' => ['view', 'create', 'update', 'delete', 'restore', 'force-delete', 'import'],
@@ -168,10 +179,19 @@ class RolePermissionSeeder extends Seeder
     protected const array ROLES = [
         Role::SUPER_ADMIN => [],
         'admin' => ['admin.', 'settings.'],
-        'viewer' => ['.view'],
+        // `.view-all` is listed beside `.view` (owner, 2026-12-26): the suffix match is exact (anchored
+        // on the end of the name), so `.view` alone would not also catch `projects.management.projects.
+        // view-all` — a viewer needs both to see every company's whole portfolio.
+        'viewer' => ['.view', '.view-all'],
         'project-manager' => ['projects.'],
         'accountant' => ['accounting.'],
         'hr-officer' => ['hrm.'],
+        // The narrowest seeded role (owner, 2026-12-26): an employee's account granted this role can
+        // open the projects they manage or are an active member of, and report on their own tasks —
+        // nothing else. The rules are suffix-anchored on the full resource *and* action so neither
+        // collides with a similarly-named sibling (`.view` would not stop at `.view-all`, so the project
+        // segment is spelled out instead of relying on a prefix).
+        'project-member' => ['.management.projects.view', '.management.tasks.report'],
     ];
 
     /**

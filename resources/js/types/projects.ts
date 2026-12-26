@@ -1,4 +1,5 @@
 import type { ListFilters } from '@/types/ui';
+import type { RouteFormDefinition } from '@/wayfinder';
 
 /** One row of the clients list, as `ClientController::index()` projects it. */
 export type ClientListItem = {
@@ -160,6 +161,13 @@ export type ProjectMember = {
     email: string;
     /** `App\Enums\RecordStatus` of the employee — `'I'` marks an inactive one. */
     status: string;
+    /**
+     * `App\Enums\RecordStatus` of the **membership itself** (owner,
+     * 2026-12-26) — `'I'` means this person was deactivated on this
+     * project's team, independent of whether their employee record is
+     * active.
+     */
+    member_status: string;
     /** The employee has since been deleted. */
     deleted: boolean;
 };
@@ -432,4 +440,120 @@ export type CertificationListItem = {
 export type CertificationFilters = ListFilters & {
     /** Which record set is listed — a tab, not a column filter. */
     view: 'active' | 'trashed';
+};
+
+/** One file attached to a task comment, report or return (owner, 2026-12-26). */
+export type ProjectTaskCommentFile = {
+    id: number;
+    original_name: string;
+    mime: string;
+    size: number;
+    /** An image or a PDF — what the viewer can show; a DOCX is download-only. */
+    viewable: boolean;
+};
+
+/**
+ * One entry of a task's thread (owner, 2026-12-26): a plain comment, a report
+ * of work done, a manager's return with its reason, or an extension request.
+ */
+export type ProjectTaskComment = {
+    id: number;
+    kind: 'comment' | 'report' | 'returned' | 'extension';
+    body: string | null;
+    author: string;
+    inserted_by: number;
+    /** An ISO 8601 moment, shown in the reader's time zone. */
+    created_at: string;
+    can_delete: boolean;
+    files: ProjectTaskCommentFile[];
+};
+
+/**
+ * One task of a project (owner, 2026-12-26), as the Project Details page's
+ * Tasks tab reads it: who it is assigned to, its deadline, where it stands and
+ * its whole thread of comments, reports and reviews.
+ */
+export type ProjectTask = {
+    id: number;
+    name: string;
+    description: string | null;
+    remarks: string | null;
+    /** A `Y-m-d` date. */
+    deadline: string;
+    stage: { value: string; label: string };
+    status: {
+        value: 'pending' | 'submitted' | 'returned' | 'completed';
+        label: string;
+    };
+    overdue: boolean;
+    assignee: { id: number; name: string; employee_code: string };
+    project_member_id: number | null;
+    /** Whether the assignee's membership is still active on the team. */
+    member_active: boolean;
+    can_report: boolean;
+    can_review: boolean;
+    can_delete: boolean;
+    can_comment: boolean;
+    comments: ProjectTaskComment[];
+};
+
+/**
+ * The routes the Tasks tab writes through, shaped like
+ * `PROJECT_STAGE_ROUTES[stage].tenderDocuments` — Wayfinder route-definition
+ * objects whose `.form()` builds the submission, called the same way
+ * `routes.members.update.form({project, member})` is.
+ */
+export type ProjectTaskRoutes = {
+    store: { form: (project: number) => RouteFormDefinition<'post'> };
+    update: {
+        form: (params: {
+            project: number;
+            task: number;
+        }) => RouteFormDefinition<'post'>;
+    };
+    destroy: {
+        form: (params: {
+            project: number;
+            task: number;
+        }) => RouteFormDefinition<'post'>;
+    };
+    restore: {
+        form: (params: {
+            project: number;
+            task: number;
+        }) => RouteFormDefinition<'post'>;
+    };
+    forceDelete: {
+        form: (params: {
+            project: number;
+            task: number;
+        }) => RouteFormDefinition<'post'>;
+    };
+    report: {
+        form: (params: {
+            project: number;
+            task: number;
+        }) => RouteFormDefinition<'post'>;
+    };
+    review: {
+        form: (params: {
+            project: number;
+            task: number;
+        }) => RouteFormDefinition<'post'>;
+    };
+    comments: {
+        store: {
+            form: (params: {
+                project: number;
+                task: number;
+            }) => RouteFormDefinition<'post'>;
+        };
+        destroy: {
+            form: (params: {
+                project: number;
+                task: number;
+                comment: number;
+            }) => RouteFormDefinition<'post'>;
+        };
+    };
 };

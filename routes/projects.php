@@ -9,6 +9,8 @@ use App\Http\Controllers\ProjectManagement\ProductCategoryController;
 use App\Http\Controllers\ProjectManagement\ProductController;
 use App\Http\Controllers\ProjectManagement\ProjectController;
 use App\Http\Controllers\ProjectManagement\ProjectMemberController;
+use App\Http\Controllers\ProjectManagement\ProjectTaskCommentController;
+use App\Http\Controllers\ProjectManagement\ProjectTaskController;
 use App\Http\Controllers\ProjectManagement\SupplierCategoryController;
 use App\Http\Controllers\ProjectManagement\SupplierController;
 use App\Http\Controllers\ProjectManagement\TenderDocumentController;
@@ -407,10 +409,18 @@ Route::middleware(['auth', 'auth.session'])
                             ->middleware('permission:projects.management.members.update')
                             ->name('update');
 
-                        Route::delete('{member}', [ProjectMemberController::class, 'destroy'])
+                        // A member is deactivated, never deleted (owner, 2026-12-26): their
+                        // open tasks and any tender-document responsibility transfer to the
+                        // posted successor in the same write.
+                        Route::patch('{member}/deactivate', [ProjectMemberController::class, 'deactivate'])
                             ->defaults('stage', $slug)
-                            ->middleware('permission:projects.management.members.delete')
-                            ->name('destroy');
+                            ->middleware('permission:projects.management.members.deactivate')
+                            ->name('deactivate');
+
+                        Route::patch('{member}/activate', [ProjectMemberController::class, 'activate'])
+                            ->defaults('stage', $slug)
+                            ->middleware('permission:projects.management.members.activate')
+                            ->name('activate');
                     });
 
                     // The tender documents of one project (owner, 2026-12-23), written
@@ -475,6 +485,82 @@ Route::middleware(['auth', 'auth.session'])
                             ->defaults('stage', $slug)
                             ->middleware('permission:projects.management.tender-products.delete')
                             ->name('destroy');
+                    });
+
+                    // A project's tasks (owner, 2026-12-26), written from the details
+                    // page. `{task}` is scoped to `{project}` and `{comment}` to
+                    // `{task}`, so another one's is a 404. The Upcoming-only rule does
+                    // not apply here — unlike the tender checklist and product list, a
+                    // task is worked on at every open stage; the team lock and the
+                    // report/review rules are the commands'.
+                    Route::prefix('{project}/tasks')->name('tasks.')->scopeBindings()->group(function () use ($slug): void {
+                        Route::post('/', [ProjectTaskController::class, 'store'])
+                            ->defaults('stage', $slug)
+                            ->middleware('permission:projects.management.tasks.create')
+                            ->name('store');
+
+                        Route::put('{task}', [ProjectTaskController::class, 'update'])
+                            ->defaults('stage', $slug)
+                            ->middleware('permission:projects.management.tasks.update')
+                            ->name('update');
+
+                        Route::delete('{task}', [ProjectTaskController::class, 'destroy'])
+                            ->defaults('stage', $slug)
+                            ->middleware('permission:projects.management.tasks.delete')
+                            ->name('destroy');
+
+                        Route::put('{task}/restore', [ProjectTaskController::class, 'restore'])
+                            ->defaults('stage', $slug)
+                            ->withTrashed()
+                            ->middleware('permission:projects.management.tasks.restore')
+                            ->name('restore');
+
+                        Route::delete('{task}/force', [ProjectTaskController::class, 'forceDelete'])
+                            ->defaults('stage', $slug)
+                            ->withTrashed()
+                            ->middleware('permission:projects.management.tasks.force-delete')
+                            ->name('force-delete');
+
+                        Route::post('{task}/report', [ProjectTaskController::class, 'report'])
+                            ->defaults('stage', $slug)
+                            ->middleware('permission:projects.management.tasks.report')
+                            ->name('report');
+
+                        Route::post('{task}/review', [ProjectTaskController::class, 'review'])
+                            ->defaults('stage', $slug)
+                            ->middleware('permission:projects.management.tasks.review')
+                            ->name('review');
+
+                        // Commenting needs no permission of its own, only the team lock
+                        // the command itself applies — both routes are gated by the
+                        // project's own `view` permission, as the tender-document file
+                        // reads are.
+                        Route::prefix('{task}/comments')->name('comments.')->scopeBindings()->group(function () use ($slug): void {
+                            Route::post('/', [ProjectTaskCommentController::class, 'store'])
+                                ->defaults('stage', $slug)
+                                ->middleware('permission:projects.management.projects.view')
+                                ->name('store');
+
+                            Route::delete('{comment}', [ProjectTaskCommentController::class, 'destroy'])
+                                ->defaults('stage', $slug)
+                                ->middleware('permission:projects.management.projects.view')
+                                ->name('destroy');
+
+                            // A thread attachment's two reads (owner, 2026-12-26) — not a screen,
+                            // listed in config/training.php -> ignore_routes. Not audited: a task
+                            // attachment is a working file, not a confidential tender paper.
+                            Route::prefix('{comment}/files')->name('files.')->scopeBindings()->group(function () use ($slug): void {
+                                Route::get('{file}/view', [ProjectTaskCommentController::class, 'showFile'])
+                                    ->defaults('stage', $slug)
+                                    ->middleware('permission:projects.management.projects.view')
+                                    ->name('view');
+
+                                Route::get('{file}/download', [ProjectTaskCommentController::class, 'downloadFile'])
+                                    ->defaults('stage', $slug)
+                                    ->middleware('permission:projects.management.projects.view')
+                                    ->name('download');
+                            });
+                        });
                     });
 
                     Route::put('{project}', [ProjectController::class, 'update'])

@@ -194,6 +194,17 @@ class Project extends Model implements Auditable
     }
 
     /**
+     * The work assigned on it, across every phase (owner, 2026-12-26), newest
+     * first.
+     *
+     * @return HasMany<ProjectTask, $this>
+     */
+    public function tasks(): HasMany
+    {
+        return $this->hasMany(ProjectTask::class)->orderBy('id', 'desc');
+    }
+
+    /**
      * Who created the row; a deleted account still names its work.
      *
      * @return BelongsTo<User, $this>

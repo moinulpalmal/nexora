@@ -46,9 +46,13 @@ export default function ProjectDetailsGuide() {
                             the page reads the Team tab; changing the team has
                             its own permissions:{' '}
                             <Ui>projects.management.members.create</Ui> (Add
-                            members), <Ui>…members.update</Ui> (change a role)
-                            and <Ui>…members.delete</Ui> (remove). The
-                            project-manager role holds all three. The Tender
+                            members), <Ui>…members.update</Ui> (change a role),{' '}
+                            <Ui>…members.deactivate</Ui> and{' '}
+                            <Ui>…members.activate</Ui>. A member is deactivated,
+                            never deleted: if they carry open tasks or are
+                            responsible for a tender document, you choose who
+                            takes over before the write goes through. The
+                            project-manager role holds all four. The Tender
                             documents tab is read by everyone who can open the
                             page; writing it needs{' '}
                             <Ui>projects.management.tender-documents.create</Ui>
@@ -80,11 +84,15 @@ export default function ProjectDetailsGuide() {
                             পারেন তিনিই Team ট্যাব দেখতে পান; টিম বদলানোর আলাদা
                             অনুমতি আছে:{' '}
                             <Ui>projects.management.members.create</Ui> (Add
-                            members), <Ui>…members.update</Ui> (ভূমিকা বদলানো) ও{' '}
-                            <Ui>…members.delete</Ui> (বাদ দেওয়া)।
-                            project-manager রোলের কাছে তিনটিই আছে। Tender
-                            documents ট্যাব পেজটি যিনি খুলতে পারেন তিনিই পড়তে
-                            পারেন; কাগজের তালিকা লেখার জন্য লাগে{' '}
+                            members), <Ui>…members.update</Ui> (ভূমিকা বদলানো),{' '}
+                            <Ui>…members.deactivate</Ui> ও{' '}
+                            <Ui>…members.activate</Ui>। একজন সদস্যকে শুধু
+                            নিষ্ক্রিয় করা হয়, কখনো মুছে ফেলা হয় না: তাঁর কাছে
+                            চলমান টাস্ক থাকলে বা তিনি কোনো টেন্ডার ডকুমেন্টের
+                            দায়িত্বে থাকলে, লেখার আগে কে তা গ্রহণ করবেন তা বেছে
+                            নিতে হয়। project-manager রোলের কাছে চারটিই আছে।
+                            Tender documents ট্যাব পেজটি যিনি খুলতে পারেন তিনিই
+                            পড়তে পারেন; কাগজের তালিকা লেখার জন্য লাগে{' '}
                             <Ui>projects.management.tender-documents.create</Ui>
                             , <Ui>…update</Ui> ও <Ui>…delete</Ui>, আর ফাইলের
                             জন্য <Ui>…upload</Ui> — সাথে আপনাকে ডকুমেন্টটির
@@ -235,20 +243,38 @@ export default function ProjectDetailsGuide() {
                         en={
                             <>
                                 Press the pencil on a member to change their
-                                role on this project, or the bin to remove them
-                                from the team. Only the role can be changed; to
-                                swap a person, remove them and add another.
+                                role on this project, or the power-off icon to
+                                deactivate them. Only the role can be changed;
+                                to swap a person, deactivate them and add
+                                another. A deactivated member moves to the
+                                Inactive section below the team, where an{' '}
+                                <Ui>Activate</Ui> button brings them back. If
+                                they carry open tasks or are responsible for a
+                                tender document, you are asked who takes those
+                                over — another active member of the same team.
                             </>
                         }
                         bn={
                             <>
                                 এই প্রকল্পে কারো ভূমিকা বদলাতে তাঁর সারির কলম,
-                                আর টিম থেকে বাদ দিতে ডাস্টবিন চাপুন। শুধু ভূমিকা
-                                বদলানো যায়; কাউকে পাল্টাতে হলে তাঁকে বাদ দিয়ে
-                                অন্যজনকে যোগ করুন।
+                                আর নিষ্ক্রিয় করতে পাওয়ার-অফ আইকন চাপুন। শুধু
+                                ভূমিকা বদলানো যায়; কাউকে পাল্টাতে হলে তাঁকে
+                                নিষ্ক্রিয় করে অন্যজনকে যোগ করুন। নিষ্ক্রিয় করা
+                                সদস্য টিমের নিচে Inactive অংশে চলে যান, যেখানে{' '}
+                                <Ui>Activate</Ui> বোতাম তাঁকে ফিরিয়ে আনে। তাঁর
+                                কাছে চলমান টাস্ক থাকলে বা তিনি কোনো টেন্ডার
+                                ডকুমেন্টের দায়িত্বে থাকলে, সেই টিমেরই আরেকজন
+                                সক্রিয় সদস্যকে বেছে নিতে বলা হয়, যিনি তা গ্রহণ
+                                করবেন।
                             </>
                         }
-                    />
+                    >
+                        <Shot
+                            id="deactivate"
+                            en="The Deactivate member dialog, asking who takes over an open task."
+                            bn="Deactivate member ডায়ালগ, একটি চলমান টাস্ক কে গ্রহণ করবেন তা জিজ্ঞেস করছে।"
+                        />
+                    </Step>
                     <Step
                         en={
                             <>
@@ -421,6 +447,63 @@ export default function ProjectDetailsGuide() {
                     <Step
                         en={
                             <>
+                                On any stage but Completed or Cancelled, assign
+                                work on the <Ui>Tasks</Ui> tab: press{' '}
+                                <Ui>Add task</Ui>, choose an active team member,
+                                a name, a deadline and optionally a description
+                                and remarks. The assignee files a report —
+                                words, files, or both — with <Ui>Report</Ui>,
+                                which the project manager then <Ui>Accept</Ui>s
+                                or <Ui>Return</Ui>s with a reason; a returned
+                                task is reported again. The manager may also
+                                file a report on the assignee's behalf. Moving a
+                                task's deadline <strong>later</strong> asks for
+                                a reason, kept in the thread; moving it earlier
+                                does not. Anyone on the team may add a plain
+                                comment to a task's thread, with files of its
+                                own; only its author or the manager may delete a
+                                comment, and every deletion stays in the
+                                project's History. A stage cannot move forward
+                                while an earlier phase still has open tasks —
+                                complete, reassign or delete them first, or move
+                                the project back, to On Hold, or to Cancelled
+                                instead.
+                            </>
+                        }
+                        bn={
+                            <>
+                                Completed বা Cancelled ছাড়া যেকোনো ধাপে{' '}
+                                <Ui>Tasks</Ui> ট্যাবে কাজ বরাদ্দ করুন:{' '}
+                                <Ui>Add task</Ui> চেপে একজন সক্রিয় টিম সদস্য,
+                                একটি নাম, শেষ তারিখ এবং চাইলে একটি বিবরণ ও
+                                মন্তব্য দিন। দায়িত্বপ্রাপ্ত ব্যক্তি{' '}
+                                <Ui>Report</Ui> দিয়ে লেখা, ফাইল বা দুটোই জমা
+                                দেন, যা প্রকল্প ম্যানেজার <Ui>Accept</Ui> করেন
+                                বা কারণসহ <Ui>Return</Ui> করেন; ফেরত আসা টাস্ক
+                                আবার রিপোর্ট করতে হয়। ম্যানেজার চাইলে
+                                দায়িত্বপ্রাপ্ত ব্যক্তির পক্ষেও রিপোর্ট জমা দিতে
+                                পারেন। টাস্কের শেষ তারিখ <strong>পরে</strong>{' '}
+                                নিলে কারণ লাগে, যা থ্রেডে থেকে যায়; আগে আনলে
+                                কারণ লাগে না। টিমের যে কেউ টাস্কের থ্রেডে সাধারণ
+                                মন্তব্য ও তার সাথে ফাইল যোগ করতে পারেন; শুধু
+                                লেখকই বা ম্যানেজার একটি মন্তব্য মুছতে পারেন, এবং
+                                প্রতিটি মোছা প্রকল্পের History-তে থেকে যায়।
+                                আগের কোনো ধাপে চলমান টাস্ক থাকলে সামনে এগোনো
+                                যায় না — আগে সেগুলো সম্পন্ন, পুনর্বণ্টন বা মুছে
+                                ফেলুন, অথবা প্রকল্পটি পেছনে, On Hold-এ, বা
+                                Cancelled-এ সরান।
+                            </>
+                        }
+                    >
+                        <Shot
+                            id="tasks"
+                            en="The Tasks tab, with a thread open."
+                            bn="Tasks ট্যাব, একটি থ্রেড খোলা অবস্থায়।"
+                        />
+                    </Step>
+                    <Step
+                        en={
+                            <>
                                 Press <Ui>History</Ui> to see every recorded
                                 change to the project, stage moves, team changes
                                 and tender-document and tender-product changes
@@ -515,8 +598,8 @@ export default function ProjectDetailsGuide() {
                 />
                 <Message
                     text="Someone you chose is already on the team."
-                    en="One of the people is already a member. Remove them from your list, or change their role with the pencil instead."
-                    bn="বেছে নেওয়া একজন ইতিমধ্যে সদস্য। তাঁকে আপনার তালিকা থেকে সরান, অথবা কলম দিয়ে তাঁর ভূমিকা বদলান।"
+                    en="One of the people is already a member, active or deactivated. Remove them from your list, change their role with the pencil, or activate them again from the Inactive section instead."
+                    bn="বেছে নেওয়া একজন ইতিমধ্যে সদস্য, সক্রিয় বা নিষ্ক্রিয় যাই হোক। তাঁকে আপনার তালিকা থেকে সরান, কলম দিয়ে ভূমিকা বদলান, অথবা Inactive অংশ থেকে তাঁকে আবার সক্রিয় করুন।"
                 />
                 <Message
                     text="Choose an active employee of this company."
@@ -549,9 +632,14 @@ export default function ProjectDetailsGuide() {
                     bn="ফাইলটি অন্য ধরনের, অথবা নামে যা লেখা তা নয়। প্রতিটি ফাইল সর্বোচ্চ ২০ MB হতে পারে।"
                 />
                 <Message
-                    text="Responsible for 2 tender documents. Reassign them first."
-                    en="This team member is named on tender documents, so they cannot be removed from the team. Edit those documents and choose someone else (or nobody), then remove them."
-                    bn="এই টিম সদস্য টেন্ডার ডকুমেন্টের দায়িত্বে আছেন, তাই তাঁকে টিম থেকে বাদ দেওয়া যায় না। ওই ডকুমেন্টগুলো Edit করে অন্য কাউকে (বা কাউকে নয়) দিন, তারপর বাদ দিন।"
+                    text="Choose who takes over 2 tender documents."
+                    en="This member is responsible for tender documents (and may also carry open tasks, named the same way). Pick another active member of the team in the box the dialog offers, and their responsibilities and work transfer to that person in the same step."
+                    bn="এই সদস্য টেন্ডার ডকুমেন্টের দায়িত্বে আছেন (এবং হয়তো চলমান টাস্কও বহন করছেন, একই ভাবে উল্লেখ করা হয়)। ডায়ালগের বক্স থেকে টিমের আরেকজন সক্রিয় সদস্য বেছে নিন, তাঁর দায়িত্ব ও কাজ একই ধাপে সেই ব্যক্তির কাছে চলে যাবে।"
+                />
+                <Message
+                    text="Add another active member to the team before deactivating this one."
+                    en="This member carries work that has to go to someone, but nobody else on the team is active right now. Add or activate another member first."
+                    bn="এই সদস্যের কাছে কাজ আছে যা কাউকে না কাউকে দিতে হবে, কিন্তু এই মুহূর্তে টিমের আর কেউ সক্রিয় নেই। আগে আরেকজন সদস্য যোগ করুন বা সক্রিয় করুন।"
                 />
                 <Message
                     text="Tender products can be changed only while the project is Upcoming."
@@ -587,9 +675,9 @@ export default function ProjectDetailsGuide() {
 
             <GuideSection kind="mistakes">
                 <Callout
-                    tone="warn"
-                    en="A member is removed at once, with no Deleted tab to restore them from. You can add them again, but the project's History is the only record of who was removed and what role they had."
-                    bn="সদস্য সঙ্গে সঙ্গে বাদ যায়, ফিরিয়ে আনার জন্য কোনো Deleted ট্যাব নেই। আবার যোগ করা যায়, তবে কে বাদ গেলেন ও তাঁর ভূমিকা কী ছিল তার একমাত্র রেকর্ড প্রকল্পের History।"
+                    tone="info"
+                    en="Deactivating a member never deletes the row — it moves to the Inactive section, and Activate brings it straight back with its role intact. The only way to remove the row entirely is the project's own permanent delete, which takes its whole team with it."
+                    bn="সদস্যকে নিষ্ক্রিয় করলে সারিটি কখনো মুছে যায় না — এটি Inactive অংশে চলে যায়, এবং Activate চাপলে তার ভূমিকাসহ সঙ্গে সঙ্গে ফিরে আসে। সারিটি সম্পূর্ণ মুছে ফেলার একমাত্র উপায় প্রকল্পের নিজের চিরস্থায়ী মোছা, যা তার পুরো টিমকেও নিয়ে যায়।"
                 />
                 <Callout
                     tone="warn"

@@ -2,6 +2,7 @@
 
 namespace App\Enums\ProjectManagement;
 
+use App\Commands\ProjectManagement\ProjectTaskGateGuard;
 use App\Concerns\ProvidesOptions;
 use App\Contracts\LabelledEnum;
 use App\Enums\RecordStatus;
@@ -78,6 +79,26 @@ enum ProjectStage: string implements LabelledEnum
             self::OnHold => __('On Hold'),
             self::Completed => __('Completed'),
             self::Cancelled => __('Cancelled'),
+        };
+    }
+
+    /**
+     * Where this stage sits on the project's forward line, for
+     * {@see ProjectTaskGateGuard} (owner,
+     * 2026-12-26): a move to a strictly higher rank is gated while an open
+     * task of a lower rank remains. `OnHold` shares `Running`'s rank, so
+     * pausing and resuming are free but pausing cannot be used to slip past the
+     * gate. `Cancelled` has no rank and is never gated — ending a project is
+     * always free.
+     */
+    public function rank(): ?int
+    {
+        return match ($this) {
+            self::Upcoming => 1,
+            self::Evaluation => 2,
+            self::Running, self::OnHold => 3,
+            self::Completed => 4,
+            self::Cancelled => null,
         };
     }
 }

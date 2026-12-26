@@ -62,7 +62,7 @@ Settings. The agreed links — each arrives as its own slice and adds its own se
 | --- | --- |
 | **Projects** — **built**: Upcoming, Evaluation, Running, On Hold, Completed, Cancelled | A client project from lead to completion, carrying the `ProjectStage` lifecycle: **six lists over one table** ([§4](#projects--built)) |
 | Milestones | The dated deliverables of a project |
-| Tasks | The work items under a milestone |
+| Tasks — **built** (a tab on the details page, [§4](#project-tasks--built)) | Work a project manager assigns to a team member, with a deadline, on every phase but Completed or Cancelled; unfinished tasks block the project from advancing |
 | Members — **first slice built** (the team on the details page, [§4](#project-members--built)) | The employees on a project under its manager, each with a role; the per-contract billing rate comes with timesheets |
 | Tender documents — **built** (a card on the details page, [§4](#tender-documents--built)) | The papers an Upcoming project's tender needs, with deadlines, who is responsible and the uploaded files |
 | Tender products — **built** (a card on the details page, [§4](#tender-products--built)) | The goods an Upcoming project's tender asks for: product, quantity, unit, estimated price and delivery notes |
@@ -154,6 +154,13 @@ serves all six lists, fed the stage by the route.
   Cancelled is a reopen**: it needs `reopen` as well as `change-stage`, and the move is refused with a
   warning when the actor lacks it. The permission is passed to `ChangeProjectStageCommand` as a flag —
   commands never read the request.
+- **Unfinished tasks block a forward move** (owner, 2026-12-26, `ProjectTaskGateGuard`): a move to a
+  stage ranked **strictly higher** (`ProjectStage::rank()`: Upcoming 1, Evaluation 2, Running/On Hold 3,
+  Completed 4, Cancelled unranked) is refused while any task of a lower-ranked stage is not yet
+  `completed`, naming how many and where (*"2 open tasks in Evaluation. Complete them first."*). Moving
+  backwards, to On Hold, or to Cancelled is never gated — On Hold shares Running's rank so pausing cannot
+  be used to slip past it. A stage nobody wrote tasks for moves freely. Binds everyone, a super admin
+  included — the only way past is to complete, reassign or delete the blocking tasks.
 - **A Completed or Cancelled project cannot be edited** — `UpdateProjectCommand` refuses with a
   warning until it is reopened. The edit button is not drawn on those lists either.
 - **Deleting** is restorable, as Clients: *Delete* moves a project to the Deleted tab of its list, where
@@ -176,11 +183,15 @@ serves all six lists, fed the stage by the route.
   bulk verbs while a project — a deleted one included — names the row. A company that still has projects
   cannot be deleted either (`CompanyDeletionGuard`).
 - **A team under the manager** ([Project members](#project-members--built)): the manager leads it, so
-  someone on the team cannot be made the manager (*"This person is a member of the project. Remove them from
-  the team first."*, on the field), and an employee on any team — a deleted project's included — cannot
-  be deleted (`Hrm\EmployeeDeletionGuard`, counted through `ProjectMemberRepository`).
-- **No spreadsheet import.** Milestones, tasks, timesheets and billing requests are the next Management
-  slices and are not built; members have their first slice.
+  someone **actively** on the team cannot be made the manager (*"This person is a member of the project.
+  Remove them from the team first."*, on the field), and an employee **actively** on any team — a deleted
+  project's included — cannot be deleted (`Hrm\EmployeeDeletionGuard`, counted through
+  `ProjectMemberRepository`, active rows only since 2026-12-26: a member is deactivated, never deleted,
+  so the guard clears once every team they were on has let them go). A task still naming the employee as
+  its assignee protects them independently, through `project_tasks.assignee_employee_id`'s own
+  `restrictOnDelete()`.
+- **No spreadsheet import.** Milestones, timesheets and billing requests are the next Management
+  slices and are not built; members and tasks have their first slice.
 
 Tests: `tests/Feature/ProjectManagement/ProjectTest.php` (access, each stage's list, scoping, the
 generated number, validation, the tender fields, the details page, stage changes and the reopen rule,
@@ -278,31 +289,54 @@ sidebar link and no guide of its own — [`projects/project-details`](#project-d
   could be added.
 - **Change role** (`projects.management.members.update`) changes the role and nothing else; to swap a person,
   remove them and add another. Saving the same role writes and records nothing.
-- **Remove** (`projects.management.members.delete`) deletes the row at once — there is no Deleted tab, and
-  the person can be added again. **A member responsible for a tender document cannot be removed**
-  ([§4 Tender documents](#tender-documents--built)): the sentence names the table to go and fix, as a deletion
-  guard does ([ARCHITECTURE §9.14](../ARCHITECTURE.md#914-master-data-and-deletion-guards)); timesheets will add their own.
-- **Seeing the team** needs only `projects.management.projects.view`. The three team permissions are
-  granted to `project-manager` by its `projects.` rule and to no other seeded role but `super-admin`.
+- **A member is deactivated, never deleted** (owner, 2026-12-26, superseding the 2026-12-23 "removed"
+  shape). `project_members.status` (`RecordStatus`, [ARCHITECTURE §9.3.1](../ARCHITECTURE.md#931-activeinactive-status))
+  marks whether a row is currently on the team; the row itself is permanent, so a completed task or a
+  past tender-document responsibility always keeps its author. The Team tab shows the manager, then the
+  **active** members in the order they joined, then — in a separate, read-only **Inactive** section — anyone
+  deactivated, each with an **Activate** action.
+  - **Deactivate** (`projects.management.members.deactivate`) is refused outright while the member carries
+    an **open task** or is **responsible for a tender document**: a successor — another **active** member of
+    the same team — must be named, and both the open tasks and the responsibility transfer to them in the
+    same write (*"Choose who takes over 3 open tasks and 1 tender document."*; *"Add another active member
+    to the team before deactivating this one."* when nobody else is active). With nothing to transfer, no
+    successor is asked for.
+  - **Activate** (`projects.management.members.activate`) brings a deactivated member back; nothing from
+    before the deactivation is pulled back — the member simply resumes acting.
+  - **Adding the same employee again is refused**, pointing at Activate instead of letting a second row
+    exist: the unique index on `(project_id, employee_id)` counts an inactive row too.
+  - **An inactive member cannot act on the project**: not assignable to a task, not pickable as a tender
+    document's responsible member, and no write access. A super admin is unaffected, as always.
+  - `ProjectMemberRepository::activeEmployeeIdsIn()` is what every team-lock guard
+    (`TenderDocumentUploadGuard`, `TenderProductGuard::teamBlocker()`, and the tasks guard) checks — an
+    inactive member no longer counts as "on the team" for any of them. `employeeIdsIn()` (every status)
+    stays what the duplicate-add check and the Add-members picker use.
+  - An employee the guard still counts as **actively** on a team cannot be deleted from HRM
+    (`Hrm\EmployeeDeletionGuard`, counted through `ProjectMemberRepository::countForEmployee()`, active
+    rows only — a completed task's own `restrictOnDelete` on `employees` protects the historical record
+    independently of team membership).
+- **Seeing the team** needs only `projects.management.projects.view`. The team permissions are granted to
+  `project-manager` by its `projects.` rule and to no other seeded role but `super-admin`.
 - **A Completed or Cancelled project's team is read-only**, like the project (`ProjectTeamGuard::closedBlocker()`),
   and so is a **deleted** project's. The buttons are not drawn and the commands refuse with a warning, a
   super admin included. Reopening the project reopens its team.
 - **Audit is on the project**, not on the member row ([ARCHITECTURE §9.3](../ARCHITECTURE.md#93-audit-logging)):
-  each add, role change and removal writes one **`members-changed`** entry on the project — *"Project team
-  changed"* in Admin → Audit Log and the project's **History** — listing `Name (EMPLOYEE-ID) — role` for
-  everyone it touched (role changes list before and after). A removed member's row is gone, so History is the
-  record of who they were. Permanently deleting a project deletes its team (`project_id` cascades), and its
-  `force-deleted` snapshot lists the members.
-- **Routes:** `projects.management.{stage}.members.{store,update,destroy}` at `{project}/members[/{member}]`,
-  one set per stage; `{member}` is scoped to `{project}`, so another project's member is a 404, and a stale
-  stage, another company's project or a deleted project is a 404 too.
+  each add, role change, deactivation and activation writes one **`members-changed`** entry on the project —
+  *"Project team changed"* in Admin → Audit Log and the project's **History** — listing `Name (EMPLOYEE-ID)
+  — role` for everyone it touched (role changes and deactivation/activation list before and after; a
+  deactivation naming a successor also names what transferred to them). Permanently deleting a project
+  deletes its team (`project_id` cascades), and its `force-deleted` snapshot lists the members.
+- **Routes:** `projects.management.{stage}.members.{store,update,deactivate,activate}` at
+  `{project}/members[/{member}][/deactivate|activate]`, one set per stage; `{member}` is scoped to
+  `{project}`, so another project's member is a 404, and a stale stage, another company's project or a
+  deleted project is a 404 too.
 - **Demo data:** `DemoProjectDataSeeder` puts up to two other active employees on each new, undeleted demo
   project (roles from `TEAM_ROLES`); a team a person emptied is never refilled.
 
 Tests: `tests/Feature/ProjectManagement/ProjectMemberTest.php` (access, add several, all-or-nothing, each
-validation rule, role change, removal, the closed-project rule, 404s, the details-page props and the
-private fields that never travel, the manager rule and the employee deletion guard),
-`tests/Unit/Commands/ProjectManagement/ProjectMemberCommandsTest.php` and
+validation rule, role change, deactivate/activate, the successor transfer, the closed-project rule, 404s,
+the details-page props and the private fields that never travel, the manager rule and the employee
+deletion guard), `tests/Unit/Commands/ProjectManagement/ProjectMemberCommandsTest.php` and
 `tests/Feature/Repositories/ProjectManagement/ProjectMemberRepositoryTest.php`.
 
 #### Tender documents — built
@@ -477,6 +511,88 @@ details-page props, the 404s, the manager's notifications), `tests/Unit/Commands
 `tests/Feature/Repositories/ProjectManagement/TenderProductRepositoryTest.php`,
 `tests/Feature/ProjectManagement/TenderProductSeederTest.php`, and — for the outward guards — the Product and Unit
 tests and `ProductDeletionGuardTest` / `UnitDeletionGuardTest`.
+
+#### Project tasks — built
+
+*Built 2026-12-26 (owner).* Work a project manager assigns to a member of its team, with a deadline, on
+**every phase but Completed or Cancelled** — not Upcoming alone, unlike members, tender documents and
+tender products. It has no screen of its own — it is the *Tasks* tab of
+[`projects/project-details`](#project-details-page), which carries its guide in both languages.
+
+- **A task** (`project_tasks`, company-scoped, restorable) names an **assignee** — one **active** member
+  of the project's own team — a required **name**, an optional **description** and **remarks**, and a
+  required **deadline**. The assignee is carried twice: the **live** link (`project_member_id`, cleared
+  if the member row were ever removed — in practice a member is only deactivated, never deleted, §9.14)
+  and the **durable** record (`assignee_employee_id`, copied at write time), so a completed task still
+  names who did it after its member leaves the team. `stage` is stamped from the project's own stage when
+  the task is created and never changes.
+- **The deadline** cannot be in the past, and — when the project names a start or end date — not outside
+  them; `UpdateProjectCommand` carries the mirror rule, so a project's own dates can never be saved in a
+  way that strands a task's deadline. Moving a deadline **earlier** is an ordinary edit; moving it
+  **later** is an *extension* and needs a reason, kept in the thread.
+- **The lifecycle**: `pending` → the assignee files a **report** — words, files, or both — with
+  `…tasks.report`, becoming `submitted`; the **project manager alone** (`ProjectTaskGuard::reviewBlocker()`)
+  reviews it with `…tasks.review`, accepting (`completed` — the only status that clears the stage gate
+  below) or returning it with a required reason (`returned`, reported again). **The manager may file a
+  report on the assignee's behalf** (work reported verbally still has to reach the thread), and may then
+  accept their own submission — there is no second approver, unlike the approvals pattern of
+  [ARCHITECTURE §9.11](../ARCHITECTURE.md#911-approvals-planned); both acts are named under the manager in
+  the thread.
+- **The thread** holds the report, a return's reason, an extension's reason, and ordinary **comments**
+  from the manager or any **active** team member (`ProjectTaskGuard::teamBlocker()`; commenting needs no
+  permission of its own). Each entry may carry files — the same types and 20 MB cap as tender documents,
+  on the same private disk (`ProjectFileStorage`, renamed from `TenderDocumentStorage` when this landed —
+  [ARCHITECTURE §3](../ARCHITECTURE.md#3-top-level-layout)) — and an entry may be files-only or body-only,
+  never empty. Images and PDFs open in the shared document viewer; a DOCX downloads. **Only a plain
+  comment may be deleted**, by its author or the manager; the report, a return's reason and an extension's
+  reason are permanent. Reading a task attachment is **not** audited — it is a working file, not the
+  confidential tender paper the one audited read ([Tender documents](#tender-documents--built)) stays.
+- **Unfinished tasks block a forward stage change** (`ProjectTaskGateGuard`): a move to a stage ranked
+  strictly higher (`ProjectStage::rank()`: Upcoming 1, Evaluation 2, Running/On Hold 3, Completed 4,
+  Cancelled unranked) is refused while a task of a lower-ranked stage is not `completed`, naming how many
+  and where — *"2 open tasks in Evaluation. Complete them first."* Moving backwards, to On Hold, or to
+  Cancelled is **never** gated — On Hold shares Running's rank, so pausing cannot be used to slip past it.
+  A stage nobody wrote tasks for moves freely. **Binds everyone, a super admin included** — the only way
+  past is to complete, reassign or delete the blocking tasks. The *Change stage* dialog greys out the
+  stages this would block and says why, as convenience; the server still refuses the same move regardless
+  ([ARCHITECTURE §8.3](../ARCHITECTURE.md#83-navigation)).
+- **Writable on every stage but Completed or Cancelled**, and never on a deleted project
+  (`ProjectTaskGuard::stageBlocker()`), a super admin included.
+- **Permissions** — `projects.management.tasks.{create,update,delete,restore,force-delete,report,review}`;
+  **seeing** the tab needs only `projects.management.projects.view`. The project-manager role holds all
+  seven through its `projects.` rule; the narrow **`project-member`** role ([`admin.md`](admin.md)) holds
+  only `report`, for an employee's own account.
+- **Deleting is restorable**, as the project itself: *Delete* moves a task to its Deleted view, which
+  offers *Restore* or *Delete permanently*; a permanent delete removes its thread's files from disk. A
+  task has no deletion guard of its own — it is *part of* its project and cascades with it.
+- **Audit is on the project**, lifecycle only ([ARCHITECTURE §9.3](../ARCHITECTURE.md#93-audit-logging)):
+  one **`tasks-changed`** entry per created, reassigned, extended, submitted, reviewed, deleted, restored,
+  permanently deleted task, or a thread file added or removed. Ordinary comments are **not** audited — the
+  thread is itself the record — **except deleting one**, which is: a **`task-comment-deleted`** entry
+  names the task, who wrote it and the text, because erasing part of an otherwise-unaudited record is the
+  one act that has to be traceable.
+- **Notifications** (the bell; best effort, [ARCHITECTURE §9.7](../ARCHITECTURE.md#97-notifications--broadcasting)):
+  the assignee when assigned or reassigned, the manager when a report is submitted, the assignee when it
+  is reviewed — each skipping the actor themselves, each only through an employee with an **active**
+  sign-in account — and a **daily reminder** to the assignee *and* the manager while a task is not
+  `completed`: three days before its deadline, on the day, then every day overdue
+  (`project-tasks:send-reminders`, scheduled at 09:00 beside the tender-document reminder). Notices open
+  the details page's **Tasks** tab (`?tab=tasks`).
+- **Routes:** `projects.management.{stage}.tasks.{store,update,destroy,restore,force-delete,report,review}`
+  at `{project}/tasks[/{task}][/restore|force|report|review]`, one set per stage, `{task}` scoped to
+  `{project}`; nested, `….tasks.{task}.comments.{store,destroy}` and the thread's file reads,
+  `….comments.{comment}.files.{file}.view|download` — not screens.
+- **Demo data — its own seeder:** `Database\Seeders\ProjectManagement\ProjectTaskSeeder` gives every
+  **undeleted project with an active team and no tasks yet** two to four invented tasks (a realistic mix
+  of statuses, at least one completed and one overdue), deadlines clamped to the project's own dates when
+  it has them. Run it alone with
+  `php artisan db:seed --class="Database\Seeders\ProjectManagement\ProjectTaskSeeder"`; `DatabaseSeeder`
+  also calls it outside production. Idempotent, a console write (unaudited), refuses to run in production.
+
+Tests: `tests/Feature/ProjectManagement/ProjectTaskTest.php` (access per permission, the full lifecycle,
+the extension-reason rule, the stage gate, scoping, the details-page props), `tests/Unit/Commands/
+ProjectManagement/ProjectTaskCommandsTest.php`, `tests/Feature/Repositories/ProjectManagement/
+ProjectTaskRepositoryTest.php` and `tests/Feature/ProjectManagement/ProjectTaskNotificationsTest.php`.
 
 #### Billing method
 
@@ -1003,7 +1119,7 @@ approving command that stops anyone approving their own record.
 
 ## 6. Draft permission catalogue
 
-*Draft — not seeded*, except `projects.management.projects.*` (the eight actions below), `projects.management.members.{create,update,delete}`, `projects.management.tender-documents.{create,update,delete,upload}`, `projects.management.tender-products.{create,update,delete}`, `projects.settings.clients.*`, `projects.settings.product-categories.*`, `projects.settings.products.*`, `projects.settings.supplier-categories.*`,
+*Draft — not seeded*, except `projects.management.projects.*` (the eight actions below), `projects.management.members.{create,update,deactivate,activate}`, `projects.management.tender-documents.{create,update,delete,upload}`, `projects.management.tender-products.{create,update,delete}`, `projects.management.tasks.{create,update,delete,restore,force-delete,report,review}`, `projects.settings.clients.*`, `projects.settings.product-categories.*`, `projects.settings.products.*`, `projects.settings.supplier-categories.*`,
 `projects.settings.suppliers.*`, `projects.settings.tender-types.*`, `projects.settings.units.*`,
 `projects.settings.certification-categories.*` and `projects.settings.certifications.*`
 (`{view,create,update,delete,restore,force-delete}` each), which shipped with their screens ([§4](#4-main-entities)). Names follow `{module}.{resource}.{action}`, with `settings` added before the resource of a setup list ([ARCHITECTURE
@@ -1027,13 +1143,17 @@ and `PermissionDescriptions` when its screen is built.
 | `projects.management.projects.reopen` | **Built.** Also needed to move a project out of Completed or Cancelled ([§4](#project-stages)) |
 | `projects.management.members.create` | **Built.** Add one or several employees, each with a role, to a project's team |
 | `projects.management.members.update` | **Built.** Change a team member's role on the project |
-| `projects.management.members.delete` | **Built.** Remove an employee from a project's team |
+| `projects.management.members.deactivate` | **Built** (owner, 2026-12-26, replacing `.delete`). Deactivate a member, transferring any open task or tender-document responsibility to a chosen successor |
+| `projects.management.members.activate` | **Built** (owner, 2026-12-26). Bring a deactivated member back |
 | `projects.management.tender-documents.{create,update,delete}` | **Built.** Add, edit and remove the papers on a project's tender checklist (Upcoming only) |
 | `projects.management.tender-documents.upload` | **Built.** Add and remove a document's files — also needs to be the responsible member or the manager |
 | `projects.management.tender-products.{create,update,delete}` | **Built.** Add, edit and remove the lines of a project's tender product list (Upcoming only) — also needs to be the project manager or a team member (a super admin passes) |
+| `projects.management.tasks.{create,update,delete,restore,force-delete}` | **Built** (owner, 2026-12-26). Add, edit, delete and restore tasks — every stage but Completed or Cancelled |
+| `projects.management.tasks.report` | **Built.** File a task's report — the assignee, or the manager on their behalf |
+| `projects.management.tasks.review` | **Built.** Accept or return a task's report — the project manager alone |
 | `projects.milestones.{view,create,update,delete}` | Manage milestones |
-| `projects.tasks.{view,create,update,delete}` | Manage tasks |
-| ~~`projects.members.{view,manage}`~~ | Superseded 2026-12-23 by the three `projects.management.members.*` permissions above; who may set a billing rate will be named when billing is built |
+| ~~`projects.tasks.{view,create,update,delete}`~~ | Superseded 2026-12-26 by `projects.management.tasks.*` above — tasks landed under Management, not as a module-root permission, and with `report`/`review` instead of a bare `view` |
+| ~~`projects.members.{view,manage}`~~ | Superseded 2026-12-23 by the `projects.management.members.*` permissions above; who may set a billing rate will be named when billing is built |
 | `projects.timesheets.view` | See timesheets beyond one's own |
 | `projects.timesheets.manage` | Log hours on behalf of any member |
 | `projects.timesheets.approve` | Approve or reject submitted hours |
@@ -1053,7 +1173,10 @@ and `PermissionDescriptions` when its screen is built.
 - *Settled 2026-12-22:* moving a project between stages is its own permission (`change-stage`, with
   `reopen` to leave a closed stage), and the audit trail is the stage history — no history table.
 - The badge colour of each stage on the board (the lists have no stage badge: the list is the stage).
-- Can a member see tasks across the whole project, or only their own?
+- *Settled 2026-12-26:* any active team member (and the manager) sees every task of the project on its
+  Tasks tab — seeing it needs only `projects.management.projects.view` — not only their own; the
+  per-task `report`/`review` permissions decide who may *act*, not who may *see* (§4). There is no
+  cross-project "my tasks" list yet; a task notification links straight to its project's Tasks tab.
 - Who can see the cost rate and the profitability report? This is salary-derived data, so the
   likely answer is a separate permission.
 - Billing-request numbering: the format, and whether it is per company. (Project numbers are settled:

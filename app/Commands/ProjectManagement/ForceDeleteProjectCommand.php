@@ -12,7 +12,7 @@ use App\Repositories\ProjectManagement\ProjectRepository;
 use App\Repositories\ProjectManagement\TenderDocumentFileRepository;
 use App\Repositories\ProjectManagement\TenderDocumentRepository;
 use App\Services\Admin\AuditRecorder;
-use App\Services\ProjectManagement\TenderDocumentStorage;
+use App\Services\ProjectManagement\ProjectFileStorage;
 
 /**
  * Delete a project for good, recording what it was first — Eloquent cannot see
@@ -33,7 +33,7 @@ class ForceDeleteProjectCommand
         private readonly ProjectMemberRepository $members,
         private readonly TenderDocumentRepository $documents,
         private readonly TenderDocumentFileRepository $files,
-        private readonly TenderDocumentStorage $storage,
+        private readonly ProjectFileStorage $storage,
         private readonly AuditRecorder $audits,
     ) {}
 

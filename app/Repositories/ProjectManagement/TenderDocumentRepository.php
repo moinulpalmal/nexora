@@ -38,9 +38,16 @@ interface TenderDocumentRepository
 
     /**
      * How many documents name the member as responsible, for
-     * `RemoveProjectMemberCommand` (§9.14) — every scope removed.
+     * `DeactivateProjectMemberCommand` (§9.14) — every scope removed.
      */
     public function countForMember(int $memberId): int;
+
+    /**
+     * Move every document responsible for `$fromMemberId` to `$toMemberId`
+     * (owner, 2026-12-26), part of deactivating a member whose tasks and
+     * tender-document responsibilities transfer in the same act.
+     */
+    public function reassignResponsibility(int $fromMemberId, int $toMemberId): void;
 
     /**
      * The documents a reminder is due for: no file yet, on a project that is

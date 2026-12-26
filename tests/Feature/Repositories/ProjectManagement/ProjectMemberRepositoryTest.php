@@ -67,7 +67,7 @@ test('added members take the project\'s company and the actor\'s stamp', functio
         ->and($added[0]->relationLoaded('employee'))->toBeTrue();
 });
 
-test('a role change stamps who made it, and a delete removes the row', function () {
+test('a role change stamps who made it, and deactivating then activating never removes the row', function () {
     $member = ProjectMember::factory()->for(Project::factory()->for($this->company)->create())->create(['role' => 'Developer']);
 
     $this->members->updateRole($member, 'Lead');
@@ -75,9 +75,33 @@ test('a role change stamps who made it, and a delete removes the row', function 
     expect($member->refresh()->role)->toBe('Lead')
         ->and($member->last_updated_by)->toBe($this->user->id);
 
-    $this->members->delete($member);
+    $this->members->deactivate($member);
 
-    expect(ProjectMember::query()->count())->toBe(0);
+    expect($member->refresh()->isActive())->toBeFalse()
+        ->and(ProjectMember::query()->count())->toBe(1);
+
+    $this->members->activate($member);
+
+    expect($member->refresh()->isActive())->toBeTrue();
+});
+
+test('only active employees are offered by employeeIdsIn-sensitive callers, through activeEmployeeIdsIn', function () {
+    $project = Project::factory()->for($this->company)->create();
+    $active = ProjectMember::factory()->for($project)->create();
+    $inactive = ProjectMember::factory()->for($project)->create(['status' => 'I']);
+
+    expect($this->members->employeeIdsIn($project))->toBe([$active->employee_id, $inactive->employee_id])
+        ->and($this->members->activeEmployeeIdsIn($project))->toBe([$active->employee_id]);
+});
+
+test('the deactivation dialog is offered only the project\'s other active members', function () {
+    $project = Project::factory()->for($this->company)->create();
+    $member = ProjectMember::factory()->for($project)->create();
+    $otherActive = ProjectMember::factory()->for($project)->create();
+    ProjectMember::factory()->for($project)->create(['status' => 'I']);
+    ProjectMember::factory()->for(Project::factory()->for($this->company)->create())->create();
+
+    expect($this->members->otherActiveMembers($project, $member->id)->pluck('id')->all())->toBe([$otherActive->id]);
 });
 
 test('an employee is on a project once', function () {
@@ -87,17 +111,21 @@ test('an employee is on a project once', function () {
         ->toThrow(QueryException::class);
 });
 
-test('the teams an employee is on are counted whatever the scope and even when the project is deleted', function () {
+test('the active teams an employee is on are counted whatever the scope and even when the project is deleted, but a deactivated one is not', function () {
     $employee = Employee::factory()->for($this->other)->create();
     $mine = Project::factory()->for($this->company)->create();
     $theirs = Project::factory()->for($this->other)->create();
 
-    ProjectMember::factory()->for($mine)->create(['employee_id' => $employee->id, 'company_id' => $this->company->id]);
+    $memberInMine = ProjectMember::factory()->for($mine)->create(['employee_id' => $employee->id, 'company_id' => $this->company->id]);
     ProjectMember::factory()->for($theirs)->create(['employee_id' => $employee->id]);
     $theirs->delete();
 
     expect($this->members->countForEmployee($employee->id))->toBe(2)
         ->and($this->members->countForEmployee(999))->toBe(0);
+
+    $this->members->deactivate($memberInMine);
+
+    expect($this->members->countForEmployee($employee->id))->toBe(1);
 });
 
 test('a project permanently deleted takes its team, and an employee on a team cannot be deleted at the database', function () {

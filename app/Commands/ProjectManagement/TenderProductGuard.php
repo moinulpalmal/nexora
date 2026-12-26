@@ -58,7 +58,7 @@ class TenderProductGuard
 
         if ($employeeId !== null
             && ($project->manager_employee_id === $employeeId
-                || in_array($employeeId, $this->members->employeeIdsIn($project), true))) {
+                || in_array($employeeId, $this->members->activeEmployeeIdsIn($project), true))) {
             return null;
         }
 

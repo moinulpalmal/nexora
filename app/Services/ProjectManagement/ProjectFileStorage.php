@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Services\ProjectManagement;
 
 use Illuminate\Http\UploadedFile;
@@ -8,20 +10,27 @@ use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * Where a tender document's files live (owner, 2026-12-23). Infrastructure, not
- * a use case: it is the private `local` disk, not a table, so it is a service
- * and not a repository (ARCHITECTURE.md §7).
+ * Where a project's attached files live (owner, 2026-12-23; renamed from
+ * `TenderDocumentStorage` on 2026-12-26 when task attachments needed the same
+ * private disk, allowed types, cap and gated responses). Infrastructure, not a
+ * table, so it is a service and not a repository (ARCHITECTURE.md §7).
  *
- * The disk is private on purpose — tender papers are confidential — so a file is
- * reached only through the controller's gated `view` and `download` routes, never
- * a URL. Each file is stored under a random name; the name the uploader gave it
- * is kept in the row.
+ * The disk is private on purpose — tender papers are confidential, and task
+ * attachments are kept off a public URL too — so a file is reached only
+ * through a controller's gated `view` and `download` routes, never a URL.
+ * Each owner (tender documents, task comments) gets its own directory; each
+ * file is stored under a random name, with the name the uploader gave it kept
+ * in its row.
  */
-class TenderDocumentStorage
+class ProjectFileStorage
 {
     public const string DISK = 'local';
 
-    public const string DIRECTORY = 'tender-documents';
+    /** Where a tender document's files are stored. */
+    public const string TENDER_DOCUMENTS_DIRECTORY = 'tender-documents';
+
+    /** Where a task thread entry's files are stored (owner, 2026-12-26). */
+    public const string TASK_COMMENTS_DIRECTORY = 'project-tasks';
 
     /** The types a file may be, and the one mime each is served as. */
     public const array MIME_BY_EXTENSION = [
@@ -37,7 +46,8 @@ class TenderDocumentStorage
     public const int MAX_KILOBYTES = 20480;
 
     /**
-     * Store an uploaded file under a random name.
+     * Store an uploaded file under a random name, in the given directory — one
+     * of this class's `*_DIRECTORY` constants.
      *
      * The extension and the mime come from what the file *is* (the content), not
      * from what its name claims: a DOCX is a zip, so the guessed extension may be
@@ -46,7 +56,7 @@ class TenderDocumentStorage
      *
      * @return array{path: string, original_name: string, mime: string, size: int}
      */
-    public function store(UploadedFile $file): array
+    public function store(UploadedFile $file, string $directory): array
     {
         $extension = strtolower((string) $file->extension());
 
@@ -54,7 +64,7 @@ class TenderDocumentStorage
             $extension = strtolower($file->getClientOriginalExtension());
         }
 
-        $path = $file->storeAs(self::DIRECTORY, Str::uuid()->toString().'.'.$extension, self::DISK);
+        $path = $file->storeAs($directory, Str::uuid()->toString().'.'.$extension, self::DISK);
 
         return [
             'path' => (string) $path,

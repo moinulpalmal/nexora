@@ -9,7 +9,7 @@ use App\Models\ProjectManagement\TenderDocumentFile;
 use App\Repositories\ProjectManagement\TenderDocumentFileRepository;
 use App\Repositories\ProjectManagement\TenderDocumentRepository;
 use App\Services\Admin\AuditRecorder;
-use App\Services\ProjectManagement\TenderDocumentStorage;
+use App\Services\ProjectManagement\ProjectFileStorage;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -26,7 +26,7 @@ class DeleteTenderDocumentCommand
         private readonly TenderDocumentRepository $documents,
         private readonly TenderDocumentFileRepository $files,
         private readonly TenderDocumentGuard $guard,
-        private readonly TenderDocumentStorage $storage,
+        private readonly ProjectFileStorage $storage,
         private readonly AuditRecorder $audits,
     ) {}
 

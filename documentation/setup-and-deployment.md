@@ -117,7 +117,10 @@ from compozit-suite's Windows `deploy/` supervisor. Whatever it is, a production
 4. `php artisan storage:link`; `php artisan config:cache route:cache view:cache`.
 5. Long-running, supervised processes: `queue:work` (default), `queue:work --queue=mail`,
    `reverb:start` (behind the web server's WebSocket proxy, with `REVERB_HOST/PORT/SCHEME` set to the
-   public endpoint), and the scheduler (`schedule:run` every minute — it carries the daily tender-document reminder at 09:00, and **tender document files live on the private `local` disk (`storage/app/private`), so that folder must be kept and backed up with the database**).
+   public endpoint), and the scheduler (`schedule:run` every minute — it carries the daily tender-document
+   reminder at 09:00 and, beside it, the daily project-task deadline reminder (owner, 2026-12-26), and
+   **tender document and task-thread files both live on the private `local` disk (`storage/app/private`),
+   so that folder must be kept and backed up with the database**).
 6. A configured mail server in Admin → Application Settings → Mail Server.
 7. `APP_ENV=production`, `APP_DEBUG=false` — Quick Login can then never appear.
 

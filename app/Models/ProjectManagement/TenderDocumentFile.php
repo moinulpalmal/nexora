@@ -16,7 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * One uploaded file of a tender document (owner, 2026-12-23). Company-scoped
  * (ARCHITECTURE.md §9.10); audited on the project, not on itself (§9.3).
  *
- * Nothing is mass-assignable: `TenderDocumentStorage` writes every column from
+ * Nothing is mass-assignable: `ProjectFileStorage` writes every column from
  * the validated upload, never from a request body.
  *
  * @property int $id

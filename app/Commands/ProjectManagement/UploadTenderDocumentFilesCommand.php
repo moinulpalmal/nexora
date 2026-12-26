@@ -8,7 +8,7 @@ use App\Models\ProjectManagement\TenderDocument;
 use App\Models\User;
 use App\Repositories\ProjectManagement\TenderDocumentFileRepository;
 use App\Services\Admin\AuditRecorder;
-use App\Services\ProjectManagement\TenderDocumentStorage;
+use App\Services\ProjectManagement\ProjectFileStorage;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -27,7 +27,7 @@ class UploadTenderDocumentFilesCommand
         private readonly TenderDocumentFileRepository $files,
         private readonly TenderDocumentGuard $guard,
         private readonly TenderDocumentUploadGuard $uploadGuard,
-        private readonly TenderDocumentStorage $storage,
+        private readonly ProjectFileStorage $storage,
         private readonly AuditRecorder $audits,
     ) {}
 
@@ -52,7 +52,7 @@ class UploadTenderDocumentFilesCommand
         try {
             DB::transaction(function () use ($project, $document, $uploads, &$stored): void {
                 foreach ($uploads as $upload) {
-                    $meta = $this->storage->store($upload);
+                    $meta = $this->storage->store($upload, ProjectFileStorage::TENDER_DOCUMENTS_DIRECTORY);
                     $stored[] = $meta['path'];
 
                     $this->files->create($document, $meta['original_name'], $meta['path'], $meta['mime'], $meta['size']);

@@ -6,11 +6,13 @@ import { formatDateTime, formatLocalDateTime } from '@/lib/utils';
 import type {
     ProjectDetails,
     ProjectMember,
+    ProjectTask,
     TenderDocument,
     TenderProductLine,
 } from '@/types';
 
-export type ProjectTabKey = 'overview' | 'team' | 'documents' | 'products';
+export type ProjectTabKey =
+    'overview' | 'team' | 'documents' | 'products' | 'tasks';
 
 /** An amount in the project's currency, as the lists show the budget. */
 export function money(amount: string | null, currency: string) {
@@ -192,6 +194,7 @@ export default function ProjectOverviewTab({
     tenderDocuments,
     tenderProducts,
     tenderProductsTotal,
+    tasks,
     isUpcoming,
     onSelectTab,
 }: {
@@ -200,6 +203,7 @@ export default function ProjectOverviewTab({
     tenderDocuments: TenderDocument[];
     tenderProducts: TenderProductLine[];
     tenderProductsTotal: string | null;
+    tasks: ProjectTask[];
     /** The project is Upcoming and not deleted: only then does a tender deadline count down or a paper count as overdue. */
     isUpcoming: boolean;
     onSelectTab: (tab: ProjectTabKey) => void;
@@ -223,6 +227,13 @@ export default function ProjectOverviewTab({
     const unpriced = tenderProducts.filter(
         (line) => line.unit_price === null,
     ).length;
+    const openTasks = tasks.filter(
+        (task) => task.status.value !== 'completed',
+    ).length;
+    const submittedTasks = tasks.filter(
+        (task) => task.status.value === 'submitted',
+    ).length;
+    const overdueTasks = tasks.filter((task) => task.overdue).length;
     const teamNames = [
         project.manager.name,
         ...members.map((member) => member.name),
@@ -265,7 +276,37 @@ export default function ProjectOverviewTab({
                 </Tile>
             </div>
 
-            <div className="grid items-stretch gap-4 lg:grid-cols-3">
+            <div className="grid items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <SummaryBlock
+                    title="Tasks"
+                    testId="summary-tasks"
+                    viewLabel="View tasks"
+                    onView={() => onSelectTab('tasks')}
+                >
+                    {tasks.length === 0 ? (
+                        <p className="text-base-content/60">
+                            No tasks assigned yet.
+                        </p>
+                    ) : (
+                        <>
+                            <p>
+                                <span className="font-medium">{openTasks}</span>{' '}
+                                open of {tasks.length}
+                            </p>
+                            {submittedTasks > 0 && (
+                                <p className="text-info">
+                                    {submittedTasks} awaiting review
+                                </p>
+                            )}
+                            {overdueTasks > 0 && (
+                                <p className="text-error">
+                                    {overdueTasks} overdue
+                                </p>
+                            )}
+                        </>
+                    )}
+                </SummaryBlock>
+
                 <SummaryBlock
                     title="Tender documents"
                     testId="summary-documents"

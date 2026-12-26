@@ -114,7 +114,7 @@ test('the data rules: a free name, a member of the team and a deadline no later 
 test('who may upload to an assigned document', function (?int $employeeId, bool $allowed) {
     $project = tdProject();
     $members = Mockery::mock(ProjectMemberRepository::class);
-    $members->shouldReceive('employeeIdsIn')->andReturn([200, 300]);
+    $members->shouldReceive('activeEmployeeIdsIn')->andReturn([200, 300]);
 
     $guard = new TenderDocumentUploadGuard($members);
     $document = tdDocument($project, assigned: true);
@@ -133,7 +133,7 @@ test('who may upload to an assigned document', function (?int $employeeId, bool 
 test('who may upload to a document nobody is responsible for', function (?int $employeeId, bool $allowed) {
     $project = tdProject();
     $members = Mockery::mock(ProjectMemberRepository::class);
-    $members->shouldReceive('employeeIdsIn')->with($project)->andReturn([200, 300]);
+    $members->shouldReceive('activeEmployeeIdsIn')->with($project)->andReturn([200, 300]);
 
     $guard = new TenderDocumentUploadGuard($members);
 
@@ -148,7 +148,7 @@ test('who may upload to a document nobody is responsible for', function (?int $e
 test('a super admin may upload to any document, even with no employee and not on the team', function (bool $assigned) {
     $project = tdProject();
     $members = Mockery::mock(ProjectMemberRepository::class);
-    $members->shouldReceive('employeeIdsIn')->andReturn([200]);
+    $members->shouldReceive('activeEmployeeIdsIn')->andReturn([200]);
 
     $guard = new TenderDocumentUploadGuard($members);
     $document = tdDocument($project, assigned: $assigned);

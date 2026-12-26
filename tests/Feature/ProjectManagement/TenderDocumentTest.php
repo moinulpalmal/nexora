@@ -487,23 +487,22 @@ test('a file stays readable after the project has moved on', function () {
 | The team and the project
 */
 
-test('a member responsible for a document cannot be removed from the team', function () {
+test('deactivating a member responsible for a document transfers it to the chosen successor', function () {
     $member = ProjectMember::factory()->for($this->project)->create();
-    TenderDocument::factory()->for($this->project)->count(2)->create(['project_member_id' => $member->id]);
+    $successor = ProjectMember::factory()->for($this->project)->create();
+    $documents = TenderDocument::factory()->for($this->project)->count(2)->create(['project_member_id' => $member->id]);
 
-    $user = userWithPermissions('projects.management.projects.view', 'projects.management.members.delete');
+    $user = userWithPermissions('projects.management.projects.view', 'projects.management.members.deactivate');
     $user->companies()->attach($this->company);
     $user->forceFill(['selected_company_id' => $this->company->id])->saveQuietly();
 
-    $response = $this->actingAs($user)->delete(route('projects.management.upcoming.members.destroy', [$this->project, $member]));
+    $response = $this->actingAs($user)->patch(route('projects.management.upcoming.members.deactivate', [$this->project, $member]), [
+        'successor_member_id' => $successor->id,
+    ]);
 
-    assertToast($response, 'warning');
-    $response->assertSessionHas('inertia.flash_data.toast.message', 'Responsible for 2 tender documents. Reassign them first.');
-    expect(ProjectMember::query()->whereKey($member->id)->exists())->toBeTrue();
-
-    TenderDocument::query()->update(['project_member_id' => null]);
-
-    assertToast($this->delete(route('projects.management.upcoming.members.destroy', [$this->project, $member])), 'success');
+    assertToast($response, 'success');
+    expect($member->refresh()->isActive())->toBeFalse()
+        ->and(TenderDocument::query()->whereKey($documents->pluck('id'))->pluck('project_member_id')->unique()->all())->toBe([$successor->id]);
 });
 
 test('permanently deleting a project removes its documents\' files from the disk', function () {

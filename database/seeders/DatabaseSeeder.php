@@ -10,6 +10,7 @@ use Database\Seeders\ProjectManagement\CertificationCategorySeeder;
 use Database\Seeders\ProjectManagement\CertificationSeeder;
 use Database\Seeders\ProjectManagement\DemoProjectDataSeeder;
 use Database\Seeders\ProjectManagement\ProductCategorySeeder;
+use Database\Seeders\ProjectManagement\ProjectTaskSeeder;
 use Database\Seeders\ProjectManagement\TenderDocumentSeeder;
 use Database\Seeders\ProjectManagement\TenderProductSeeder;
 use Database\Seeders\ProjectManagement\UnitSeeder;
@@ -43,6 +44,7 @@ class DatabaseSeeder extends Seeder
                 DemoProjectDataSeeder::class,
                 TenderDocumentSeeder::class,
                 TenderProductSeeder::class,
+                ProjectTaskSeeder::class,
             ]);
         }
     }

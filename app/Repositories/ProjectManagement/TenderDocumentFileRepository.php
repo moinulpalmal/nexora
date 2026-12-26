@@ -8,7 +8,7 @@ use Illuminate\Support\Collection;
 
 /**
  * Every tender_document_files table read and write (ARCHITECTURE.md §7). The
- * bytes live on a disk and are `TenderDocumentStorage`'s; this is the row.
+ * bytes live on a disk and are `ProjectFileStorage`'s; this is the row.
  */
 interface TenderDocumentFileRepository
 {

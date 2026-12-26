@@ -12,6 +12,8 @@ use App\Enums\Imports\ImportStatus;
 use App\Enums\Imports\SheetFileType;
 use App\Enums\ProjectManagement\ProjectBillingMethod;
 use App\Enums\ProjectManagement\ProjectStage;
+use App\Enums\ProjectManagement\ProjectTaskCommentKind;
+use App\Enums\ProjectManagement\ProjectTaskStatus;
 use InvalidArgumentException;
 
 /**
@@ -57,6 +59,8 @@ final class EnumRegistry
         // ProjectManagement
         ProjectBillingMethod::class,
         ProjectStage::class,
+        ProjectTaskCommentKind::class,
+        ProjectTaskStatus::class,
     ];
 
     /**

@@ -62,6 +62,6 @@ class TenderDocumentUploadGuard
             return $document->member?->employee_id === $employeeId;
         }
 
-        return in_array($employeeId, $this->members->employeeIdsIn($project), true);
+        return in_array($employeeId, $this->members->activeEmployeeIdsIn($project), true);
     }
 }

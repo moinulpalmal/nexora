@@ -65,7 +65,8 @@ app/
                               RespondsWithCommandResult, WritesRowByRow
   Console/Commands/           SyncEnums (`php artisan enums:sync`), TrainingGaps (`training:gaps`),
                               SendTenderDocumentReminders (`tender-documents:send-reminders`, the
-                              application's first scheduled task — §9.7)
+                              application's first scheduled task — §9.7), SendProjectTaskReminders
+                              (`project-tasks:send-reminders`, the second — §9.7)
   Contracts/                  Auditable, IdentifiedEnum, LabelledEnum
   Data/{Module}/              The readonly input DTO of each write, e.g. Data/Hrm/DepartmentData
   Enums/                      FilterType, RecordStatus, Theme, EnumRegistry (module-less)
@@ -86,7 +87,9 @@ app/
                               TenderType, Unit, CertificationCategory, Certification, VerificationItem,
                               ProjectMember (a project's team, written from its details page) and
                               TenderDocument (its tender checklist and their files, same page) and
-                              TenderProduct (its tender product list, same page);
+                              TenderProduct (its tender product list, same page) and
+                              ProjectTask, ProjectTaskComment (the project's tasks and their threads,
+                              same page);
                               Hrm/ also Department, DepartmentImport, Designation, DesignationImport,
                               Employee, EmployeeImport
   Http/Middleware/            EnsureUserIsActive, EnsurePasswordIsChanged, HandleAppearance, HandleInertiaRequests
@@ -113,10 +116,15 @@ app/
                               TenderDocument + TenderDocumentFile (the same: part of the project, audited
                               on it, files on a private disk — §9.3), TenderProduct (the same: a
                               product, quantity, unit and estimated price on the project's tender
-                              list, audited on the project — §9.3)
+                              list, audited on the project — §9.3), ProjectTask (the same: one piece of
+                              work on the project, writable on every stage but Completed or Cancelled,
+                              audited on the project — §9.3, §9.14), ProjectTaskComment +
+                              ProjectTaskCommentFile (a task's thread and its files; only a comment's
+                              deletion is audited, on the project)
   Notifications/Admin/        AccountChanged
   Notifications/ProjectManagement/  TenderDocumentAssigned, TenderDocumentDeadlineReminder,
-                              TenderProductChanged (§9.7)
+                              TenderProductChanged, ProjectTaskAssigned, ProjectTaskSubmitted,
+                              ProjectTaskReviewed, ProjectTaskDeadlineReminder (§9.7)
   Observers/                  ActorObserver
   Providers/                  AppServiceProvider, FortifyServiceProvider, RepositoryServiceProvider
                               (every repository interface → its Eloquent class, §7)
@@ -135,10 +143,12 @@ app/
   Services/Hrm/               DepartmentImportBlueprint (the first real importer),
                               DesignationImportBlueprint, EmployeeImportBlueprint — a blueprint stays
                               a service (§9.13)
-  Services/ProjectManagement/ infrastructure of the Projects module (§7): TenderDocumentStorage (the
-                              private `local` disk and the gated file responses), TenderDocumentNotifier
-                              (who hears about a tender document, §9.7), TenderProductNotifier (the
-                              manager, when someone else changes the tender product list)
+  Services/ProjectManagement/ infrastructure of the Projects module (§7): ProjectFileStorage (renamed
+                              from TenderDocumentStorage, 2026-12-26, when task attachments needed the
+                              same private `local` disk, allowed types and gated responses — a directory
+                              per owner), TenderDocumentNotifier (who hears about a tender document,
+                              §9.7), TenderProductNotifier (the manager, when someone else changes the
+                              tender product list), ProjectTaskNotifier (who hears about a task, §9.7)
   Services/Training/          TrainingRegistry (reads config/training.php), TrainingGapFinder
   Services/Imports/           the mapped-import engine (§9.13): ImportRunner, SheetReader,
                               ImportBlueprint, ImportRegistry, the DTOs ImportLimits/Outcome/Preview
@@ -153,7 +163,9 @@ database/
                               DemoProjectDataSeeder and TenderDocumentSeeder (invented sample rows,
                               non-production only; the latter gives every Upcoming project a file-less
                               tender checklist and can be run alone); TenderProductSeeder (the same for
-                              the tender product list)
+                              the tender product list); ProjectTaskSeeder (the same, 2026-12-26: a
+                              realistic mix of statuses and an overdue one, for any undeleted project
+                              with an active team and no tasks yet, runnable alone)
 public/
   images/training/            guide screenshots, {key}/{shot}.png, committed. Never public/training/:
                               Apache would serve that folder instead of the /training route
@@ -369,12 +381,22 @@ which every operation on it is done and where the later slices will be added, an
 **tender fields** — security amount, submission date and time, description — required once a tender
 type is chosen.
 **A project has a team under its manager** (owner, 2026-12-23): **Project members** — employees, each with
-a role on the project — added, re-roled and removed on the details page behind
-`projects.management.members.{create,update,delete}`; seeing the team needs only the project's `view`.
-A member row is *part of* its project, so it cascades with it, owes no deletion guard of its own and is
-**audited on the project, not on itself** (§9.3); the employee is master data, so an employee on any
-team cannot be deleted (§9.14). The manager is not also a member, and a Completed or Cancelled
-project's team is read-only until it is reopened. Routes `projects.management.{stage}.members.*`
+a role on the project — added, re-roled, deactivated and activated on the details page behind
+`projects.management.members.{create,update,deactivate,activate}`; seeing the team needs only the
+project's `view`. **A member is deactivated, never deleted** (owner, 2026-12-26, superseding the
+original "removed" shape): `project_members.status` marks the live roster, but the row is permanent, so
+a completed task or a past tender-document responsibility keeps naming its author. Deactivating a
+member who carries an open task or a tender-document responsibility requires naming a successor —
+another active member of the same team — and transfers both to them in the same write; with nothing to
+transfer, none is asked for. The unique index on `(project_id, employee_id)` counts an inactive row
+too, so re-adding the same employee is refused and pointed at Activate instead. A member row is *part
+of* its project, so it cascades with it, owes no deletion guard of its own and is **audited on the
+project, not on itself** (§9.3); the employee is master data, so an employee **actively** on any team
+cannot be deleted (§9.14) — a deactivated membership no longer blocks it, but a task still naming the
+employee does, through its own foreign key. Every team-lock guard (tender-document upload, tender
+products, tasks) now checks **active** membership only. The manager is not also a member, and a
+Completed or Cancelled project's team is read-only until it is reopened. Routes
+`projects.management.{stage}.members.*`
 (§6.2) are written by `ProjectMemberController`.
 **A tender has a checklist of papers** (owner, 2026-12-23): **Tender documents** — a name, a description,
 remarks, an upload deadline, an optional responsible team member and any number of files (image, PDF,
@@ -400,6 +422,34 @@ is a picker only; nothing stores it. Writing carries a second lock (§9.1): the 
 (a super admin excepted). The manager is told when someone else changes the list (§9.7). The product and the
 unit are master data, so a product or unit on any line cannot be deleted (§9.14). Routes
 `projects.management.{stage}.tender-products.*` (§6.2) are written by `TenderProductController`.
+**A project has tasks, on every phase** (owner, 2026-12-26): one piece of work — a **name**, an optional
+**description** and **remarks**, a **deadline** and an **assignee** (one of the project's own, **active**
+team members) — on the details page's Tasks tab, behind
+`projects.management.tasks.{create,update,delete,restore,force-delete,report,review}`. Unlike members,
+tender documents or tender products, tasks are writable on **every stage but Completed or Cancelled**, not
+Upcoming alone. A task is *part of* its project: it cascades with it, is restorable like the project
+itself, and its **lifecycle** is audited on the *project* (§9.3) — its own comment thread is not. Its
+assignee is carried twice: `project_member_id`, the live link (nulled if the member row is ever gone,
+though a member is only ever deactivated — §9.14), and `assignee_employee_id`, the durable record copied
+onto the row at write time, so a completed task still names who did it after its member leaves the team.
+**The lifecycle**: `pending` → the assignee (or, on their behalf, the project manager) files a **report** —
+words, files, or both, on the private disk `ProjectFileStorage` already serves tender documents from
+(renamed, §3) — → `submitted` → the **manager alone** reviews it, accepting (`completed`, the only status
+that clears the stage gate below) or returning it with a reason (`returned`, reported again). **Its
+thread** holds the report, a return's reason, a deadline **extension**'s reason (required only when a new
+deadline is **later** than the old one — moving it earlier is an ordinary edit) and ordinary comments from
+the manager or any **active** team member; a comment, and only a comment, may be deleted by its author or
+the manager, and that one deletion **is** audited (`AuditEvent::TaskCommentDeleted`) — the thread is
+otherwise the unaudited record of what was said. **Unfinished tasks block a forward stage change**
+(`ProjectTaskGateGuard`, owner, 2026-12-26): a move to a stage ranked strictly higher
+(`ProjectStage::rank()`) is refused while a lower-ranked task is not `completed`, binding everyone; moving
+backwards, to On Hold, or to Cancelled is never gated. `UpdateProjectCommand` gained the mirror rule:
+a project's dates cannot be saved so as to strand a task's deadline outside them. Routes
+`projects.management.{stage}.tasks.*` and nested `….tasks.{task}.comments.*` (§6.2) are written by
+`ProjectTaskController` and `ProjectTaskCommentController`. Notified, best effort, through
+`ProjectTaskNotifier` (§9.7): the assignee on assignment, the manager on submission, the assignee on
+review, and both daily while a task nears or passes its deadline
+(`project-tasks:send-reminders`, §9.7, §13).
 The module stays 🧪 while its overview still shows sample data; the sidebar group is already a
 list of links, each behind its own `useCan`. Reference:
 [`documentation/projects.md`](documentation/projects.md).
@@ -487,9 +537,11 @@ Create files with `php artisan make:* --no-interaction`.
   (owner, 2026-12-23, [§8.9](#89-a-details-page-shows-one-record-and-everything-done-to-it)): the one
   route whose `{project}` resolves in **any** stage, deleted rows included, so that an old address can
   forward to the current one. **The team under a project** (owner, 2026-12-23) adds
-  `projects.management.{stage}.members.{store,update,destroy}` (`{project}/members[/{member}]`,
-  `scopeBindings()` so another project's member is a 404) behind a second resource of the same section,
-  `projects.management.members.{create,update,delete}`; it has no list or `view` of its own — the team
+  `projects.management.{stage}.members.{store,update,deactivate,activate}`
+  (`{project}/members[/{member}][/deactivate|activate]`, `scopeBindings()` so another project's member
+  is a 404) behind a second resource of the same section,
+  `projects.management.members.{create,update,deactivate,activate}` (owner, 2026-12-26, replacing
+  `delete` — a member is deactivated, never deleted); it has no list or `view` of its own — the team
   is read on `show`. **The tender checklist** (owner, 2026-12-23) adds, the same way,
   `projects.management.{stage}.tender-documents.{store,update,destroy}`
   (`{project}/tender-documents[/{tenderDocument}]`), `….files.{store,destroy}` (`/files[/{file}]`) and the
@@ -502,7 +554,15 @@ Create files with `php artisan make:* --no-interaction`.
   `projects.management.{stage}.tender-products.{store,update,destroy}` (`{project}/tender-products[/{tenderProduct}]`,
   `scopeBindings()`) behind a fourth resource of the section,
   `projects.management.tender-products.{create,update,delete}`; it has no list, `view` or file reads of its own —
-  the lines are read on `show`. Classes
+  the lines are read on `show`. **Tasks** (owner, 2026-12-26) add, the same way,
+  `projects.management.{stage}.tasks.{store,update,destroy,restore,force-delete,report,review}`
+  (`{project}/tasks[/{task}][/restore|force|report|review]`, `scopeBindings()`, `restore`/`force-delete`
+  `->withTrashed()` as the settings lists' do) behind a fifth resource of the section,
+  `projects.management.tasks.{create,update,delete,restore,force-delete,report,review}`; nested under it,
+  `….tasks.{task}.comments.{store,destroy}` and the thread's two file reads, `….comments.{comment}.files.
+  {file}.view|download` — not screens, listed in `config/training.php → ignore_routes` — gated only by the
+  project's own `view` (commenting needs no permission of its own, only `ProjectTaskGuard`'s team lock).
+  Classes
   stay one level deep in the module folder ([§4](#4-the-organizing-rule)). **A section has no page of
   its own**, and a module has at most one segment of this kind per permission. **Settings holds setup
   lists, Management holds the working screens**: the 2026-11-04 rule that a working screen "stays
@@ -754,12 +814,19 @@ A confirmation raised from inside another dialog closes its parent through `onSu
   fails otherwise) + the check that uses it. On a deployed database, ship it in a migration that runs
   the seeder.
 - **Roles are rules over the catalogue**: `super-admin` (everything), `admin` (`admin.` and
-  `settings.` prefixes), `viewer` (every `.view`), and one business role per ERP module —
-  `project-manager` (`projects.`), `accountant` (`accounting.`), `hr-officer` (`hrm.`) (owner,
-  2026-10-28). `admin` is the system-administration role and gets no module prefix. Each seeded role
-  has a demo account (`DemoUserSeeder`: `admin`, `viewer`, `pm`, `accountant`, `hr`) outside
-  production. `SUPER_ADMIN_ONLY` keeps the audit log, mail
-  settings, quick login and sent mails from being handed out by rule. `ROLE_EXCLUSIONS` takes named
+  `settings.` prefixes), `viewer` (every `.view`, and every `.view-all`, suffix-anchored so neither
+  catches the other's sibling action — e.g. `.view` never matches `…view-all`), and one business role
+  per ERP module — `project-manager` (`projects.`), `accountant` (`accounting.`), `hr-officer` (`hrm.`)
+  (owner, 2026-10-28). **`project-member`** (owner, 2026-12-26) is the narrowest seeded role: exactly
+  `projects.management.projects.view` and `projects.management.tasks.report`, granted to an employee's
+  own sign-in account by an administrator — `Commands\Hrm\EmployeeAccount` still opens that account
+  with no role (§5). Its two rules are suffix-anchored on the full resource *and* action
+  (`.management.projects.view`, `.management.tasks.report`) rather than a prefix, for the same
+  anchoring reason. `admin` is the system-administration role and gets no module prefix. Each seeded
+  role has a demo account (`DemoUserSeeder`: `admin`, `viewer`, `pm`, `accountant`, `hr`, `member`
+  — the last not linked to an `Employee`, so every team-lock guard refuses it; `project-member` is in
+  practice granted to a real HRM employee's account) outside production. `SUPER_ADMIN_ONLY` keeps the
+  audit log, mail settings, quick login and sent mails from being handed out by rule. `ROLE_EXCLUSIONS` takes named
   permissions back from one role after its rules match: `hr-officer` gets no
   `hrm.designations.{delete,restore,force-delete}`, because a designation is shared by every company
   and an officer works for one (owner, 2026-10-29); `project-manager` likewise gets no
@@ -914,6 +981,14 @@ when there is none, and `app.blade.php` links the uploaded favicon (falling back
   whenever someone **other than the manager** changes the list — only through an employee with an *active*
   sign-in account, best effort. No reminder, no schedule. Document and product notices link to their own tab
   of the details page (`?tab=documents`, `?tab=products`, owner, 2026-12-24).
+- **Tasks notify everyone they touch** (owner, 2026-12-26), through `Services\ProjectManagement\ProjectTaskNotifier`:
+  the assignee when assigned or reassigned, the manager when a report is submitted, the assignee when it is
+  reviewed (accepted or returned) — each skipping the actor themselves — and a **daily reminder**
+  (`ProjectTaskDeadlineReminder`) to the assignee *and* the manager for a task still not `completed`, three
+  days before its deadline, on the day, then every day overdue, each only through an employee with an
+  *active* sign-in account, best effort. The reminder is `project-tasks:send-reminders`, the application's
+  **second** scheduled task: `Schedule::command(…)->dailyAt('09:00')` beside the tender-document one in
+  `routes/console.php`. Task notices link to the details page's Tasks tab (`?tab=tasks`).
 - Development ports: Reverb listens on **6001** (`REVERB_SERVER_PORT`); 8080 is Laragon's Apache.
 
 ### 9.8 The enum registry
@@ -1063,14 +1138,21 @@ builds them.
   The delete, permanent-delete and two bulk commands all inject that guard (owner, 2026-12-14; it was
   `{Resource}Service::deletionBlocker()` before). **Projects is the newest referencing table**
   (owner, 2026-12-22): `ClientDeletionGuard`, `TenderTypeDeletionGuard` and `Hrm\EmployeeDeletionGuard`
-  (a project's manager, counted through `ProjectRepository`, and — since 2026-12-23 — a member of a
-  project's team, counted through `ProjectMemberRepository`; it sits beside `EmployeeAccountGuard`,
-  which protects the sign-in account) each count with every scope removed, and `CompanyDeletionGuard` has a projects clause first.
-  **A project member is itself referenced** (2026-12-23): a tender document names its responsible member, so
-  `RemoveProjectMemberCommand` carries the clause ("Responsible for 2 tender documents. Reassign them
-  first.", counted through `TenderDocumentRepository`) with `restrictOnDelete()` underneath — the one
-  guard that lives in a command and not in a `{Resource}DeletionGuard`, because a member has no master
-  table of its own. **A tender product line references a product and a unit** (2026-12-23), so
+  (a project's manager, counted through `ProjectRepository`, and — since 2026-12-23 — an **actively**
+  on a project's team, counted through `ProjectMemberRepository::countForEmployee()`; it sits beside
+  `EmployeeAccountGuard`, which protects the sign-in account) each count with every scope removed, and
+  `CompanyDeletionGuard` has a projects clause first. **A deactivated membership does not block the
+  employee's own deletion** (owner, 2026-12-26 — a member is deactivated, never deleted, see below, so
+  `countForEmployee()` counts only active rows; a task naming the employee still protects them, through
+  `project_tasks.assignee_employee_id`'s own `restrictOnDelete()`, independently of team membership).
+  **A project member is itself referenced** (2026-12-23): a tender document names its responsible
+  member and a task names its assignee, so `DeactivateProjectMemberCommand` carries the clause
+  ("Choose who takes over 2 open tasks and 1 tender document.", counted through `ProjectTaskRepository`
+  and `TenderDocumentRepository`) and **requires a successor** rather than refusing outright — both
+  transfer to them in the same write. This is the one guard that lives in a command and not in a
+  `{Resource}DeletionGuard`, because a member has no master table of its own; `restrictOnDelete()`
+  underneath is moot since a member row is never deleted at all any more. **A tender product line
+  references a product and a unit** (2026-12-23), so
   `ProductDeletionGuard` and `UnitDeletionGuard` ("Used on 3 tender products. Remove them first.", counted
   through `TenderProductRepository`) sit in front of the four delete verbs of each, with `restrictOnDelete()`
   underneath — Product and Unit no longer ship without a guard.
@@ -1231,6 +1313,7 @@ module adds its row to `MODULE_DOCS` in the hook ([§11](#11-adding-a-new-module
 | `php artisan test -c phpunit.browser.xml` | browser tests (after `npm run build`) |
 | `composer ci:check` | ESLint, Prettier, `tsc`, `npm audit --omit=dev`, Pint, PHPStan L7, Pest |
 | `php artisan tender-documents:send-reminders` | the daily tender-document reminder; scheduled at 09:00 by `routes/console.php` ([§9.7](#97-notifications--broadcasting)) |
+| `php artisan project-tasks:send-reminders` | the daily task-deadline reminder; scheduled at 09:00 beside it ([§9.7](#97-notifications--broadcasting)) |
 | `php artisan enums:sync` | regenerate `lib/enums.ts` |
 | `php artisan wayfinder:generate --with-form` | regenerate Wayfinder output |
 | `php artisan training:gaps` | list every screen, guide, screenshot or translation the manual is missing (always exits 0; the gate is `TrainingGapsTest`) |

@@ -143,6 +143,14 @@ export default function AuditLogsGuide() {
                                     en: "Someone downloaded a tender document's file; it names the document and the file.",
                                     bn: 'কেউ টেন্ডার ডকুমেন্টের একটি ফাইল ডাউনলোড করেছেন; ডকুমেন্ট ও ফাইলের নাম লেখা থাকে।',
                                 },
+                                'tasks-changed': {
+                                    en: "A project's task changed — created, reassigned, its deadline extended, a report submitted, reviewed, deleted, restored, permanently deleted, or a thread file added or removed. It is recorded on the project, naming the task and what changed.",
+                                    bn: 'একটি প্রকল্পের টাস্ক বদলানো হয়েছে — তৈরি, পুনর্বণ্টন, মেয়াদ বাড়ানো, রিপোর্ট জমা, পর্যালোচনা, মোছা, ফিরিয়ে আনা, চিরতরে মোছা, বা থ্রেডের ফাইল যোগ বা অপসারণ। এটি প্রকল্পের নামে রেকর্ড হয়, টাস্ক ও কী বদলেছে তা উল্লেখ করে।',
+                                },
+                                'task-comment-deleted': {
+                                    en: "A comment was deleted from a task's thread — the one entry the thread allows erasing, so the erasure itself is recorded, naming the task, who wrote the comment and its text.",
+                                    bn: 'একটি টাস্কের থ্রেড থেকে একটি মন্তব্য মুছে ফেলা হয়েছে — থ্রেড শুধু এই একটি জিনিস মুছতে দেয়, তাই মোছাটাই রেকর্ড হয়, টাস্ক, কে মন্তব্যটি লিখেছেন এবং তার লেখাসহ।',
+                                },
                                 'permissions-changed': {
                                     en: "A role's permissions were changed, with the permissions before and after.",
                                     bn: 'একটি রোলের পারমিশন বদলানো হয়েছে — আগের ও পরের পারমিশনসহ।',

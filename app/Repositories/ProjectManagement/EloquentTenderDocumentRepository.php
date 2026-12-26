@@ -61,6 +61,14 @@ class EloquentTenderDocumentRepository implements TenderDocumentRepository
         return TenderDocument::withoutGlobalScopes()->where('project_member_id', $memberId)->count();
     }
 
+    public function reassignResponsibility(int $fromMemberId, int $toMemberId): void
+    {
+        TenderDocument::withoutGlobalScopes()
+            ->where('project_member_id', $fromMemberId)
+            ->get()
+            ->each(fn (TenderDocument $document) => $document->update(['project_member_id' => $toMemberId]));
+    }
+
     public function awaitingFiles(string $until): Collection
     {
         return TenderDocument::withoutGlobalScopes()

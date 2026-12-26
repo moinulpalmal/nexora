@@ -2,11 +2,13 @@
 
 namespace App\Http\Controllers\ProjectManagement;
 
+use App\Commands\ProjectManagement\ActivateProjectMemberCommand;
 use App\Commands\ProjectManagement\AddProjectMembersCommand;
-use App\Commands\ProjectManagement\RemoveProjectMemberCommand;
+use App\Commands\ProjectManagement\DeactivateProjectMemberCommand;
 use App\Commands\ProjectManagement\UpdateProjectMemberCommand;
 use App\Concerns\RespondsWithCommandResult;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\ProjectManagement\ProjectMemberDeactivateRequest;
 use App\Http\Requests\ProjectManagement\ProjectMembersStoreRequest;
 use App\Http\Requests\ProjectManagement\ProjectMemberUpdateRequest;
 use App\Models\ProjectManagement\Project;
@@ -21,8 +23,9 @@ use Illuminate\Http\RedirectResponse;
  * `{project}` resolves only inside the stage of the route
  * (`AppServiceProvider::configureRouteBindings()`), so a stale page, a deleted
  * project or another company's is a 404, and `{member}` is scoped to that
- * project, so another project's member is one too. The rules — a closed
- * project's team is read-only, the manager is not a member — are the commands'.
+ * project, so another project's member is one too. **A member is
+ * deactivated, never deleted** (owner, 2026-12-26) — the rules, including the
+ * successor transfer, are the commands'.
  */
 class ProjectMemberController extends Controller
 {
@@ -40,8 +43,16 @@ class ProjectMemberController extends Controller
         return $this->respond($update->handle($member, $request->role()), __('Role updated.'));
     }
 
-    public function destroy(Project $project, ProjectMember $member, RemoveProjectMemberCommand $remove): RedirectResponse
+    public function deactivate(ProjectMemberDeactivateRequest $request, Project $project, ProjectMember $member, DeactivateProjectMemberCommand $deactivate): RedirectResponse
     {
-        return $this->respond($remove->handle($member), __('Member removed from the team.'));
+        $successorId = $request->successorId();
+        $successor = $successorId !== null ? ProjectMember::query()->find($successorId) : null;
+
+        return $this->respond($deactivate->handle($member, $successor), __('Member deactivated.'));
+    }
+
+    public function activate(Project $project, ProjectMember $member, ActivateProjectMemberCommand $activate): RedirectResponse
+    {
+        return $this->respond($activate->handle($member), __('Member activated.'));
     }
 }

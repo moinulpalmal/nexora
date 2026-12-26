@@ -12,6 +12,7 @@ import ProjectOverviewTab from '@/components/projects/project-overview-tab';
 import type { ProjectTabKey } from '@/components/projects/project-overview-tab';
 import ProjectStageDialog from '@/components/projects/project-stage-dialog';
 import { PROJECT_STAGE_ROUTES } from '@/components/projects/project-stage-routes';
+import ProjectTasksCard from '@/components/projects/project-tasks-card';
 import ProjectTeamCard from '@/components/projects/project-team-card';
 import TenderDocumentsCard from '@/components/projects/tender-documents-card';
 import TenderProductsCard from '@/components/projects/tender-products-card';
@@ -29,6 +30,7 @@ import type {
     ProjectMember,
     ProjectMemberOption,
     ProjectPickerOption,
+    ProjectTask,
     StatusOption,
     TenderDocument,
     TenderProductLine,
@@ -42,6 +44,10 @@ type Props = {
     members: ProjectMember[];
     /** The employees the Add members dialog offers; empty unless the actor may add. */
     memberOptions: ProjectMemberOption[];
+    /** The work assigned on the project, across every phase. */
+    tasks: ProjectTask[];
+    /** The soft-deleted tasks, read only when the Deleted toggle is used. */
+    tasksDeleted: ProjectTask[];
     /** The papers the tender needs, with their files; each says whether this reader may upload. */
     tenderDocuments: TenderDocument[];
     /** The project is Upcoming and not deleted: the checklist can be changed. */
@@ -62,6 +68,8 @@ type Props = {
     stage: { value: ProjectStage; label: string };
     /** `ProjectStage::options()` — the stages it can be moved to. */
     stages: EnumOption[];
+    /** Stage value → the sentence naming why a move there is blocked by open tasks; absent means free. */
+    stageBlockers: Record<string, string>;
     statuses: StatusOption[];
     billingMethods: EnumOption[];
     clients: ProjectPickerOption[];
@@ -86,6 +94,8 @@ export default function ProjectShow({
     project,
     members,
     memberOptions,
+    tasks,
+    tasksDeleted,
     tenderDocuments,
     tenderDocumentsEditable,
     tenderProducts,
@@ -96,6 +106,7 @@ export default function ProjectShow({
     unitOptions,
     stage,
     stages,
+    stageBlockers,
     statuses,
     billingMethods,
     clients,
@@ -144,6 +155,11 @@ export default function ProjectShow({
             key: 'products',
             label: `Tender products (${tenderProducts.length})`,
             overdue: 0,
+        },
+        {
+            key: 'tasks',
+            label: `Tasks (${tasks.length})`,
+            overdue: tasks.filter((task) => task.overdue).length,
         },
     ];
     const requestedTab = new URLSearchParams(url.split('?')[1] ?? '').get(
@@ -278,6 +294,7 @@ export default function ProjectShow({
                                         submit={routes.stage.form(project.id)}
                                         stages={stages}
                                         currentStage={stage.value}
+                                        blockers={stageBlockers}
                                         title={`Move ${project.code} to another stage?`}
                                         description={
                                             isClosed
@@ -396,6 +413,7 @@ export default function ProjectShow({
                         tenderDocuments={tenderDocuments}
                         tenderProducts={tenderProducts}
                         tenderProductsTotal={tenderProductsTotal}
+                        tasks={tasks}
                         isUpcoming={isUpcoming}
                         onSelectTab={selectTab}
                     />
@@ -430,6 +448,28 @@ export default function ProjectShow({
                         mayWrite={tenderProductsMayWrite}
                         categoryOptions={productCategoryOptions}
                         unitOptions={unitOptions}
+                    />
+                )}
+
+                {activeTab === 'tasks' && (
+                    <ProjectTasksCard
+                        project={project}
+                        tasks={tasks}
+                        tasksDeleted={tasksDeleted}
+                        members={members}
+                        routes={routes.tasks}
+                        editable={!isDeleted && !isClosed}
+                        fileUrl={(taskId, commentId, fileId, inline) =>
+                            (inline
+                                ? routes.tasks.comments.files.view
+                                : routes.tasks.comments.files.download
+                            ).url({
+                                project: project.id,
+                                task: taskId,
+                                comment: commentId,
+                                file: fileId,
+                            })
+                        }
                     />
                 )}
             </div>

@@ -28,7 +28,7 @@ test('the seeder creates the catalogue and is idempotent', function () {
     $roles = Role::count();
 
     expect($permissions)->toBe(count(RolePermissionSeeder::names()))
-        ->and(Role::pluck('name')->sort()->values()->all())->toBe(['accountant', 'admin', 'hr-officer', 'project-manager', Role::SUPER_ADMIN, 'viewer']);
+        ->and(Role::pluck('name')->sort()->values()->all())->toBe(['accountant', 'admin', 'hr-officer', 'project-manager', 'project-member', Role::SUPER_ADMIN, 'viewer']);
 
     $this->seed(RolePermissionSeeder::class);
 
@@ -72,7 +72,7 @@ test('the viewer role is read-only and never reads the sensitive screens', funct
     $names = Role::findByName('viewer')->permissions->pluck('name');
 
     expect($names)->not->toBeEmpty()
-        ->and($names->every(fn (string $name): bool => str_ends_with($name, '.view')))->toBeTrue()
+        ->and($names->every(fn (string $name): bool => str_ends_with($name, '.view') || str_ends_with($name, '.view-all')))->toBeTrue()
         ->and($names)->not->toContain('admin.audit-logs.view')
         ->and($names)->not->toContain('admin.sent-mails.view');
 });

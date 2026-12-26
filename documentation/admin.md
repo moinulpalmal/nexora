@@ -150,13 +150,16 @@ its sentence, and the code that checks it — `PermissionDescriptionsTest` fails
 | --- | --- | --- |
 | `super-admin` | everything | passes every check via `Gate::before`; cannot be edited or deleted |
 | `admin` | every `admin.*` and `settings.*` except ★ | day-to-day administration |
-| `viewer` | every `*.view` except ★ | read-only |
+| `viewer` | every `*.view` and every `*.view-all` except ★ | read-only; `.view-all` is a separate suffix rule so it does not accidentally miss a sibling `.view` action |
 | `project-manager` | every `projects.*` except `projects.settings.tender-types.{delete,restore,force-delete}` `projects.settings.units.{delete,restore,force-delete}`, `projects.settings.certification-categories.{delete,restore,force-delete}` and `projects.settings.certifications.{delete,restore,force-delete}` | the Projects module; tender types, units of measure, certifications and certification categories are shared by every company, so their removal stays with super-admin (`ROLE_EXCLUSIONS`, [`projects.md` §4](projects.md#tender-types--built)) |
 | `accountant` | every `accounting.*` | the Accounting module (menu: Accounts) |
 | `hr-officer` | every `hrm.*` except `hrm.designations.{delete,restore,force-delete}` | the HRM module; designations are shared by every company, so their removal stays with super-admin (`ROLE_EXCLUSIONS`, [`hrm.md` §4.2](hrm.md#42-designations--built)) |
+| `project-member` | exactly `projects.management.projects.view` and `projects.management.tasks.report` | the narrowest seeded role (owner, 2026-12-26): an employee's own sign-in account, granted by an administrator — opening the account itself (`hrm.employees.create-account`) still gives no role. Can open the projects they manage or are an active team member of, and file their own task reports; nothing else |
 
 Each non-super role has a demo account outside production (`admin`, `viewer`, `pm`, `accountant`,
-`hr`, password `password`), offered by Quick Login.
+`hr`, `member`, password `password`), offered by Quick Login. `member` is not linked to an HRM
+employee, so it can sign in and hold the permissions but every team-lock guard refuses it — the role
+is meant for a real employee's account.
 
 The rules are prefixes/suffixes, so a permission added later reaches the right roles on the next seed.
 
@@ -193,7 +196,7 @@ and — for an enum people pick from on screen — its label. Like the permissio
   `Employee`, the Projects `Client`, `ProductCategory`, `Product`, `Supplier`, `SupplierCategory`, `TenderType`, `Unit`, `CertificationCategory` and `Certification`, and `SheetImport` (staged, confirmed, cancelled — not the rows it wrote) is recorded with
   old and new values; secrets (`password`, `remember_token`, the SMTP password) never are. The
   record-type filter is the morph map (`AppServiceProvider::MORPH_MAP`).
-- Also recorded: role, permission and company grants (`companies-changed`), changes to a project's team (`members-changed`, written on the *project* — [`projects.md`](projects.md#project-members--built)), changes to a project's tender documents and their files (`tender-documents-changed`, also on the project), changes to a project's tender product list (`tender-products-changed`, also on the project — [`projects.md`](projects.md#tender-products--built)), and each **view** and **download** of a tender document's file (`tender-document-viewed`, `tender-document-downloaded` — the one read the audit trail records, owner 2026-12-23; [`projects.md`](projects.md#tender-documents--built)), administrator password resets, force deletes, mails
+- Also recorded: role, permission and company grants (`companies-changed`), changes to a project's team (`members-changed`, written on the *project* — [`projects.md`](projects.md#project-members--built)), changes to a project's tender documents and their files (`tender-documents-changed`, also on the project), changes to a project's tender product list (`tender-products-changed`, also on the project — [`projects.md`](projects.md#tender-products--built)), and each **view** and **download** of a tender document's file (`tender-document-viewed`, `tender-document-downloaded` — the one read the audit trail records, owner 2026-12-23; [`projects.md`](projects.md#tender-documents--built)), a project's tasks (`tasks-changed` — created, reassigned, extended, submitted, reviewed, deleted, restored, permanently deleted, or a thread file added or removed, also on the project, owner 2026-12-26) and a deleted thread comment (`task-comment-deleted` — the one entry a task's otherwise-unaudited comment thread allows erasing, so the erasure itself is recorded), administrator password resets, force deletes, mails
   queued, the mail-server password changing, test mails, sign-ins, sign-outs and failed sign-ins (the
   login typed, never the password).
 - Console writes (seeders, tinker, migrations) are **not** audited — another reason not to change data
@@ -225,8 +228,8 @@ One page, a tab per setting, each with its own `.view` / `.update` pair; the pag
 ### 5.2 Quick Login
 
 A development aid: one-click sign-in buttons on `/login` for the seeded `superadmin` and the demo
-accounts of `DemoUserSeeder::ACCOUNTS` — `admin`, `viewer`, `pm`, `accountant`, `hr` (password
-`password`). **Shown only when switched on *and* `APP_ENV` is `local` or
+accounts of `DemoUserSeeder::ACCOUNTS` — `admin`, `viewer`, `pm`, `accountant`, `hr`, `member`
+(password `password`). **Shown only when switched on *and* `APP_ENV` is `local` or
 `testing`** — production never renders them, whatever the switch says. An account that is missing or
 inactive gets no button.
 

@@ -130,7 +130,14 @@ export default function ProjectsGuide() {
                                 chose. Any stage can move to any other, forward
                                 or back. To move several at once, tick their
                                 rows and use <Ui>Change stage</Ui> in the bar
-                                that appears.
+                                that appears.{' '}
+                                <Ui>
+                                    Moving forward is blocked while an earlier
+                                    phase still has open tasks
+                                </Ui>{' '}
+                                — the dialog greys out the stages this would
+                                block and says why; moving backward, to On Hold,
+                                or to Cancelled is never blocked.
                             </>
                         }
                         bn={
@@ -142,7 +149,10 @@ export default function ProjectsGuide() {
                                 থেকে যেকোনো ধাপে যাওয়া যায়, সামনে বা পিছনে।
                                 একসাথে কয়েকটি সরাতে সারিগুলোতে টিক দিন এবং যে
                                 বারটি দেখা যায় তাতে <Ui>Change stage</Ui>{' '}
-                                ব্যবহার করুন।
+                                ব্যবহার করুন। আগের কোনো ধাপে চলমান টাস্ক থাকলে
+                                সামনে এগোনো আটকে যায় — ডায়ালগে সেই ধাপগুলো
+                                ধূসর দেখায় ও কারণ বলে দেয়; পেছনে, On Hold-এ,
+                                বা Cancelled-এ যাওয়া কখনো আটকায় না।
                             </>
                         }
                     >
@@ -336,6 +346,11 @@ export default function ProjectsGuide() {
                     text="A Completed project can only be moved by someone allowed to reopen projects."
                     en="Moving a project out of Completed or Cancelled is a reopen. Ask someone who holds the reopen permission."
                     bn="Completed বা Cancelled থেকে প্রকল্প সরানো একটি reopen। যাঁর reopen অনুমতি আছে তাঁকে বলুন।"
+                />
+                <Message
+                    text="2 open tasks in Evaluation. Complete them first."
+                    en="A move forward is blocked by open work in an earlier phase, named with its stage. Open the Tasks tab, complete, reassign or delete those tasks, then move the project again — or move it to On Hold or Cancelled instead, which are never blocked."
+                    bn="আগের কোনো ধাপের চলমান কাজের কারণে সামনে যাওয়া আটকে গেছে, ধাপসহ উল্লেখ করা হয়েছে। Tasks ট্যাব খুলুন, সেই টাস্কগুলো সম্পন্ন, পুনর্বণ্টন বা মুছে ফেলুন, তারপর আবার সরান — অথবা On Hold বা Cancelled-এ সরান, যা কখনো আটকায় না।"
                 />
                 <Message
                     text="The project is already Running."

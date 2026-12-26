@@ -2,6 +2,7 @@
 
 namespace App\Repositories\ProjectManagement;
 
+use App\Enums\RecordStatus;
 use App\Models\ProjectManagement\Project;
 use App\Models\ProjectManagement\ProjectMember;
 use Illuminate\Support\Collection;
@@ -34,6 +35,16 @@ class EloquentProjectMemberRepository implements ProjectMemberRepository
             ->all());
     }
 
+    public function activeEmployeeIdsIn(Project $project): array
+    {
+        return array_values(ProjectMember::query()
+            ->where('project_id', $project->id)
+            ->active()
+            ->pluck('employee_id')
+            ->map(fn (mixed $id): int => (int) $id)
+            ->all());
+    }
+
     public function addMany(Project $project, array $members): array
     {
         $added = [];
@@ -55,13 +66,29 @@ class EloquentProjectMemberRepository implements ProjectMemberRepository
         $member->update(['role' => $role]);
     }
 
-    public function delete(ProjectMember $member): void
+    public function otherActiveMembers(Project $project, int $excludeMemberId): Collection
     {
-        $member->delete();
+        return ProjectMember::query()
+            ->where('project_id', $project->id)
+            ->active()
+            ->whereKeyNot($excludeMemberId)
+            ->with('employee.designation')
+            ->orderBy('id')
+            ->get();
+    }
+
+    public function deactivate(ProjectMember $member): void
+    {
+        $member->update(['status' => RecordStatus::Inactive]);
+    }
+
+    public function activate(ProjectMember $member): void
+    {
+        $member->update(['status' => RecordStatus::Active]);
     }
 
     public function countForEmployee(int $employeeId): int
     {
-        return ProjectMember::withoutGlobalScopes()->where('employee_id', $employeeId)->count();
+        return ProjectMember::withoutGlobalScopes()->where('employee_id', $employeeId)->active()->count();
     }
 }

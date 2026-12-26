@@ -20,7 +20,7 @@ test('the roles list renders with counts and the grouped picker', function () {
         ->assertOk()
         ->assertInertia(fn ($page) => $page
             ->component('admin/roles/index')
-            ->has('roles.data', 6)
+            ->has('roles.data', 7)
             ->has('permissions.admin')
             ->has('moduleHelp.admin')
             ->where('moduleHelp.hrm.label', 'HRM')

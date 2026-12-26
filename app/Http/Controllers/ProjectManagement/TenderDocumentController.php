@@ -16,7 +16,7 @@ use App\Http\Requests\ProjectManagement\TenderDocumentRequest;
 use App\Models\ProjectManagement\Project;
 use App\Models\ProjectManagement\TenderDocument;
 use App\Models\ProjectManagement\TenderDocumentFile;
-use App\Services\ProjectManagement\TenderDocumentStorage;
+use App\Services\ProjectManagement\ProjectFileStorage;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -68,7 +68,7 @@ class TenderDocumentController extends Controller
      * refused (the viewer offers a download instead). The view is recorded on the
      * project's history.
      */
-    public function showFile(Project $project, TenderDocument $tenderDocument, TenderDocumentFile $file, TenderDocumentStorage $storage, RecordTenderDocumentFileAccessCommand $record): StreamedResponse
+    public function showFile(Project $project, TenderDocument $tenderDocument, TenderDocumentFile $file, ProjectFileStorage $storage, RecordTenderDocumentFileAccessCommand $record): StreamedResponse
     {
         abort_unless($file->isViewable(), 415, __('This type of file cannot be shown in the browser. Download it instead.'));
 
@@ -77,7 +77,7 @@ class TenderDocumentController extends Controller
         return $storage->response($file->path, $file->original_name, $file->mime, inline: true);
     }
 
-    public function downloadFile(Project $project, TenderDocument $tenderDocument, TenderDocumentFile $file, TenderDocumentStorage $storage, RecordTenderDocumentFileAccessCommand $record): StreamedResponse
+    public function downloadFile(Project $project, TenderDocument $tenderDocument, TenderDocumentFile $file, ProjectFileStorage $storage, RecordTenderDocumentFileAccessCommand $record): StreamedResponse
     {
         $record->handle($file, AuditEvent::TenderDocumentDownloaded);
 

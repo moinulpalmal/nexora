@@ -4,6 +4,7 @@ use App\Commands\Hrm\EmployeeDeletionGuard;
 use App\Commands\ProjectManagement\BulkChangeProjectStageCommand;
 use App\Commands\ProjectManagement\ChangeProjectStageCommand;
 use App\Commands\ProjectManagement\ClientDeletionGuard;
+use App\Commands\ProjectManagement\ProjectTaskGateGuard;
 use App\Commands\ProjectManagement\ProjectTeamGuard;
 use App\Commands\ProjectManagement\TenderTypeDeletionGuard;
 use App\Commands\ProjectManagement\UpdateProjectCommand;
@@ -16,7 +17,21 @@ use App\Models\ProjectManagement\Project;
 use App\Models\ProjectManagement\TenderType;
 use App\Repositories\ProjectManagement\ProjectMemberRepository;
 use App\Repositories\ProjectManagement\ProjectRepository;
+use App\Repositories\ProjectManagement\ProjectTaskRepository;
 use Illuminate\Support\Collection;
+
+/**
+ * A gate guard whose repository double always reports no open tasks — the
+ * tests here are about the stage and reopen rules, not the gate; the gate
+ * has its own test file.
+ */
+function openGate(): ProjectTaskGateGuard
+{
+    $tasks = Mockery::mock(ProjectTaskRepository::class);
+    $tasks->shouldReceive('openBelowRank')->andReturn(new Collection);
+
+    return new ProjectTaskGateGuard($tasks);
+}
 
 /*
 |--------------------------------------------------------------------------
@@ -49,7 +64,7 @@ test('a project moves to any other stage', function (ProjectStage $from, Project
     $projects = Mockery::mock(ProjectRepository::class);
     $projects->shouldReceive('changeStage')->once()->with($project, $to);
 
-    $result = (new ChangeProjectStageCommand($projects))->handle($project, $to, false);
+    $result = (new ChangeProjectStageCommand($projects, openGate()))->handle($project, $to, false);
 
     expect($result->ok)->toBeTrue();
 })->with([
@@ -63,7 +78,7 @@ test('a project is not moved to the stage it is already in', function () {
     $projects = Mockery::mock(ProjectRepository::class);
     $projects->shouldNotReceive('changeStage');
 
-    $result = (new ChangeProjectStageCommand($projects))->handle(projectDouble(ProjectStage::Running), ProjectStage::Running, true);
+    $result = (new ChangeProjectStageCommand($projects, openGate()))->handle(projectDouble(ProjectStage::Running), ProjectStage::Running, true);
 
     expect($result->ok)->toBeFalse();
 });
@@ -74,14 +89,14 @@ test('leaving a closed stage is a reopen and needs the permission', function (Pr
     $projects = Mockery::mock(ProjectRepository::class);
     $projects->shouldNotReceive('changeStage');
 
-    $result = (new ChangeProjectStageCommand($projects))->handle($project, ProjectStage::Running, false);
+    $result = (new ChangeProjectStageCommand($projects, openGate()))->handle($project, ProjectStage::Running, false);
 
     expect($result->ok)->toBeFalse();
 
     $projects = Mockery::mock(ProjectRepository::class);
     $projects->shouldReceive('changeStage')->once()->with($project, ProjectStage::Running);
 
-    expect((new ChangeProjectStageCommand($projects))->handle($project, ProjectStage::Running, true)->ok)->toBeTrue();
+    expect((new ChangeProjectStageCommand($projects, openGate()))->handle($project, ProjectStage::Running, true)->ok)->toBeTrue();
 })->with([ProjectStage::Completed, ProjectStage::Cancelled]);
 
 test('a bulk move puts each row to the single-row rule and reports the refused', function () {
@@ -92,7 +107,7 @@ test('a bulk move puts each row to the single-row rule and reports the refused',
     $projects->shouldReceive('activeByIds')->once()->with([1, 2])->andReturn(new Collection([$closed, $open]));
     $projects->shouldReceive('changeStage')->once()->with($open, ProjectStage::OnHold);
 
-    $result = (new BulkChangeProjectStageCommand($projects, new ChangeProjectStageCommand($projects)))
+    $result = (new BulkChangeProjectStageCommand($projects, new ChangeProjectStageCommand($projects, openGate())))
         ->handle([1, 2], ProjectStage::OnHold, false);
 
     expect($result->done)->toBe(1)
@@ -104,7 +119,10 @@ test('a closed project is not edited', function (ProjectStage $closed) {
     $projects = Mockery::mock(ProjectRepository::class);
     $projects->shouldNotReceive('update');
 
-    $command = new UpdateProjectCommand($projects, new ProjectTeamGuard(Mockery::mock(ProjectMemberRepository::class)));
+    $tasks = Mockery::mock(ProjectTaskRepository::class);
+    $tasks->shouldNotReceive('countOutsideDates');
+
+    $command = new UpdateProjectCommand($projects, new ProjectTeamGuard(Mockery::mock(ProjectMemberRepository::class)), $tasks);
 
     expect($command->handle(projectDouble($closed), projectDataDouble())->ok)->toBeFalse();
 })->with([ProjectStage::Completed, ProjectStage::Cancelled]);
@@ -117,9 +135,12 @@ test('an open project is edited', function (ProjectStage $open) {
     $projects->shouldReceive('update')->once()->with($project, $data);
 
     $members = Mockery::mock(ProjectMemberRepository::class);
-    $members->shouldReceive('employeeIdsIn')->andReturn([]);
+    $members->shouldReceive('activeEmployeeIdsIn')->andReturn([]);
 
-    expect((new UpdateProjectCommand($projects, new ProjectTeamGuard($members)))->handle($project, $data)->ok)->toBeTrue();
+    $tasks = Mockery::mock(ProjectTaskRepository::class);
+    $tasks->shouldReceive('countOutsideDates')->with($project, null, null)->andReturn(0);
+
+    expect((new UpdateProjectCommand($projects, new ProjectTeamGuard($members), $tasks))->handle($project, $data)->ok)->toBeTrue();
 })->with([ProjectStage::Upcoming, ProjectStage::Evaluation, ProjectStage::Running, ProjectStage::OnHold]);
 
 test('a member of the team is not made the manager', function () {
@@ -129,13 +150,35 @@ test('a member of the team is not made the manager', function () {
     $projects->shouldNotReceive('update');
 
     $members = Mockery::mock(ProjectMemberRepository::class);
-    $members->shouldReceive('employeeIdsIn')->with($project)->andReturn([1, 9]);
+    $members->shouldReceive('activeEmployeeIdsIn')->with($project)->andReturn([1, 9]);
+
+    $tasks = Mockery::mock(ProjectTaskRepository::class);
+    $tasks->shouldNotReceive('countOutsideDates');
 
     // `projectDataDouble()` names employee 1 as the manager.
-    $result = (new UpdateProjectCommand($projects, new ProjectTeamGuard($members)))->handle($project, projectDataDouble());
+    $result = (new UpdateProjectCommand($projects, new ProjectTeamGuard($members), $tasks))->handle($project, projectDataDouble());
 
     expect($result->ok)->toBeFalse()
         ->and($result->message)->toBe('This person is a member of the project. Remove them from the team first.');
+});
+
+test('a project whose dates would strand a task is not edited', function () {
+    $project = projectDouble(ProjectStage::Running);
+    $data = projectDataDouble();
+
+    $projects = Mockery::mock(ProjectRepository::class);
+    $projects->shouldNotReceive('update');
+
+    $members = Mockery::mock(ProjectMemberRepository::class);
+    $members->shouldReceive('activeEmployeeIdsIn')->andReturn([]);
+
+    $tasks = Mockery::mock(ProjectTaskRepository::class);
+    $tasks->shouldReceive('countOutsideDates')->with($project, null, null)->andReturn(2);
+
+    $result = (new UpdateProjectCommand($projects, new ProjectTeamGuard($members), $tasks))->handle($project, $data);
+
+    expect($result->ok)->toBeFalse()
+        ->and($result->message)->toBe('2 tasks have a deadline outside these dates. Move them first.');
 });
 
 test('a client, tender type or employee in use by projects is blocked, and one in none is not', function (int $count, bool $blocked) {

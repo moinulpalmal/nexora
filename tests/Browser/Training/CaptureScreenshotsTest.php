@@ -5,6 +5,8 @@ use App\Enums\Admin\MailEncryption;
 use App\Enums\Admin\MailTransport;
 use App\Enums\ProjectManagement\ProjectBillingMethod;
 use App\Enums\ProjectManagement\ProjectStage;
+use App\Enums\ProjectManagement\ProjectTaskCommentKind;
+use App\Enums\ProjectManagement\ProjectTaskStatus;
 use App\Listeners\Admin\RecordSentMail;
 use App\Mail\Admin\MailSettingTestMail;
 use App\Mail\Admin\UserPasswordResetMail;
@@ -24,6 +26,8 @@ use App\Models\ProjectManagement\Product;
 use App\Models\ProjectManagement\ProductCategory;
 use App\Models\ProjectManagement\Project;
 use App\Models\ProjectManagement\ProjectMember;
+use App\Models\ProjectManagement\ProjectTask;
+use App\Models\ProjectManagement\ProjectTaskComment;
 use App\Models\ProjectManagement\Supplier;
 use App\Models\ProjectManagement\SupplierCategory;
 use App\Models\ProjectManagement\TenderDocument;
@@ -552,6 +556,69 @@ test('projects.management', function (ProjectStage $stage) {
             File::copy(TrainingRegistry::shotPath("{$key}.show", 'product-form'), $target);
         }
     }
+
+    // The Deactivate member dialog (owner, 2026-12-26) — a member is deactivated,
+    // never deleted. The site engineer carries an open task, so the dialog's
+    // successor picker has something to ask for; captured only where the Team
+    // tab is writable, and copied to the closed stages the same way as the tender
+    // product dialog, since the dialog itself does not depend on the stage.
+    $overdueTask = ProjectTask::factory()->for($project)->create([
+        'project_member_id' => $siteEngineer->id,
+        'assignee_employee_id' => $siteEngineer->employee_id,
+        'name' => 'Site survey',
+        'description' => 'Walk the site and note every access point.',
+        'deadline' => now()->subDays(2)->toDateString(),
+        'stage' => $stage,
+        'status' => ProjectTaskStatus::Pending,
+    ]);
+    $submittedTask = ProjectTask::factory()->for($project)->create([
+        'project_member_id' => $siteEngineer->id,
+        'assignee_employee_id' => $siteEngineer->employee_id,
+        'name' => 'Draft BOQ',
+        'description' => 'Price every line against the tender product list.',
+        'deadline' => now()->addDays(5)->toDateString(),
+        'stage' => $stage,
+        'status' => ProjectTaskStatus::Submitted,
+    ]);
+    ProjectTaskComment::factory()->for($submittedTask, 'task')->create([
+        'kind' => ProjectTaskCommentKind::Report,
+        'body' => 'Measured every room and priced the cabling against the supplier quote.',
+    ]);
+    ProjectTask::factory()->for($project)->create([
+        'project_member_id' => $siteEngineer->id,
+        'assignee_employee_id' => $siteEngineer->employee_id,
+        'name' => 'Client sign-off',
+        'deadline' => now()->addDays(20)->toDateString(),
+        'stage' => $stage,
+        'status' => ProjectTaskStatus::Completed,
+    ]);
+
+    if (! $stage->isClosed()) {
+        $team = visitForTraining(route("projects.management.{$stage->value}.show", ['project' => $project, 'tab' => 'team'], absolute: false), height: 900)
+            ->assertSee('Quality Inspector');
+        $team->click('tbody tr:nth-child(2) [data-test="deactivate-project-member"]')
+            ->assertVisible('dialog[open]');
+        captureTrainingShot($team, "{$key}.show", 'deactivate');
+
+        foreach (ProjectStage::cases() as $other) {
+            if (! $other->isClosed()) {
+                continue;
+            }
+
+            $target = TrainingRegistry::shotPath("projects.management.{$other->value}.show", 'deactivate');
+            File::ensureDirectoryExists(dirname($target));
+            File::delete($target);
+            File::copy(TrainingRegistry::shotPath("{$key}.show", 'deactivate'), $target);
+        }
+    }
+
+    // The Tasks tab (owner, 2026-12-26): every phase, with an overdue task, one
+    // awaiting review and one completed, and its thread opened.
+    $tasks = visitForTraining(route("projects.management.{$stage->value}.show", ['project' => $project, 'tab' => 'tasks'], absolute: false), height: 1300)
+        ->assertSee('Draft BOQ');
+    $tasks->click('[data-test="project-task"]:has-text("Draft BOQ") [data-test="toggle-task-thread"]')
+        ->assertSee('Measured every room');
+    captureTrainingShot($tasks, "{$key}.show", 'tasks');
 
     $overview = visitForTraining(route("projects.management.{$stage->value}.show", $project, absolute: false), height: 1500)
         ->assertSee('Open Tender')

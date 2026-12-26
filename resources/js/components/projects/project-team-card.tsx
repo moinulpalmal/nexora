@@ -1,4 +1,5 @@
-import { Pencil, Trash2, UserPlus } from 'lucide-react';
+import { Pencil, Power, PowerOff, UserPlus } from 'lucide-react';
+import ProjectMemberDeactivateDialog from '@/components/projects/project-member-deactivate-dialog';
 import ProjectMemberRoleDialog from '@/components/projects/project-member-role-dialog';
 import ProjectMembersDialog from '@/components/projects/project-members-dialog';
 import type { PROJECT_STAGE_ROUTES } from '@/components/projects/project-stage-routes';
@@ -18,7 +19,11 @@ type StageRoutes =
 
 /**
  * The Team card of the Project Details page (owner, 2026-12-23): the project
- * manager, who leads the team, then its members in the order they joined.
+ * manager, who leads the team, then its active members in the order they
+ * joined, then — separately — anyone deactivated from the team (owner,
+ * 2026-12-26). **A member is deactivated, never deleted**: their open tasks
+ * and any tender-document responsibility transfer to a chosen successor in
+ * the same act, so completed work always keeps its author.
  *
  * Anyone who may view the project reads the team. The buttons need their own
  * permission **and** a project whose team can be changed — neither deleted nor
@@ -41,7 +46,18 @@ export default function ProjectTeamCard({
 }) {
     const canAdd = useCan('projects.management.members.create') && editable;
     const canUpdate = useCan('projects.management.members.update') && editable;
-    const canDelete = useCan('projects.management.members.delete') && editable;
+    const canDeactivate =
+        useCan('projects.management.members.deactivate') && editable;
+    const canActivate =
+        useCan('projects.management.members.activate') && editable;
+
+    const activeMembers = members.filter(
+        (member) => member.member_status === RECORD_STATUS.Active,
+    );
+    const inactiveMembers = members.filter(
+        (member) => member.member_status !== RECORD_STATUS.Active,
+    );
+    const showActions = canUpdate || canDeactivate || canActivate;
 
     return (
         <Card
@@ -49,7 +65,7 @@ export default function ProjectTeamCard({
             data-test="project-team"
         >
             <CardHeader className="flex-row items-center justify-between gap-3 px-4">
-                <CardTitle>Team ({members.length + 1})</CardTitle>
+                <CardTitle>Team ({activeMembers.length + 1})</CardTitle>
 
                 {canAdd && (
                     <ProjectMembersDialog
@@ -75,7 +91,7 @@ export default function ProjectTeamCard({
                                 <th>Designation</th>
                                 <th>Phone</th>
                                 <th>Email</th>
-                                {(canUpdate || canDelete) && (
+                                {showActions && (
                                     <th className="w-24">
                                         <span className="sr-only">Actions</span>
                                     </th>
@@ -98,16 +114,16 @@ export default function ProjectTeamCard({
                                 <td>{project.manager.designation}</td>
                                 <td>{project.manager.phone ?? '—'}</td>
                                 <td>{project.manager.email}</td>
-                                {(canUpdate || canDelete) && <td />}
+                                {showActions && <td />}
                             </tr>
 
-                            {members.map((member) => (
+                            {activeMembers.map((member) => (
                                 <tr key={member.id} data-test="project-member">
                                     <td>
                                         <Person
                                             name={member.name}
                                             code={member.employee_code}
-                                            inactive={
+                                            employeeInactive={
                                                 member.status !==
                                                 RECORD_STATUS.Active
                                             }
@@ -117,7 +133,7 @@ export default function ProjectTeamCard({
                                     <td>{member.designation}</td>
                                     <td>{member.phone ?? '—'}</td>
                                     <td>{member.email}</td>
-                                    {(canUpdate || canDelete) && (
+                                    {showActions && (
                                         <td>
                                             <div className="flex justify-end gap-1">
                                                 {canUpdate && (
@@ -142,29 +158,27 @@ export default function ProjectTeamCard({
                                                     </ProjectMemberRoleDialog>
                                                 )}
 
-                                                {canDelete && (
-                                                    <ConfirmActionDialog
-                                                        submit={routes.members.destroy.form(
+                                                {canDeactivate && (
+                                                    <ProjectMemberDeactivateDialog
+                                                        submit={routes.members.deactivate.form(
                                                             {
                                                                 project:
                                                                     project.id,
                                                                 member: member.id,
                                                             },
                                                         )}
-                                                        title={`Remove ${member.name} from the team?`}
-                                                        description="They leave this project's team. The removal stays in the project's history, and they can be added again later."
-                                                        confirmLabel="Remove"
-                                                        testId="remove-project-member"
+                                                        member={member}
+                                                        members={members}
                                                     >
                                                         <Button
                                                             variant="ghost"
                                                             size="icon"
-                                                            aria-label={`Remove ${member.name} from the team`}
-                                                            data-test="remove-project-member"
+                                                            aria-label={`Deactivate ${member.name}`}
+                                                            data-test="deactivate-project-member"
                                                         >
-                                                            <Trash2 />
+                                                            <PowerOff />
                                                         </Button>
-                                                    </ConfirmActionDialog>
+                                                    </ProjectMemberDeactivateDialog>
                                                 )}
                                             </div>
                                         </td>
@@ -175,15 +189,75 @@ export default function ProjectTeamCard({
                     </table>
                 </div>
 
-                {members.length === 0 && (
+                {activeMembers.length === 0 && (
                     <p
                         className="pt-3 text-sm text-base-content/60"
                         data-test="project-team-empty"
                     >
-                        No members yet.
+                        No active members yet.
                         {canAdd &&
                             ' Press Add members to put people on the team.'}
                     </p>
+                )}
+
+                {inactiveMembers.length > 0 && (
+                    <div className="mt-4 border-t border-base-300/70 pt-3">
+                        <p className="mb-2 text-xs font-semibold tracking-wide text-base-content/50 uppercase">
+                            Inactive
+                        </p>
+
+                        <div className="overflow-x-auto">
+                            <table
+                                className="table table-sm"
+                                data-test="project-team-inactive"
+                            >
+                                <tbody>
+                                    {inactiveMembers.map((member) => (
+                                        <tr
+                                            key={member.id}
+                                            data-test="project-member-inactive"
+                                            className="opacity-70"
+                                        >
+                                            <td>
+                                                <Person
+                                                    name={member.name}
+                                                    code={member.employee_code}
+                                                />
+                                            </td>
+                                            <td>{member.role}</td>
+                                            <td>{member.designation}</td>
+                                            <td className="w-24">
+                                                {canActivate && (
+                                                    <ConfirmActionDialog
+                                                        submit={routes.members.activate.form(
+                                                            {
+                                                                project:
+                                                                    project.id,
+                                                                member: member.id,
+                                                            },
+                                                        )}
+                                                        title={`Activate ${member.name}?`}
+                                                        description="They return to the active roster. Their work from before deactivation stays where it was transferred."
+                                                        confirmLabel="Activate"
+                                                        confirmVariant="default"
+                                                        testId="activate-project-member"
+                                                    >
+                                                        <Button
+                                                            size="sm"
+                                                            variant="ghost"
+                                                            data-test="activate-project-member"
+                                                        >
+                                                            <Power /> Activate
+                                                        </Button>
+                                                    </ConfirmActionDialog>
+                                                )}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
                 )}
             </CardContent>
         </Card>
@@ -194,16 +268,16 @@ export default function ProjectTeamCard({
 function Person({
     name,
     code,
-    inactive = false,
+    employeeInactive = false,
 }: {
     name: string;
     code: string;
-    inactive?: boolean;
+    employeeInactive?: boolean;
 }) {
     return (
         <div>
             <span className="font-medium">{name}</span>
-            {inactive && (
+            {employeeInactive && (
                 <span className="ml-2 badge badge-xs badge-warning">
                     Inactive
                 </span>

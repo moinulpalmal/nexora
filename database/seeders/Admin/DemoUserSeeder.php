@@ -29,6 +29,10 @@ class DemoUserSeeder extends Seeder
         'pm' => ['name' => 'Demo Project Manager', 'email' => 'pm@example.com', 'role' => 'project-manager'],
         'accountant' => ['name' => 'Demo Accountant', 'email' => 'accountant@example.com', 'role' => 'accountant'],
         'hr' => ['name' => 'Demo HR Officer', 'email' => 'hr@example.com', 'role' => 'hr-officer'],
+        // Not linked to an Employee (owner, 2026-12-26): in practice `project-member` is granted to an
+        // HRM employee's own account, so this demo account can sign in and see the role's permissions
+        // exist, but every team-lock guard refuses it — there is no employee to match.
+        'member' => ['name' => 'Demo Project Member', 'email' => 'member@example.com', 'role' => 'project-member'],
     ];
 
     public function run(): void

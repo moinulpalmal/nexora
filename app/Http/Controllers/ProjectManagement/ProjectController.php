@@ -9,6 +9,7 @@ use App\Commands\ProjectManagement\ChangeProjectStageCommand;
 use App\Commands\ProjectManagement\CreateProjectCommand;
 use App\Commands\ProjectManagement\DeleteProjectCommand;
 use App\Commands\ProjectManagement\ForceDeleteProjectCommand;
+use App\Commands\ProjectManagement\ProjectTaskGateGuard;
 use App\Commands\ProjectManagement\RestoreProjectCommand;
 use App\Commands\ProjectManagement\TenderProductGuard;
 use App\Commands\ProjectManagement\UpdateProjectCommand;
@@ -30,6 +31,7 @@ use App\Queries\ProjectManagement\ProductCategoryOptionsQuery;
 use App\Queries\ProjectManagement\ProjectDetailsQuery;
 use App\Queries\ProjectManagement\ProjectListQuery;
 use App\Queries\ProjectManagement\ProjectMemberOptionsQuery;
+use App\Queries\ProjectManagement\ProjectTasksQuery;
 use App\Queries\ProjectManagement\ProjectTeamQuery;
 use App\Queries\ProjectManagement\TenderDocumentsQuery;
 use App\Queries\ProjectManagement\TenderProductsQuery;
@@ -102,9 +104,11 @@ class ProjectController extends Controller
         ProjectMemberOptionsQuery $memberOptions,
         TenderDocumentsQuery $tenderDocuments,
         TenderProductsQuery $tenderProducts,
+        ProjectTasksQuery $tasks,
         ProductCategoryOptionsQuery $productCategoryOptions,
         UnitOptionsQuery $unitOptions,
         TenderProductGuard $tenderProductGuard,
+        ProjectTaskGateGuard $taskGate,
     ): Response|RedirectResponse {
         if ($project->stage !== $this->listStage($request)) {
             // The open tab (`?tab=`) goes with the project to its new stage (owner, 2026-12-24).
@@ -130,6 +134,16 @@ class ProjectController extends Controller
             && (bool) ($request->user()?->can('projects.management.tender-products.create') || $request->user()?->can('projects.management.tender-products.update'));
         $products = $tenderProducts->handle($project);
 
+        // What the Change stage dialog greys out, and why (owner, 2026-12-26):
+        // unfinished tasks block a forward move. Convenience only — the dialog
+        // still posts, and `ChangeProjectStageCommand` still refuses it
+        // (ARCHITECTURE.md §8.3).
+        $stageBlockers = $project->trashed() ? [] : collect(ProjectStage::cases())
+            ->reject(fn (ProjectStage $candidate): bool => $candidate === $project->stage)
+            ->mapWithKeys(fn (ProjectStage $candidate): array => [$candidate->value => $taskGate->blocker($project, $candidate)])
+            ->filter()
+            ->all();
+
         return Inertia::render('projects/management/projects/show', [
             'project' => $details->handle($project),
             'stage' => ['value' => $project->stage->value, 'label' => $project->stage->label()],
@@ -137,6 +151,8 @@ class ProjectController extends Controller
             // Read-only on every stage but Upcoming; each row says whether this reader may upload (owner, 2026-12-23).
             'tenderDocuments' => $tenderDocuments->handle($project, $request->user()),
             'tenderDocumentsEditable' => ! $project->trashed() && $project->stage === ProjectStage::Upcoming,
+            'tasks' => $tasks->handle($project, $request->user()),
+            'tasksDeleted' => $tasks->handle($project, $request->user(), trashed: true),
             'tenderProducts' => $products['lines'],
             'tenderProductsTotal' => $products['total'],
             'tenderProductsEditable' => $tenderProductsEditable,
@@ -146,6 +162,7 @@ class ProjectController extends Controller
             'productCategoryOptions' => $mayEditTenderProducts ? $productCategoryOptions->activeOnly() : [],
             'unitOptions' => $mayEditTenderProducts ? $unitOptions->handle($project) : [],
             'memberOptions' => $mayAddMembers ? $memberOptions->handle($project) : [],
+            'stageBlockers' => $stageBlockers,
             // A project was found, so a company is selected.
             ...$this->formOptions(true),
         ]);
