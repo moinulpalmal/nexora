@@ -393,7 +393,10 @@ Products, a quantity in a unit of measure, an optional estimated unit price in t
 description, a delivery timeline and remarks — on the details page behind
 `projects.management.tender-products.{create,update,delete}`, writable **only while the project is Upcoming**.
 Like a member or a tender document, a line is *part of* the project: it cascades with it and is **audited on the
-project** (§9.3). Writing carries a second lock (§9.1): the actor must be the project's manager or a team member
+project** (§9.3). **Its product is picked in two steps** (owner, 2026-12-26): a product category first, then the
+product, whose combobox fetches that category's active products from `projects.settings.products.options` — the
+first call site of `searchUrl` (§8.5) — so the details page no longer ships the company's catalogue. The category
+is a picker only; nothing stores it. Writing carries a second lock (§9.1): the actor must be the project's manager or a team member
 (a super admin excepted). The manager is told when someone else changes the list (§9.7). The product and the
 unit are master data, so a product or unit on any line cannot be deleted (§9.14). Routes
 `projects.management.{stage}.tender-products.*` (§6.2) are written by `TenderProductController`.
@@ -638,6 +641,22 @@ keeps its 18rem. **A nav label that is still clipped carries a tooltip**, and on
 There is no native `<select>`: `components/ui/combobox.tsx` (downshift) is the only picker. A
 disabled combobox renders no hidden input — **disabled means absent, not empty** *(from compozit)*.
 Values are compared as strings.
+
+**A list too long to ship is fetched: `searchUrl`** (owner, 2026-12-26; first and reference call
+site, the tender product dialog's Product box). The endpoint is a GET on the owning resource named
+`{resource}.options`, taking `?q=` plus whatever narrows it and answering
+`{data: [{value, label, hint}]}`; `hooks/use-option-search.ts` debounces it 400 ms with an
+`AbortController` and the `X-Requested-With` header of [§8.4](#84-inertia-v3-notes). It is **JSON,
+not a screen**, so it goes in `config/training.php → ignore_routes`, and it is declared **before**
+its resource route or `options` is captured as `{resource}`. Two rules make it behave: the caller
+passes the one option it already knows (the record being edited) as `options`, which the component
+shows until the first result lands, and the route is gated by the permission of the **screen that
+needs the picker**, not of the master table it reads.
+
+**A dependent picker clears what it fed** (owner, 2026-12-26): where one combobox narrows another —
+Product category → Product — the second is `disabled` until the first has a value (so nothing is
+posted for it and the server's `required` rule still answers), carries a hint saying why, and
+changing the first **clears** the second rather than leaving the two disagreeing.
 
 ### 8.6 Every list is paginated, sortable and filtered per column
 

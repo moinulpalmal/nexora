@@ -8,7 +8,7 @@ import * as tenderProductRoutes from '@/routes/projects/management/upcoming/tend
 import type {
     ProjectDetails,
     TenderProductLine,
-    TenderProductPickerOption,
+    TenderProductCategoryOption,
     TenderUnitPickerOption,
 } from '@/types';
 
@@ -30,7 +30,7 @@ export default function TenderProductsCard({
     total,
     editable,
     mayWrite,
-    productOptions,
+    categoryOptions,
     unitOptions,
 }: {
     project: ProjectDetails;
@@ -41,7 +41,8 @@ export default function TenderProductsCard({
     editable: boolean;
     /** The reader is the project's manager or a member of its team. */
     mayWrite: boolean;
-    productOptions: TenderProductPickerOption[];
+    /** The categories the dialog offers; the products behind one are fetched per category. */
+    categoryOptions: TenderProductCategoryOption[];
     unitOptions: TenderUnitPickerOption[];
 }) {
     const hasCreate = useCan('projects.management.tender-products.create');
@@ -66,7 +67,7 @@ export default function TenderProductsCard({
                     <TenderProductFormDialog
                         submit={tenderProductRoutes.store.form(project.id)}
                         currency={project.currency}
-                        productOptions={productOptions}
+                        categoryOptions={categoryOptions}
                         unitOptions={unitOptions}
                     >
                         <Button size="sm" data-test="add-tender-product">
@@ -165,8 +166,8 @@ export default function TenderProductsCard({
                                                         currency={
                                                             project.currency
                                                         }
-                                                        productOptions={
-                                                            productOptions
+                                                        categoryOptions={
+                                                            categoryOptions
                                                         }
                                                         unitOptions={
                                                             unitOptions

@@ -26,7 +26,7 @@ use App\Models\ProjectManagement\Project;
 use App\Queries\ProjectManagement\ClientOptionsQuery;
 use App\Queries\ProjectManagement\CurrencyOptionsQuery;
 use App\Queries\ProjectManagement\ManagerOptionsQuery;
-use App\Queries\ProjectManagement\ProductOptionsQuery;
+use App\Queries\ProjectManagement\ProductCategoryOptionsQuery;
 use App\Queries\ProjectManagement\ProjectDetailsQuery;
 use App\Queries\ProjectManagement\ProjectListQuery;
 use App\Queries\ProjectManagement\ProjectMemberOptionsQuery;
@@ -102,7 +102,7 @@ class ProjectController extends Controller
         ProjectMemberOptionsQuery $memberOptions,
         TenderDocumentsQuery $tenderDocuments,
         TenderProductsQuery $tenderProducts,
-        ProductOptionsQuery $productOptions,
+        ProductCategoryOptionsQuery $productCategoryOptions,
         UnitOptionsQuery $unitOptions,
         TenderProductGuard $tenderProductGuard,
     ): Response|RedirectResponse {
@@ -141,7 +141,9 @@ class ProjectController extends Controller
             'tenderProductsTotal' => $products['total'],
             'tenderProductsEditable' => $tenderProductsEditable,
             'tenderProductsMayWrite' => $tenderProductsMayWrite,
-            'productOptions' => $mayEditTenderProducts ? $productOptions->handle($project) : [],
+            // Only the categories: the products themselves are fetched per category by the
+            // dialog's combobox, so the page no longer carries the catalogue (owner, 2026-12-26).
+            'productCategoryOptions' => $mayEditTenderProducts ? $productCategoryOptions->activeOnly() : [],
             'unitOptions' => $mayEditTenderProducts ? $unitOptions->handle($project) : [],
             'memberOptions' => $mayAddMembers ? $memberOptions->handle($project) : [],
             // A project was found, so a company is selected.

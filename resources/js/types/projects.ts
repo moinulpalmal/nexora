@@ -212,6 +212,9 @@ export type TenderProductLine = {
     product_id: number;
     product_code: string;
     product_name: string;
+    /** The product's category — what the edit dialog's first combobox opens on. */
+    product_category_id: number;
+    product_category_name: string;
     unit_id: number;
     /** The unit's printed symbol, or its code when it has none. */
     unit_symbol: string;
@@ -228,16 +231,16 @@ export type TenderProductLine = {
     remarks: string | null;
 };
 
-/** A product the tender product dialog's combobox offers. */
-export type TenderProductPickerOption = {
+/**
+ * A product category the tender product dialog's first combobox offers (owner,
+ * 2026-12-26). Choosing one loads that category's products over the wire; the
+ * products themselves are no longer shipped with the page.
+ */
+export type TenderProductCategoryOption = {
     value: number;
     label: string;
-    /** The product code, shown after the name. */
+    /** The category code, shown after the name. */
     hint: string;
-    /** The product's category name. */
-    category: string;
-    /** `App\Enums\RecordStatus` — an inactive product is offered only because a line already names it. */
-    status: string;
 };
 
 /** A unit of measure the tender product dialog's combobox offers. */

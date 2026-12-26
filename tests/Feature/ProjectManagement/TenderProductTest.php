@@ -5,6 +5,7 @@ use App\Models\Admin\AuditLog;
 use App\Models\Admin\Company;
 use App\Models\Hrm\Employee;
 use App\Models\ProjectManagement\Product;
+use App\Models\ProjectManagement\ProductCategory;
 use App\Models\ProjectManagement\Project;
 use App\Models\ProjectManagement\ProjectMember;
 use App\Models\ProjectManagement\TenderProduct;
@@ -168,7 +169,7 @@ test('on any other stage the lines are shown but not editable, and no options ar
             ->has('tenderProducts', 1)
             ->where('tenderProductsEditable', false)
             ->where('tenderProductsMayWrite', true)
-            ->where('productOptions', [])
+            ->where('productCategoryOptions', [])
             ->where('unitOptions', []));
 });
 
@@ -177,7 +178,7 @@ test('a deleted project is not editable', function () {
 
     $this->actingAs($this->managerUser)
         ->get(route('projects.management.upcoming.show', $this->project))
-        ->assertInertia(fn ($page) => $page->where('tenderProductsEditable', false)->where('productOptions', []));
+        ->assertInertia(fn ($page) => $page->where('tenderProductsEditable', false)->where('productCategoryOptions', []));
 });
 
 test('someone who is not on the team sees the lines and total but may not write, and gets no options', function () {
@@ -191,7 +192,7 @@ test('someone who is not on the team sees the lines and total but may not write,
             ->where('tenderProductsTotal', '20.00')
             ->where('tenderProductsEditable', true)
             ->where('tenderProductsMayWrite', false)
-            ->where('productOptions', [])
+            ->where('productCategoryOptions', [])
             ->where('unitOptions', []));
 });
 
@@ -201,35 +202,45 @@ test('a team member without a tender-product permission gets no options', functi
 
     $this->actingAs(tpActor($this->company, [], $member->employee))
         ->get(route('projects.management.upcoming.show', $this->project))
-        ->assertInertia(fn ($page) => $page->where('tenderProductsMayWrite', true)->where('productOptions', [])->where('unitOptions', []));
+        ->assertInertia(fn ($page) => $page->where('tenderProductsMayWrite', true)->where('productCategoryOptions', [])->where('unitOptions', []));
 });
 
-test('a writer is offered active products of the company and active units, plus any inactive one a line already names', function () {
-    $active = Product::factory()->create(['company_id' => $this->company->id, 'name' => 'Active product']);
-    $named = Product::factory()->inactive()->create(['company_id' => $this->company->id, 'name' => 'Named but inactive']);
-    Product::factory()->inactive()->create(['company_id' => $this->company->id, 'name' => 'Inactive and unused']);
-    Product::factory()->create(['company_id' => Company::factory()->create()->id, 'name' => 'Other company product']);
+test('a writer is offered the active product categories and active units, plus any inactive unit a line already names', function () {
+    $active = ProductCategory::factory()->create(['company_id' => $this->company->id, 'name' => 'Active category']);
+    ProductCategory::factory()->inactive()->create(['company_id' => $this->company->id, 'name' => 'Inactive category']);
+    ProductCategory::factory()->create(['company_id' => Company::factory()->create()->id, 'name' => 'Other company category']);
     $activeUnit = Unit::factory()->create(['name' => 'Active unit', 'symbol' => 'au', 'decimal_places' => 1]);
     $namedUnit = Unit::factory()->inactive()->create(['name' => 'Named unit', 'symbol' => null, 'code' => 'NMD01']);
     Unit::factory()->inactive()->create(['name' => 'Unused inactive unit']);
-    TenderProduct::factory()->for($this->project)->create(['product_id' => $named->id, 'unit_id' => $namedUnit->id]);
+    TenderProduct::factory()->for($this->project)->create(['unit_id' => $namedUnit->id]);
 
     $this->actingAs($this->managerUser)
         ->get(route('projects.management.upcoming.show', $this->project))
-        ->assertInertia(function ($page) use ($active, $named, $activeUnit, $namedUnit) {
+        ->assertInertia(function ($page) use ($active, $activeUnit, $namedUnit) {
             $props = $page->toArray()['props'];
-            $products = collect($props['productOptions'])->keyBy('value');
+            $categories = collect($props['productCategoryOptions'])->keyBy('value');
             $units = collect($props['unitOptions'])->keyBy('value');
 
-            expect($products->pluck('label')->all())->toContain('Active product', 'Named but inactive')
-                ->and($products->pluck('label')->all())->not->toContain('Inactive and unused', 'Other company product')
-                ->and($products[$active->id])->toMatchArray(['label' => 'Active product', 'hint' => $active->code, 'category' => $active->category->name, 'status' => 'A'])
-                ->and($products[$named->id]['status'])->toBe('I')
+            expect($categories->pluck('label')->all())->toContain('Active category')
+                ->and($categories->pluck('label')->all())->not->toContain('Inactive category', 'Other company category')
+                ->and($categories[$active->id])->toMatchArray(['label' => 'Active category', 'hint' => $active->code])
+                // Products themselves are no longer shipped with the page (owner, 2026-12-26).
+                ->and($props)->not->toHaveKey('productOptions')
                 ->and($units->pluck('label')->all())->toContain('Active unit', 'Named unit')
                 ->and($units->pluck('label')->all())->not->toContain('Unused inactive unit')
                 ->and($units[$activeUnit->id])->toMatchArray(['hint' => 'au', 'decimal_places' => 1, 'status' => 'A'])
                 ->and($units[$namedUnit->id])->toMatchArray(['hint' => 'NMD01', 'status' => 'I']);
         });
+});
+
+test('each line names its product category, so the edit dialog opens on it', function () {
+    $line = TenderProduct::factory()->for($this->project)->create();
+
+    $this->actingAs($this->managerUser)
+        ->get(route('projects.management.upcoming.show', $this->project))
+        ->assertInertia(fn ($page) => $page
+            ->where('tenderProducts.0.product_category_id', $line->product->product_category_id)
+            ->where('tenderProducts.0.product_category_name', $line->product->category->name));
 });
 
 /*

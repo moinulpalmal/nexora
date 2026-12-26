@@ -352,9 +352,15 @@ export default function ProjectDetailsGuide() {
                                 its tender asks for on the{' '}
                                 <Ui>Tender products</Ui> tab — if you are the
                                 project manager or on the team. Press{' '}
-                                <Ui>Add product</Ui>, choose the{' '}
-                                <Ui>Product</Ui> from the list of Projects →
-                                Settings → Products, the <Ui>Unit</Ui> it is
+                                <Ui>Add product</Ui>. The product is chosen in
+                                two steps: pick the <Ui>Product category</Ui>{' '}
+                                first, and the <Ui>Product</Ui> box — dead until
+                                then — fills with the active products of that
+                                category from Projects → Settings → Products.
+                                Type in it to search that category by name or
+                                code. Changing the category empties the product,
+                                so pick the category you want before the
+                                product. Then choose the <Ui>Unit</Ui> it is
                                 counted in and the <Ui>Quantity</Ui> (the unit
                                 decides how many decimals are allowed).
                                 Optionally add an <Ui>Estimated unit price</Ui>{' '}
@@ -376,10 +382,16 @@ export default function ProjectDetailsGuide() {
                                 প্রকল্প Upcoming থাকা অবস্থায় — আপনি প্রকল্প
                                 ম্যানেজার বা টিমের সদস্য হলে —{' '}
                                 <Ui>Tender products</Ui> ট্যাবে টেন্ডারে চাওয়া
-                                পণ্যের তালিকা করুন। <Ui>Add product</Ui> চেপে
-                                Projects → Settings → Products-এর তালিকা থেকে{' '}
-                                <Ui>Product</Ui>, যে এককে গোনা হয় সেই{' '}
-                                <Ui>Unit</Ui> এবং <Ui>Quantity</Ui> বেছে নিন
+                                পণ্যের তালিকা করুন। <Ui>Add product</Ui> চাপুন।
+                                পণ্য বাছাই হয় দুই ধাপে: আগে{' '}
+                                <Ui>Product category</Ui> বেছে নিন, তখনই এতক্ষণ
+                                বন্ধ থাকা <Ui>Product</Ui> ঘরটি চালু হয় এবং
+                                Projects → Settings → Products থেকে ওই
+                                ক্যাটাগরির চালু পণ্যগুলো দেখায়। ঘরটিতে টাইপ
+                                করলে ওই ক্যাটাগরির ভেতরে নাম বা কোড ধরে খোঁজে।
+                                ক্যাটাগরি বদলালে বেছে নেওয়া পণ্য মুছে যায়, তাই
+                                আগে ঠিক ক্যাটাগরিটি বাছুন। এরপর যে এককে গোনা হয়
+                                সেই <Ui>Unit</Ui> এবং <Ui>Quantity</Ui> বেছে নিন
                                 (পরিমাণে কয় দশমিক ঘর চলবে তা এককই ঠিক করে)।
                                 চাইলে প্রকল্পের মুদ্রায়{' '}
                                 <Ui>Estimated unit price</Ui>, কী লাগবে তার{' '}
@@ -399,6 +411,11 @@ export default function ProjectDetailsGuide() {
                             id="products"
                             en="The Tender products tab: each line with its quantity and unit, estimated price, line total and delivery timeline, and the total."
                             bn="Tender products ট্যাব: প্রতিটি লাইনের পরিমাণ ও একক, আনুমানিক দাম, লাইনের মোট ও ডেলিভারি সময়সীমা, এবং সর্বমোট।"
+                        />
+                        <Shot
+                            id="product-form"
+                            en="The Add a tender product dialog: a category is chosen first, and the Product box then offers that category's products."
+                            bn="Add a tender product ডায়ালগ: আগে ক্যাটাগরি বাছা হয়, তারপর Product ঘরে ওই ক্যাটাগরির পণ্যগুলো আসে।"
                         />
                     </Step>
                     <Step
@@ -548,8 +565,8 @@ export default function ProjectDetailsGuide() {
                 />
                 <Message
                     text="Choose an active product."
-                    en="The product is inactive, deleted or belongs to another company, so it cannot be put on a new line. Activate it in Projects → Settings → Products, or choose another. A line that already has it keeps it when you edit that line."
-                    bn="পণ্যটি নিষ্ক্রিয়, মোছা, অথবা অন্য কোম্পানির, তাই নতুন লাইনে দেওয়া যায় না। Projects → Settings → Products-এ সক্রিয় করুন, অথবা অন্যটি বাছুন। যে লাইনে আগে থেকেই আছে সেটি সম্পাদনায় থেকে যায়।"
+                    en="The product is inactive, deleted or belongs to another company, so it cannot be put on a new line — which is also why an inactive product is not offered in the Product box at all. Activate it in Projects → Settings → Products, or choose another. A line that already has it keeps it, and still shows it, when you edit that line."
+                    bn="পণ্যটি নিষ্ক্রিয়, মোছা, অথবা অন্য কোম্পানির, তাই নতুন লাইনে দেওয়া যায় না — এজন্যই Product ঘরে নিষ্ক্রিয় পণ্য দেখায় না। Projects → Settings → Products-এ সক্রিয় করুন, অথবা অন্যটি বাছুন। যে লাইনে আগে থেকেই আছে সেটি সম্পাদনার সময়ও দেখায় ও থেকে যায়।"
                 />
                 <Message
                     text="A quantity in Pieces must be a whole number."

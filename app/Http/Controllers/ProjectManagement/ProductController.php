@@ -14,12 +14,15 @@ use App\Enums\RecordStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\BulkRequest;
 use App\Http\Requests\ProjectManagement\ProductIndexRequest;
+use App\Http\Requests\ProjectManagement\ProductOptionsRequest;
 use App\Http\Requests\ProjectManagement\ProductRequest;
 use App\Models\ProjectManagement\Product;
 use App\Queries\ProjectManagement\ProductCategoryOptionsQuery;
 use App\Queries\ProjectManagement\ProductListQuery;
+use App\Queries\ProjectManagement\ProductSearchQuery;
 use App\Repositories\ProjectManagement\ProductRepository;
 use App\Services\Admin\SelectedCompany;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -43,6 +46,23 @@ class ProductController extends Controller
     public function __construct(
         protected SelectedCompany $selectedCompany,
     ) {}
+
+    /**
+     * The products of one category, for the tender product dialog's second
+     * combobox (owner, 2026-12-26).
+     *
+     * JSON, not a screen: `Combobox`'s `searchUrl` calls it with `?category=&q=`
+     * and reads `{data: […]}` (ARCHITECTURE.md §8.5), so it is listed in
+     * `config/training.php → ignore_routes`. Gated by the *project's* view
+     * permission rather than the Products master's, so a project manager who
+     * cannot open Projects → Settings → Products still gets a working picker.
+     */
+    public function options(ProductOptionsRequest $request, ProductSearchQuery $products): JsonResponse
+    {
+        return response()->json([
+            'data' => $products->handle($request->integer('category'), (string) $request->string('q')),
+        ]);
+    }
 
     public function index(
         ProductIndexRequest $request,

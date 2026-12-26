@@ -524,6 +524,35 @@ test('projects.management', function (ProjectStage $stage) {
         ->assertSee('Copper Cable 4 sq mm');
     captureTrainingShot($products, "{$key}.show", 'products');
 
+    /*
+     * The Add a tender product dialog and its two-step picker — a category, then the
+     * products it holds (owner, 2026-12-26). It can only be opened while the project
+     * is Upcoming, so it is photographed there and the same picture is written to
+     * every stage's folder: one guide serves all six entries, and each must declare
+     * every shot the guide renders. The caption and the steps both say the dialog is
+     * writable on Upcoming alone.
+     */
+    if ($stage === ProjectStage::Upcoming) {
+        $products->click('[data-test="add-tender-product"]')
+            ->assertVisible('dialog[open]')
+            ->click('[data-test="tender-product-category"]')
+            ->click('li[role="option"]:has-text("Tender Supplies")')
+            ->click('[data-test="tender-product-product"]')
+            ->waitForText('Copper Cable 4 sq mm');
+        captureTrainingShot($products, "{$key}.show", 'product-form');
+
+        foreach (ProjectStage::cases() as $other) {
+            if ($other === ProjectStage::Upcoming) {
+                continue;
+            }
+
+            $target = TrainingRegistry::shotPath("projects.management.{$other->value}.show", 'product-form');
+            File::ensureDirectoryExists(dirname($target));
+            File::delete($target);
+            File::copy(TrainingRegistry::shotPath("{$key}.show", 'product-form'), $target);
+        }
+    }
+
     $overview = visitForTraining(route("projects.management.{$stage->value}.show", $project, absolute: false), height: 1500)
         ->assertSee('Open Tender')
         ->assertSee('Key facts');

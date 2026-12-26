@@ -4,6 +4,7 @@ namespace App\Repositories\ProjectManagement;
 
 use App\Data\ProjectManagement\ProductData;
 use App\Models\ProjectManagement\Product;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 
@@ -82,6 +83,28 @@ class EloquentProductRepository implements ProductRepository
     public function forceDelete(Product $product): void
     {
         $product->forceDelete();
+    }
+
+    public function searchInCategory(int $categoryId, string $query, int $limit = 50): Collection
+    {
+        $term = trim($query);
+
+        return Product::query()
+            ->active()
+            ->where('product_category_id', $categoryId)
+            ->when($term !== '', function (Builder $builder) use ($term): void {
+                $pattern = '%'.Product::escapeLike($term).'%';
+
+                $builder->where(function (Builder $match) use ($pattern): void {
+                    Product::whereLikeLiteral($match, 'name', $pattern);
+                    $match->orWhere(function (Builder $orCode) use ($pattern): void {
+                        Product::whereLikeLiteral($orCode, 'code', $pattern);
+                    });
+                });
+            })
+            ->orderBy('name')
+            ->limit($limit)
+            ->get(['id', 'code', 'name']);
     }
 
     public function allForOptions(): Collection

@@ -32,7 +32,7 @@ import type {
     StatusOption,
     TenderDocument,
     TenderProductLine,
-    TenderProductPickerOption,
+    TenderProductCategoryOption,
     TenderUnitPickerOption,
 } from '@/types';
 
@@ -54,8 +54,8 @@ type Props = {
     tenderProductsEditable: boolean;
     /** The reader is the project's manager or on its team. */
     tenderProductsMayWrite: boolean;
-    /** Products the tender product dialog offers; empty unless this reader may write. */
-    productOptions: TenderProductPickerOption[];
+    /** Product categories the tender product dialog offers; its products are fetched per category. */
+    productCategoryOptions: TenderProductCategoryOption[];
     /** Units the tender product dialog offers; empty unless this reader may write. */
     unitOptions: TenderUnitPickerOption[];
     /** The stage the project is in now — the address and the actions follow it. */
@@ -92,7 +92,7 @@ export default function ProjectShow({
     tenderProductsTotal,
     tenderProductsEditable,
     tenderProductsMayWrite,
-    productOptions,
+    productCategoryOptions,
     unitOptions,
     stage,
     stages,
@@ -428,7 +428,7 @@ export default function ProjectShow({
                         total={tenderProductsTotal}
                         editable={tenderProductsEditable}
                         mayWrite={tenderProductsMayWrite}
-                        productOptions={productOptions}
+                        categoryOptions={productCategoryOptions}
                         unitOptions={unitOptions}
                     />
                 )}

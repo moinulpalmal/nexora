@@ -411,11 +411,22 @@ an **estimated unit price**, with a **description** (the specification), a **del
 
 - **A line** (`tender_products`, company-scoped, [§9.10](../ARCHITECTURE.md#910-multi-company)) is part of its
   project, so it cascades with it and owes no deletion guard of its own. **Product** is required — an *active*
-  product of the selected company, chosen in a combobox filled from Projects → Settings →
-  [Products](#products--built); **Unit** is required — an *active* unit from Projects → Settings →
-  [Units of measure](#units-of-measure--built), chosen per line (a product has no default unit). A line whose
-  product or unit was deactivated later keeps it on edit and still shows it. **The same product may be listed on
-  several lines** (for instance with different specifications); there is no uniqueness rule.
+  product of the selected company, from Projects → Settings → [Products](#products--built); **Unit** is required
+  — an *active* unit from Projects → Settings → [Units of measure](#units-of-measure--built), chosen per line (a
+  product has no default unit). A line whose product or unit was deactivated later keeps it on edit and still
+  shows it. **The same product may be listed on several lines** (for instance with different specifications);
+  there is no uniqueness rule.
+- **The product is picked in two steps** *(owner, 2026-12-26)*: a **Product category** first, and only then the
+  **Product**, whose combobox is `disabled` until a category is chosen — so nothing is posted for it and the
+  server's `required` rule still answers (`disabled` means *absent*,
+  [§8.5](../ARCHITECTURE.md#85-selects-are-comboboxes)). Changing the category **clears** the chosen product,
+  since it is almost never in the new one. **The category is not stored**: it is always the product's own, and
+  `tender_products` gained no column. The categories (active ones only) are shipped with the page as
+  `productCategoryOptions`; **the products are fetched per category over the wire** —
+  `GET projects/settings/products/options?category=&q=`, this application's first use of `Combobox`'s `searchUrl`
+  ([Products](#products--built)) — so the details page no longer carries the company's whole catalogue. Editing a
+  line opens on **its own** category, inactive or not, and seeds its own product, which is how an inactive
+  product a line already names stays readable even though the lookup no longer returns it.
 - **Quantity** is required and greater than zero, with **no more decimals than the chosen unit allows**
   (*pieces* take none, other units up to their own number — [Units](#units-of-measure--built)); it is stored
   to four decimals. **Estimated unit price** is optional, zero or more, **two decimals**, in the project's
@@ -601,6 +612,16 @@ or name in another company is fine.
   cannot be deleted or permanently deleted, one at a time or in bulk — *"Used on 3 tender products. Remove them
   first."*, a `warning` (`ProductDeletionGuard`, `restrictOnDelete()` on `tender_products.product_id`).
   Deactivating a product is still allowed: it stops being offered for new lines, and lines that have it keep it.
+- **A lookup route, not a screen** *(owner, 2026-12-26)*: `GET projects/settings/products/options?category=&q=`
+  (`projects.settings.products.options`) answers `{data: [{value, label, hint}]}` for the tender product
+  dialog's second combobox. It returns the **selected company's active, undeleted products of that one
+  category**, whose name or code *contains* the term (case-insensitively, a typed `%` or `_` a literal —
+  the `ESCAPE '!'` of [§8.6](../ARCHITECTURE.md#86-every-list-is-paginated-sortable-and-filtered-per-column)),
+  ordered by name and **capped at 50**. A category of another company is a validation error, not an empty list.
+  It is gated by **`projects.management.projects.view`**, not the Products master's own `view`: whoever may open
+  a project may pick products for its tender, even if Projects → Settings → Products is closed to them. Declared
+  **before** the resource route so `options` is not read as a `{product}`, and listed in
+  `config/training.php → ignore_routes` because it is JSON, not a screen.
 - **Outward guards:** a category any product is in, deleted products included, cannot be deleted
   ([above](#product-categories--built)); a company that still has products, deleted ones included,
   cannot be deleted ([`admin.md` §10.1](admin.md#101-the-company-master--admin--companies)).

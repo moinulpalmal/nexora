@@ -26,6 +26,18 @@ interface ProductRepository
     public function paginateForList(array $filters, bool $trashed): LengthAwarePaginator;
 
     /**
+     * The active products of one category whose name or code contains the term,
+     * for the tender product dialog's two-step picker (owner, 2026-12-26).
+     *
+     * A blank term returns the first `$limit` by name. The selected company's
+     * rows only — the `company` global scope stays on, unlike a deletion guard's
+     * count, because this answers "what may this person choose?" (§9.10).
+     *
+     * @return Collection<int, Product>
+     */
+    public function searchInCategory(int $categoryId, string $query, int $limit = 50): Collection;
+
+    /**
      * The two tab counts.
      *
      * @return array{active: int, trashed: int}

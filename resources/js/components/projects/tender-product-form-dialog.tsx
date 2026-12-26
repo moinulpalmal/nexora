@@ -1,6 +1,7 @@
 import { Form } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import { useCallback, useState } from 'react';
+import { options as productOptionsRoute } from '@/actions/App/Http/Controllers/ProjectManagement/ProductController';
 import InputError from '@/components/input-error';
 import FormDialogFooter from '@/components/shared/form-dialog-footer';
 import Combobox from '@/components/ui/combobox';
@@ -16,8 +17,8 @@ import { Label } from '@/components/ui/label';
 import { useFormDialog } from '@/hooks/use-form-dialog';
 import { cn } from '@/lib/utils';
 import type {
+    TenderProductCategoryOption,
     TenderProductLine,
-    TenderProductPickerOption,
     TenderUnitPickerOption,
 } from '@/types';
 import type { RouteFormDefinition } from '@/wayfinder';
@@ -32,6 +33,11 @@ const INACTIVE = 'I';
  * the project's currency, and the description (the specification), delivery
  * timeline and remarks.
  *
+ * **The product is picked in two steps** (owner, 2026-12-26): a category first,
+ * and only then the product, whose combobox fetches that category's active
+ * products over the wire (`searchUrl`, §8.5) instead of the page shipping the
+ * whole catalogue. The category is not stored — it is always the product's own.
+ *
  * The unit decides how many decimals the quantity may carry, so the chosen unit is
  * tracked here (the rest of the form stays uncontrolled); the server checks the
  * same limit. Pass `line` to edit it; leave it out to add (which also offers *Save
@@ -40,7 +46,7 @@ const INACTIVE = 'I';
 export default function TenderProductFormDialog({
     submit,
     currency,
-    productOptions,
+    categoryOptions,
     unitOptions,
     line,
     children,
@@ -48,7 +54,7 @@ export default function TenderProductFormDialog({
     submit: RouteFormDefinition<'post' | 'put'>;
     /** The project's currency code, shown beside the unit price. */
     currency: string;
-    productOptions: TenderProductPickerOption[];
+    categoryOptions: TenderProductCategoryOption[];
     unitOptions: TenderUnitPickerOption[];
     line?: TenderProductLine;
     /** The trigger. */
@@ -58,17 +64,25 @@ export default function TenderProductFormDialog({
     const close = useCallback(() => setOpen(false), []);
     const { formKey, formProps, setIntent } = useFormDialog(close);
 
-    const products = productOptions.map((option) => ({
-        value: option.value,
-        label: option.label,
-        hint: [
-            option.hint,
-            option.category,
-            option.status === INACTIVE ? 'inactive' : null,
-        ]
-            .filter(Boolean)
-            .join(' · '),
-    }));
+    /*
+     * The edited line's own category, added when it is not among the active ones
+     * — a product may sit in a category that has since been deactivated, and the
+     * form must still open on it rather than blank.
+     */
+    const categories = categoryOptions.some(
+        (option) => option.value === line?.product_category_id,
+    )
+        ? categoryOptions
+        : line === undefined
+          ? categoryOptions
+          : [
+                ...categoryOptions,
+                {
+                    value: line.product_category_id,
+                    label: line.product_category_name,
+                    hint: '',
+                },
+            ];
 
     const units = unitOptions.map((option) => ({
         value: option.value,
@@ -99,7 +113,7 @@ export default function TenderProductFormDialog({
                     formProps={formProps}
                     setIntent={setIntent}
                     currency={currency}
-                    products={products}
+                    categories={categories}
                     units={units}
                     unitOptions={unitOptions}
                     line={line}
@@ -111,14 +125,15 @@ export default function TenderProductFormDialog({
 
 /**
  * The form body. It is its own component so the chosen unit — which sets the
- * quantity's step — is reset by the dialog's remount key like every other field.
+ * quantity's step — and the chosen category are reset by the dialog's remount
+ * key like every other field.
  */
 function TenderProductForm({
     submit,
     formProps,
     setIntent,
     currency,
-    products,
+    categories,
     units,
     unitOptions,
     line,
@@ -127,12 +142,35 @@ function TenderProductForm({
     formProps: ReturnType<typeof useFormDialog>['formProps'];
     setIntent: ReturnType<typeof useFormDialog>['setIntent'];
     currency: string;
-    products: { value: number; label: string; hint: string }[];
+    categories: { value: number; label: string; hint: string }[];
     units: { value: number; label: string; hint: string }[];
     unitOptions: TenderUnitPickerOption[];
     line?: TenderProductLine;
 }) {
     const [unitId, setUnitId] = useState<number | null>(line?.unit_id ?? null);
+    const [categoryId, setCategoryId] = useState<number | null>(
+        line?.product_category_id ?? null,
+    );
+    const [productId, setProductId] = useState<number | null>(
+        line?.product_id ?? null,
+    );
+
+    /*
+     * The one product the dialog knows without asking the server: the line being
+     * edited. `Combobox` shows its `options` until the first remote result lands,
+     * so the trigger never sits blank — and this is what keeps an *inactive*
+     * product, which the lookup no longer returns, readable on its own line.
+     */
+    const seeded =
+        line !== undefined && line.product_category_id === categoryId
+            ? [
+                  {
+                      value: line.product_id,
+                      label: line.product_name,
+                      hint: line.product_code,
+                  },
+              ]
+            : [];
 
     const decimals =
         unitOptions.find((option) => option.value === unitId)?.decimal_places ??
@@ -155,19 +193,61 @@ function TenderProductForm({
             {({ processing, errors }) => (
                 <>
                     <div className="field-grid">
-                        <div className="field-wide grid content-start gap-1.5">
+                        <div className="grid content-start gap-1.5">
+                            <Label htmlFor="product_category_id">
+                                Product category
+                            </Label>
+                            <Combobox
+                                id="product_category_id"
+                                value={categoryId}
+                                onChange={(value) => {
+                                    setCategoryId(
+                                        value === null ? null : Number(value),
+                                    );
+                                    // The chosen product is almost never in the new
+                                    // category, so it goes rather than being posted
+                                    // from a list the picker no longer offers.
+                                    setProductId(null);
+                                }}
+                                options={categories}
+                                placeholder="Choose a category"
+                                clearable={false}
+                                autoFocus
+                                data-test="tender-product-category"
+                            />
+                        </div>
+
+                        <div className="grid content-start gap-1.5">
                             <Label htmlFor="product_id">Product</Label>
                             <Combobox
                                 id="product_id"
                                 name="product_id"
-                                defaultValue={line?.product_id}
-                                options={products}
+                                value={productId}
+                                onChange={(value) =>
+                                    setProductId(
+                                        value === null ? null : Number(value),
+                                    )
+                                }
+                                options={seeded}
+                                searchUrl={
+                                    categoryId === null
+                                        ? undefined
+                                        : productOptionsRoute.url({
+                                              query: { category: categoryId },
+                                          })
+                                }
+                                disabled={categoryId === null}
                                 placeholder="Choose a product"
                                 required
-                                autoFocus
                                 aria-invalid={Boolean(errors.product_id)}
                                 data-test="tender-product-product"
                             />
+                            {categoryId === null && (
+                                <p className="text-xs text-base-content/60">
+                                    Choose a category first; it decides which
+                                    products are offered.
+                                </p>
+                            )}
                             <InputError message={errors.product_id} />
                         </div>
 

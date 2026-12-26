@@ -27,6 +27,11 @@ class TenderProductResource extends JsonResource
             'product_id' => $this->product_id,
             'product_code' => $this->product->code,
             'product_name' => $this->product->name,
+            // The product's category, so the dialog's two-step picker opens on the
+            // right category when the line is edited (owner, 2026-12-26). A deleted
+            // or inactive category still names itself here.
+            'product_category_id' => $this->product->product_category_id,
+            'product_category_name' => $this->product->category->name,
             'unit_id' => $this->unit_id,
             'unit_symbol' => $this->unit->symbol ?? $this->unit->code,
             'unit_decimal_places' => $this->unit->decimal_places,

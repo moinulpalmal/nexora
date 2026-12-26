@@ -104,6 +104,17 @@ Route::middleware(['auth', 'auth.session'])
 
             // Kept per company, each in one of the company's product categories
             // (owner, 2026-11-03).
+            /*
+             * The tender product dialog's product lookup (owner, 2026-12-26) —
+             * JSON, not a screen, so it sits in `config/training.php →
+             * ignore_routes`. Declared before the resource, or `options` is
+             * captured as `{product}`. Gated by the project's view permission:
+             * whoever may open a project may pick products for its tender.
+             */
+            Route::get('products/options', [ProductController::class, 'options'])
+                ->middleware('permission:projects.management.projects.view')
+                ->name('products.options');
+
             Route::delete('products/bulk', [ProductController::class, 'bulkDestroy'])
                 ->middleware('permission:projects.settings.products.delete')
                 ->name('products.bulk-destroy');
