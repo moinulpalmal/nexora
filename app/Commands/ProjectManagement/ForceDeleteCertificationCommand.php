@@ -13,17 +13,24 @@ use App\Services\Admin\AuditRecorder;
  * a force delete, so {@see AuditRecorder} writes the row (ARCHITECTURE.md
  * §9.3).
  *
- * Nothing references the table yet, so there is no deletion guard (§9.14).
+ * Refused while any supplier still holds it ({@see CertificationDeletionGuard}).
  */
 class ForceDeleteCertificationCommand
 {
     public function __construct(
         private readonly CertificationRepository $certifications,
+        private readonly CertificationDeletionGuard $guard,
         private readonly AuditRecorder $audits,
     ) {}
 
     public function handle(Certification $certification): CommandResult
     {
+        $blocker = $this->guard->blocker($certification);
+
+        if ($blocker !== null) {
+            return CommandResult::refused($blocker);
+        }
+
         $this->audits->record($certification, AuditEvent::ForceDeleted, [
             'code' => $certification->code,
             'name' => $certification->name,

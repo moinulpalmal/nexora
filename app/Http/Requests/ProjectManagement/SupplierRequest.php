@@ -80,6 +80,15 @@ class SupplierRequest extends FormRequest
                         ->where('status', RecordStatus::Active->value)
                         ->orWhere('id', $supplier instanceof Supplier ? $supplier->supplier_category_id : 0)),
             ],
+            'country_id' => [
+                'required',
+                'integer',
+                Rule::exists('countries', 'id')
+                    ->whereNull('deleted_at')
+                    ->where(fn (Builder $query) => $query
+                        ->where('status', RecordStatus::Active->value)
+                        ->orWhere('id', $supplier instanceof Supplier ? $supplier->country_id : 0)),
+            ],
             'code' => [
                 'required',
                 'string',
@@ -129,6 +138,7 @@ class SupplierRequest extends FormRequest
     {
         return [
             'supplier_category_id.exists' => __('Choose an active supplier category.'),
+            'country_id.exists' => __('Choose an active country.'),
             'code.regex' => __('Use letters and digits, optionally joined by single hyphens or underscores, e.g. "BUILDMART" or "BM-01".'),
             'phone.regex' => __('Use digits, spaces and + ( ) - only.'),
             'tin.regex' => __('A TIN is 12 digits.'),
@@ -149,6 +159,7 @@ class SupplierRequest extends FormRequest
 
         return new SupplierData(
             supplier_category_id: $this->integer('supplier_category_id'),
+            country_id: $this->integer('country_id'),
             code: $this->string('code')->value(),
             name: $this->string('name')->value(),
             address: $optional('address'),

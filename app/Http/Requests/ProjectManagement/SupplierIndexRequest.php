@@ -35,6 +35,8 @@ class SupplierIndexRequest extends ListRequest
             'view' => ['sometimes', 'in:active,trashed'],
             'filter.status' => ['nullable', Rule::enum(RecordStatus::class)],
             'filter.supplier_category_id' => ['nullable', 'integer'],
+            'filter.country_id' => ['nullable', 'integer'],
+            'filter.certification' => ['nullable', 'integer'],
         ];
     }
 

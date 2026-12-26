@@ -21,6 +21,7 @@ use App\Models\Admin\SentMail;
 use App\Models\Hrm\Department;
 use App\Models\Hrm\Designation;
 use App\Models\Hrm\Employee;
+use App\Models\ProjectManagement\Certification;
 use App\Models\ProjectManagement\Client;
 use App\Models\ProjectManagement\Product;
 use App\Models\ProjectManagement\ProductCategory;
@@ -684,6 +685,13 @@ test('projects.settings.suppliers', function () {
         'SUB' => SupplierCategory::factory()->create(['code' => 'SUB', 'name' => 'Subcontractors']),
     ];
 
+    $bangladesh = Country::factory()->create(['name' => 'Bangladesh', 'iso2' => 'BD', 'iso3' => 'BGD']);
+
+    (new CertificationCategorySeeder)->run();
+    (new CertificationSeeder)->run();
+    $iso9001 = Certification::where('code', 'ISO9001-2015')->sole();
+    $bsci = Certification::where('code', 'BSCI')->sole();
+
     $suppliers = [
         ['BM-01', 'Buildmart Supplies Ltd.', 'MAT', 'Rafiq Ahmed', '+880 1811 223344', 'sales@buildmart.example.com', '123456789012', '000123456-0101'],
         ['STEEL', 'Riverside Steel Works', 'MAT', 'Nusrat Jahan', '+880 1712 998877', 'orders@riverside.example.com', '234567890123', '000234567-0101'],
@@ -691,17 +699,37 @@ test('projects.settings.suppliers', function () {
         ['ELEC-02', 'Delta Electrical Contractors', 'SUB', 'Farhana Akter', '+880 1611 778899', 'info@delta.example.com', null, '000345678-0101'],
     ];
 
+    $created = [];
     foreach ($suppliers as [$code, $name, $category, $contact, $phone, $email, $tin, $bin]) {
-        Supplier::factory()->for($companies['atl'])->for($categories[$category], 'category')->create([
+        $created[$code] = Supplier::factory()->for($companies['atl'])->for($categories[$category], 'category')->create([
             'code' => $code, 'name' => $name, 'contact_person' => $contact, 'phone' => $phone, 'email' => $email, 'tin' => $tin, 'bin' => $bin,
+            'country_id' => $bangladesh->id,
         ]);
     }
+
+    $buildmart = $created['BM-01'];
+    $buildmart->certifications()->create([
+        'company_id' => $buildmart->company_id, 'certification_id' => $iso9001->id,
+        'certificate_no' => 'QM-4411', 'issued_on' => '2024-05-01', 'expiry_date' => now()->addYear()->toDateString(),
+    ]);
+    $buildmart->certifications()->create([
+        'company_id' => $buildmart->company_id, 'certification_id' => $bsci->id,
+        'certificate_no' => 'SOC-2201', 'issued_on' => '2022-01-01', 'expiry_date' => now()->subMonths(2)->toDateString(),
+    ]);
 
     $page = visitForTraining(route('projects.settings.suppliers.index', absolute: false))->assertSee('Buildmart Supplies Ltd.');
     captureTrainingShot($page, $key, 'overview');
 
     $page->click('[data-test="new-supplier"]')->assertVisible('dialog[open]');
     captureTrainingShot($page, $key, 'form');
+
+    $page = visitForTraining(route('projects.settings.suppliers.index', absolute: false))
+        ->click('[data-test="view-supplier-certifications"]')
+        ->assertSee('ISO9001-2015');
+    captureTrainingShot($page, $key, 'certifications');
+
+    $page->click('[data-test="add-supplier-certification"]')->assertVisible('[data-test="supplier-certification-category"]');
+    captureTrainingShot($page, $key, 'certification-form');
 });
 
 test('projects.settings.tender-types', function () {

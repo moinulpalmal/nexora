@@ -32,6 +32,9 @@ class ProjectFileStorage
     /** Where a task thread entry's files are stored (owner, 2026-12-26). */
     public const string TASK_COMMENTS_DIRECTORY = 'project-tasks';
 
+    /** Where a supplier's certificate scans are stored (owner, 2026-12-26). */
+    public const string SUPPLIER_CERTIFICATIONS_DIRECTORY = 'supplier-certifications';
+
     /** The types a file may be, and the one mime each is served as. */
     public const array MIME_BY_EXTENSION = [
         'jpg' => 'image/jpeg',

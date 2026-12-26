@@ -63,6 +63,15 @@ enum AuditEvent: string implements LabelledEnum
     /** A tender document's file downloaded (owner, 2026-12-23). */
     case TenderDocumentDownloaded = 'tender-document-downloaded';
 
+    /** A certification added, changed or removed on a supplier, or one of its files added or removed (owner, 2026-12-26). */
+    case CertificationsChanged = 'certifications-changed';
+
+    /** A supplier's certificate file opened in the viewer — the second read the app audits (owner, 2026-12-26). */
+    case SupplierCertificateViewed = 'supplier-certificate-viewed';
+
+    /** A supplier's certificate file downloaded (owner, 2026-12-26). */
+    case SupplierCertificateDownloaded = 'supplier-certificate-downloaded';
+
     /** Permissions attached to or detached from a role. */
     case PermissionsChanged = 'permissions-changed';
 
@@ -113,6 +122,9 @@ enum AuditEvent: string implements LabelledEnum
             self::TaskCommentDeleted => 'Task comment deleted',
             self::TenderDocumentViewed => 'Tender document viewed',
             self::TenderDocumentDownloaded => 'Tender document downloaded',
+            self::CertificationsChanged => 'Supplier certifications changed',
+            self::SupplierCertificateViewed => 'Supplier certificate viewed',
+            self::SupplierCertificateDownloaded => 'Supplier certificate downloaded',
             self::PermissionsChanged => 'Permissions changed',
             self::PasswordReset => 'Password reset by an administrator',
             self::ForceDeleted => 'Permanently deleted',

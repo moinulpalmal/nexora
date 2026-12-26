@@ -4,6 +4,7 @@ namespace App\Repositories\ProjectManagement;
 
 use App\Data\ProjectManagement\CertificationData;
 use App\Models\ProjectManagement\Certification;
+use App\Queries\ProjectManagement\CertificationOptionsQuery;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 
@@ -71,4 +72,13 @@ interface CertificationRepository
     public function restore(Certification $certification): void;
 
     public function forceDelete(Certification $certification): void;
+
+    /**
+     * Every certification a picker may offer, inactive ones included and
+     * ordered by name — the form offers the active ones plus the row already
+     * chosen, the list filter all of them. Shaped by {@see CertificationOptionsQuery}.
+     *
+     * @return Collection<int, Certification>
+     */
+    public function allForOptions(): Collection;
 }

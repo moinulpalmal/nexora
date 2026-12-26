@@ -67,6 +67,16 @@ interface SupplierRepository
     public function countInCategory(int $id): int;
 
     /**
+     * How many suppliers name the country, for `CountryDeletionGuard` (§9.14) —
+     * the first the country gains, per `App\Data\Admin\CountryData`.
+     *
+     * Counted with every global scope removed and deleted rows included:
+     * whether a row is in use is a question about the database, not about what
+     * the actor can see.
+     */
+    public function countInCountry(int $countryId): int;
+
+    /**
      * Write a new supplier into the given company — the actor's selected
      * company from the form, never a value a browser sent (§9.10).
      */

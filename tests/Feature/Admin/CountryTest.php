@@ -2,7 +2,9 @@
 
 use App\Enums\RecordStatus;
 use App\Models\Admin\AuditLog;
+use App\Models\Admin\Company;
 use App\Models\Admin\Country;
+use App\Models\ProjectManagement\Supplier;
 use Database\Seeders\Admin\CountrySeeder;
 
 /*
@@ -216,6 +218,37 @@ test('creating a country is audited', function () {
     $audit = AuditLog::where('event', 'created')->where('auditable_type', 'country')->sole();
 
     expect($audit->new_values['iso2'])->toBe('BD');
+});
+
+/*
+| The deletion guard
+*/
+
+test('a country used by suppliers cannot be deleted', function () {
+    $country = Country::factory()->create();
+    $company = Company::factory()->create();
+    Supplier::factory()->for($company)->create(['country_id' => $country->id]);
+
+    $this->actingAs(userWithPermissions('admin.countries.delete'));
+
+    assertToast($this->delete(route('admin.countries.destroy', $country)), 'warning')
+        ->assertSessionHas('inertia.flash_data.toast.message', 'One supplier belongs to this country. Deactivate the country instead, or move that supplier to another country first.');
+
+    expect($country->refresh()->trashed())->toBeFalse();
+});
+
+test('a deleted country still used by suppliers cannot be permanently deleted', function () {
+    $country = Country::factory()->create();
+    $company = Company::factory()->create();
+    Supplier::factory()->for($company)->create(['country_id' => $country->id]);
+    $country->delete();
+
+    $this->actingAs(userWithPermissions('admin.countries.force-delete'));
+
+    assertToast($this->delete(route('admin.countries.force-delete', $country)), 'warning')
+        ->assertSessionHas('inertia.flash_data.toast.message', 'One supplier belongs to this country. Deactivate the country instead, or move that supplier to another country first.');
+
+    expect(Country::withTrashed()->find($country->id))->not->toBeNull();
 });
 
 /*

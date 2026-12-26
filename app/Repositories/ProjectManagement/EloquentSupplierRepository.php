@@ -19,7 +19,12 @@ class EloquentSupplierRepository implements SupplierRepository
     public function paginateForList(array $filters, bool $trashed): LengthAwarePaginator
     {
         return Supplier::query()
-            ->with('category:id,code,name')
+            ->with([
+                'category:id,code,name',
+                'country:id,name',
+                'certifications:id,supplier_id,certification_id,expiry_date',
+                'certifications.certification:id,code',
+            ])
             ->when($trashed, fn ($query) => $query->onlyTrashed())
             ->filterColumns($filters['filter'])
             ->sortBy($filters['sort'], $filters['direction'])
@@ -53,6 +58,11 @@ class EloquentSupplierRepository implements SupplierRepository
     public function countInCategory(int $id): int
     {
         return Supplier::withoutGlobalScopes()->where('supplier_category_id', $id)->count();
+    }
+
+    public function countInCountry(int $countryId): int
+    {
+        return Supplier::withoutGlobalScopes()->where('country_id', $countryId)->count();
     }
 
     public function create(int $companyId, SupplierData $data): Supplier

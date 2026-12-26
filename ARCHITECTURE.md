@@ -83,7 +83,10 @@ app/
   Http/Controllers/Training/  TrainingController (index, show, panel)
   Http/Controllers/ProjectManagement/, Accounting/, Hrm/
                               DashboardController each — the 🧪 POC overviews (§5);
-                              ProjectManagement/ also Client, ProductCategory, Product, Supplier, SupplierCategory,
+                              ProjectManagement/ also Client, ProductCategory, Product, Supplier,
+                              SupplierCertification (a supplier's held certifications and their
+                              files, written from the Certifications dialog, not the supplier's own
+                              form), SupplierCategory,
                               TenderType, Unit, CertificationCategory, Certification, VerificationItem,
                               ProjectMember (a project's team, written from its details page) and
                               TenderDocument (its tender checklist and their files, same page) and
@@ -121,7 +124,9 @@ app/
                               work on the project, writable on every stage but Completed or Cancelled,
                               audited on the project — §9.3, §9.14), ProjectTaskComment +
                               ProjectTaskCommentFile (a task's thread and its files; only a comment's
-                              deletion is audited, on the project)
+                              deletion is audited, on the project), SupplierCertification +
+                              SupplierCertificationFile (the same: part of the supplier, audited on
+                              it, files on the same private disk — §9.3, §9.14)
   Notifications/Admin/        AccountChanged
   Notifications/ProjectManagement/  TenderDocumentAssigned, TenderDocumentDeadlineReminder,
                               TenderProductChanged, ProjectTaskAssigned, ProjectTaskSubmitted,
@@ -188,6 +193,8 @@ resources/
                               projects/ also the client, product category, product, supplier, supplier
                               category, tender type, unit, certification category,
                               certification, verification item and project form dialogs, the
+                              supplier Certifications dialog and its nested certification form and
+                              files dialogs, the
                               project stage dialog and `project-stage-routes.ts`
                               (the Project Details page is `pages/projects/management/projects/show.tsx`,
                               its Overview tab `project-overview-tab.tsx`);
@@ -343,19 +350,35 @@ keeps it as it keeps clients, and Accounting's bills will point at the same rows
 restorable in the Clients shape, plus TIN/BIN, trade licence and one bank account, each classified by
 a required **Supplier Category** (`projects/settings/supplier-categories`), group-wide (the third ERP exception
 to §9.10) and guarded against deletion while suppliers use it — the `Employee` → `Designation`
-pairing. Neither has an import. **Units of Measure** (`projects/settings/units`, model `Unit`; owner,
+pairing. **A supplier names a country and holds any number of catalogue certifications** (owner,
+2026-12-26): `country_id` (required in the form, nullable in the database, no backfill) points at
+Admin's group-wide `Country`; **held certifications** — `SupplierCertification` + `SupplierCertificationFile`,
+a catalogue `Certification`, a certificate number, issue and expiry dates, remarks and several
+scanned files each, `unique(supplier_id, certification_id)` — are *part of* the supplier (not
+`Auditable` themselves, ActorObserver stamps only, audited on the supplier as `CertificationsChanged`
+— §9.3), managed from a **Certifications dialog** opened by clicking the suppliers list's new
+Certifications cell (its codes, an expired one marked) — a new interaction (the cell itself is the
+trigger), not the supplier's own form. A certification is picked category-then-certification,
+cascading **client-side** from page props, not a `searchUrl` (§8.5's one exception). Viewing or
+downloading a held file is the **second** audited read (§9.3). Files reuse `ProjectFileStorage`'s
+disk, viewer and gated routes; the path nests under the suppliers resource:
+`projects.settings.suppliers.certifications.*` (§6.2). A country or a certification a supplier
+names cannot be deleted (`CountryDeletionGuard`, `CertificationDeletionGuard` — §9.14), and
+permanently deleting a supplier sweeps its certificate files off disk first. Neither Suppliers nor
+its certifications has an import. **Units of Measure** (`projects/settings/units`, model `Unit`; owner,
 2026-11-02) — what a quantity is counted in, with a printed symbol and the decimal places a quantity
 in it takes — are group-wide, the fourth ERP exception to §9.10, in the Tender Types shape without
 import, and **seeded** with a standard set (`UnitSeeder`, §9.14) because no BOQ or bill line can be
 written without them. Tender product lines reference a unit (and a product) since 2026-12-23, so a unit in use cannot be deleted (§9.14).
 **Certifications** (`projects/settings/certifications`; owner, 2026-11-02) are a **catalogue of standards** —
 ISO 9001, amfori BSCI, CE, the BSTI mark — not certificates anyone holds (a held certificate, with its
-number and expiry, will be a table of its own pointing here). Each has a required **Certification
+number and expiry, is its own table pointing here — a supplier's held certifications, above, owner
+2026-12-26). Each has a required **Certification
 Category** (`projects/settings/certification-categories`) — the Supplier → Supplier Category pairing, both
 group-wide (the fifth and sixth ERP exceptions to §9.10), restorable, without import and **seeded**
 (`CertificationCategorySeeder`, `CertificationSeeder`, §9.14). A certification's code is unique; its
-name is unique per version. Nothing references a certification yet; the owner will name the screens
-that do.
+name is unique per version. A certification a supplier holds cannot be deleted (`CertificationDeletionGuard`,
+§9.14).
 **Verification Items** (`projects/settings/verification-items`; owner, 2026-11-03) are company-scoped and
 restorable in the Product Categories shape, **with no code** (name, description, status only), no
 import and no starter set; what will use an item is still the owner's to name, so it has no
@@ -571,6 +594,17 @@ Create files with `php artisan make:* --no-interaction`.
   beside Settings, not in it" is superseded (owner, 2026-12-22). **Management is Projects' section
   alone for now**; another module adopting it, or a third section name, needs the owner's word, an
   entry in the allow-list and an edit here.
+- **A Settings list may itself gain a nested sub-resource** (owner, 2026-12-26: Suppliers' held
+  certifications is the first — `projects.settings.suppliers.certifications.*`,
+  `suppliers/{supplier}/certifications[/{supplierCertification}][/files[/{file}]]`), the same shape
+  §6.2 already gives Management → Projects' members and tender documents: `scopeBindings()`, the two
+  file-read GETs declared `->withTrashed()` on `{supplier}` so the dialog opens read-only once a
+  supplier is deleted, and no permission of its own — reading needs the list's `.view`, writing its
+  `.update`. The parameter is `{supplierCertification}`, never `{certification}` (the latter would
+  bind the catalogue `Certification` model by convention); `Supplier` needs a
+  `supplierCertifications()` relation (alongside its own-named `certifications()`) purely so Laravel's
+  scoped binding resolver — which looks up `Str::plural(Str::camel($childParam))` on the parent — finds
+  it, the same reason `Project::tenderDocuments()` exists for `{tenderDocument}`.
 
 ### 6.3 Database
 
@@ -722,7 +756,12 @@ needs the picker**, not of the master table it reads.
 **A dependent picker clears what it fed** (owner, 2026-12-26): where one combobox narrows another —
 Product category → Product — the second is `disabled` until the first has a value (so nothing is
 posted for it and the server's `required` rule still answers), carries a hint saying why, and
-changing the first **clears** the second rather than leaving the two disagreeing.
+changing the first **clears** the second rather than leaving the two disagreeing. **A second cascade,
+a second exception** (owner, 2026-12-26): the supplier Certifications dialog's category →
+certification picker is the same `disabled`/clears-on-change shape, but cascades **entirely on the
+client** rather than through `searchUrl` — the certification catalogue is short and group-wide, and
+the list's own filter cell needs the whole thing anyway, so the page ships `certificationCategories`
+and `certifications` as plain props instead of a live search endpoint.
 
 ### 8.6 Every list is paginated, sortable and filtered per column
 
@@ -804,6 +843,18 @@ record (password, roles) has no "add another". Reference: `components/admin/user
 
 A confirmation raised from inside another dialog closes its parent through `onSuccess`
 (`ConfirmActionDialog`). A form and its read-only twin place grouped blocks with `fieldRowSpan()`.
+
+**A second *form* dialog may nest over a first** (owner, 2026-12-26; first: the supplier
+Certifications dialog's row form and files dialog, each on top of it). Nothing extra is needed:
+`components/ui/dialog.tsx` renders a plain native `<dialog>` and calls `showModal()`/`close()`
+directly, with no custom backdrop or z-index layering of its own, so each nested `Dialog` is its own
+independent top-layer entry and the browser stacks them correctly — the same reason a nested
+*confirmation* already worked (`TenderProductFormDialog`, `TenderDocumentFilesDialog`). A dialog that
+fetches its own detail (§8.4) and opens nested writers needs its own way to know "a write just
+succeeded, refresh": thread an `onChanged` callback into each nested form's `onSuccess` alongside
+`useFormDialog`'s own, and also fire a background `router.reload({ only: [...] })` so the *outer
+page's* row (which reads from Inertia props, not the dialog's own fetch) stays in sync once the
+dialog closes.
 
 ### 8.12 A form dialog lays its fields out in columns
 
@@ -911,11 +962,17 @@ A confirmation raised from inside another dialog closes its parent through `onSu
   project's **tender documents and their files** are the same: `tender-documents-changed` entries on the
   project name each add, edit (before and after), removal and file upload or removal. A project's **tender
   products** are the same: `tender-products-changed` entries name each line added, edited (before and
-  after) or removed.
-- **Audit records one read** (owner, 2026-12-23): opening a tender document's file in the viewer and
-  downloading it write `tender-document-viewed` / `tender-document-downloaded` on the project
-  (`RecordTenderDocumentFileAccessCommand`), because tender papers are confidential. It is the only read
-  the application audits; nothing else may add one without the owner's word.
+  after) or removed. A **supplier's held certifications and their files** are the same (owner,
+  2026-12-26): `SupplierCertification` / `SupplierCertificationFile` are not `Audited` models; every
+  add, edit (before and after), removal, file upload and file removal writes one
+  `certifications-changed` entry on the *supplier*.
+- **Audit records a read** (owner, 2026-12-23, extended 2026-12-26): opening a tender document's file
+  in the viewer and downloading it write `tender-document-viewed` / `tender-document-downloaded` on
+  the project (`RecordTenderDocumentFileAccessCommand`), because tender papers are confidential. **The
+  second** such read is a supplier's held certificate: `supplier-certificate-viewed` /
+  `supplier-certificate-downloaded` on the *supplier*
+  (`RecordSupplierCertificateAccessCommand`, owner, 2026-12-26), for the same reason. These two are the
+  only reads the application audits; nothing else may add one without the owner's word.
 - The viewer (Admin → Audit Log) is super-admin only by default; its model-type filter is the morph
   map.
 
@@ -1173,7 +1230,15 @@ builds them.
   references a product and a unit** (2026-12-23), so
   `ProductDeletionGuard` and `UnitDeletionGuard` ("Used on 3 tender products. Remove them first.", counted
   through `TenderProductRepository`) sit in front of the four delete verbs of each, with `restrictOnDelete()`
-  underneath — Product and Unit no longer ship without a guard.
+  underneath — Product and Unit no longer ship without a guard. **A supplier names a country and may
+  hold a certification** (2026-12-26 — Suppliers' first referencing columns into group-wide master
+  data): `CountryDeletionGuard` ("One supplier belongs to this country...", counted through
+  `SupplierRepository::countInCountry()`) and `CertificationDeletionGuard` ("Held by one supplier...",
+  counted through `SupplierCertificationRepository::countForCertification()`) sit in front of the
+  single-row delete and permanent-delete commands of each — **not** the bulk commands, which delegate
+  to those two and inherit the guard transitively, needing no guard parameter of their own. Country
+  and Certification each had a "nothing references the table yet" docblock on their delete commands
+  before this; both are rewritten.
 
 The guard counts through the *referencing* table's repository (`EmployeeRepository::countInDepartment()`),
 which counts with every global scope removed and deleted rows included: whether a row is in use is a

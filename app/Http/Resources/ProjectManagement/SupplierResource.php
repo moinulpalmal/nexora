@@ -3,6 +3,7 @@
 namespace App\Http\Resources\ProjectManagement;
 
 use App\Models\ProjectManagement\Supplier;
+use App\Models\ProjectManagement\SupplierCertification;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -23,6 +24,8 @@ class SupplierResource extends JsonResource
             'id' => $this->id,
             'supplier_category_id' => $this->supplier_category_id,
             'category_name' => $this->category->name,
+            'country_id' => $this->country_id,
+            'country_name' => $this->country?->name,
             'code' => $this->code,
             'name' => $this->name,
             'address' => $this->address,
@@ -39,6 +42,15 @@ class SupplierResource extends JsonResource
             'bank_account_number' => $this->bank_account_number,
             'bank_routing_number' => $this->bank_routing_number,
             'status' => $this->status->value,
+            'certifications' => $this->whenLoaded('certifications', fn (): array => $this->certifications
+                ->map(fn (SupplierCertification $certification): array => [
+                    'id' => $certification->id,
+                    'code' => $certification->certification->code,
+                    'expiry_date' => $certification->expiry_date?->toDateString(),
+                    'expired' => $certification->expiry_date !== null && $certification->expiry_date->isPast(),
+                ])
+                ->values()
+                ->all()),
             'created_at' => $this->created_at?->toDateString(),
             'deleted_at' => $this->deleted_at?->toDateString(),
         ];

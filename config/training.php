@@ -215,7 +215,12 @@ return [
         'projects.settings.suppliers' => [
             'route' => 'projects.settings.suppliers.index', 'guide' => 'projects/suppliers', 'section' => 'projects', 'sort' => 26,
             'title_en' => 'Suppliers', 'title_bn' => 'সরবরাহকারী', 'status' => 'written',
-            'shots' => ['overview' => 'The suppliers of an invented company', 'form' => 'The New supplier dialog'],
+            'shots' => [
+                'overview' => 'The suppliers of an invented company',
+                'form' => 'The New supplier dialog',
+                'certifications' => 'The Certifications dialog of a supplier',
+                'certification-form' => 'Adding a held certification',
+            ],
         ],
         'projects.settings.tender-types' => [
             'route' => 'projects.settings.tender-types.index', 'guide' => 'projects/tender-types', 'section' => 'projects', 'sort' => 30,
@@ -280,6 +285,11 @@ return [
         'admin.users.availability',
         // The tender product dialog's product lookup — JSON for a combobox, not a screen (owner, 2026-12-26).
         'projects.settings.products.options',
+        // A supplier's held certifications — JSON for the Certifications dialog, not a screen (owner, 2026-12-26).
+        'projects.settings.suppliers.certifications.index',
+        // A supplier's certificate file, shown inline or downloaded — a file, not a screen (owner, 2026-12-26).
+        'projects.settings.suppliers.certifications.files.view',
+        'projects.settings.suppliers.certifications.files.download',
         // A workbook download and a rejected-rows download — files, not screens (ARCHITECTURE.md §9.13).
         'hrm.departments.import.template',
         'hrm.departments.import.rejects',

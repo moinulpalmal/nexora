@@ -13,17 +13,24 @@ use App\Services\Admin\AuditRecorder;
  * a force delete, so {@see AuditRecorder} writes the row (ARCHITECTURE.md
  * §9.3).
  *
- * Nothing references the table yet, so there is no deletion guard (§9.14).
+ * Refused while any supplier still belongs to it ({@see CountryDeletionGuard}).
  */
 class ForceDeleteCountryCommand
 {
     public function __construct(
         private readonly CountryRepository $countries,
+        private readonly CountryDeletionGuard $guard,
         private readonly AuditRecorder $audits,
     ) {}
 
     public function handle(Country $country): CommandResult
     {
+        $blocker = $this->guard->blocker($country);
+
+        if ($blocker !== null) {
+            return CommandResult::refused($blocker);
+        }
+
         $this->audits->record($country, AuditEvent::ForceDeleted, [
             'name' => $country->name,
             'iso2' => $country->iso2,

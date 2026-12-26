@@ -17,6 +17,7 @@ final readonly class SupplierData
 {
     public function __construct(
         public int $supplier_category_id,
+        public int $country_id,
         public string $code,
         public string $name,
         public ?string $address = null,
@@ -39,12 +40,13 @@ final readonly class SupplierData
      * The columns to write — `status` back as its stored character, and left
      * out entirely when it is not being set.
      *
-     * @return array{supplier_category_id: int, code: string, name: string, address?: string, description?: string, contact_person?: string, phone?: string, email?: string, tin?: string, bin?: string, trade_license_no?: string, bank_name?: string, bank_branch?: string, bank_account_name?: string, bank_account_number?: string, bank_routing_number?: string, status?: string}
+     * @return array{supplier_category_id: int, country_id: int, code: string, name: string, address?: string, description?: string, contact_person?: string, phone?: string, email?: string, tin?: string, bin?: string, trade_license_no?: string, bank_name?: string, bank_branch?: string, bank_account_name?: string, bank_account_number?: string, bank_routing_number?: string, status?: string}
      */
     public function attributes(): array
     {
         $attributes = [
             'supplier_category_id' => $this->supplier_category_id,
+            'country_id' => $this->country_id,
             'code' => $this->code,
             'name' => $this->name,
             'address' => $this->address,

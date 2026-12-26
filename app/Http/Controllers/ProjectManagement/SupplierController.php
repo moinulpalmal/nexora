@@ -16,6 +16,9 @@ use App\Http\Requests\BulkRequest;
 use App\Http\Requests\ProjectManagement\SupplierIndexRequest;
 use App\Http\Requests\ProjectManagement\SupplierRequest;
 use App\Models\ProjectManagement\Supplier;
+use App\Queries\Admin\CountryOptionsQuery;
+use App\Queries\ProjectManagement\CertificationCategoryOptionsQuery;
+use App\Queries\ProjectManagement\CertificationOptionsQuery;
 use App\Queries\ProjectManagement\SupplierCategoryOptionsQuery;
 use App\Queries\ProjectManagement\SupplierListQuery;
 use App\Repositories\ProjectManagement\SupplierRepository;
@@ -49,6 +52,9 @@ class SupplierController extends Controller
         SupplierListQuery $list,
         SupplierRepository $suppliers,
         SupplierCategoryOptionsQuery $supplierCategoryOptions,
+        CountryOptionsQuery $countryOptions,
+        CertificationOptionsQuery $certificationOptions,
+        CertificationCategoryOptionsQuery $certificationCategoryOptions,
     ): Response {
         $filters = $request->filters();
         $company = $this->selectedCompany->current();
@@ -62,6 +68,13 @@ class SupplierController extends Controller
             ],
             'statuses' => RecordStatus::options(),
             'categories' => $company === null ? [] : $supplierCategoryOptions->handle(),
+            // Countries and certifications are group-wide catalogues (ARCHITECTURE.md
+            // §9.10) and need no company to read; the guard is kept only so this page
+            // ships nothing extra when there is no company to work in, matching
+            // 'categories' above.
+            'countries' => $company === null ? [] : $countryOptions->handle(),
+            'certifications' => $company === null ? [] : $certificationOptions->handle(),
+            'certificationCategories' => $company === null ? [] : $certificationCategoryOptions->handle(),
             'sortable' => Supplier::SORTABLE,
             'filterable' => Supplier::FILTERABLE,
             'perPageOptions' => SupplierIndexRequest::PER_PAGE_OPTIONS,

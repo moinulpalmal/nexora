@@ -74,4 +74,9 @@ class EloquentCertificationRepository implements CertificationRepository
     {
         $certification->forceDelete();
     }
+
+    public function allForOptions(): Collection
+    {
+        return Certification::query()->orderBy('name')->get(['id', 'certification_category_id', 'code', 'name', 'status']);
+    }
 }

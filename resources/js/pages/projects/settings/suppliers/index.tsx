@@ -2,6 +2,7 @@ import { Head } from '@inertiajs/react';
 import { Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import SupplierController from '@/actions/App/Http/Controllers/ProjectManagement/SupplierController';
 import Heading from '@/components/heading';
+import SupplierCertificationsDialog from '@/components/projects/supplier-certifications-dialog';
 import SupplierFormDialog from '@/components/projects/supplier-form-dialog';
 import BulkActionBar from '@/components/shared/bulk-action-bar';
 import ColumnFilterRow from '@/components/shared/column-filter-row';
@@ -18,6 +19,9 @@ import { useRowSelection } from '@/hooks/use-row-selection';
 import { RECORD_STATUS } from '@/lib/enums';
 import { index } from '@/routes/projects/settings/suppliers';
 import type {
+    CertificationCategoryOption,
+    CertificationOption,
+    CountryOption,
     SupplierFilters,
     SupplierListItem,
     CompanySummary,
@@ -35,6 +39,12 @@ type Props = {
     statuses: StatusOption[];
     /** Every supplier category (group-wide), inactive ones marked. */
     categories: SupplierCategoryOption[];
+    /** Every country (group-wide), inactive ones marked. */
+    countries: CountryOption[];
+    /** Every catalogue certification (group-wide) — the filter and a supplier's add-form. */
+    certifications: CertificationOption[];
+    /** Every certification category (group-wide) — the add-form's cascade. */
+    certificationCategories: CertificationCategoryOption[];
     sortable: string[];
     filterable: Filterable;
     perPageOptions: number[];
@@ -57,6 +67,9 @@ export default function SuppliersIndex({
     company,
     statuses,
     categories,
+    countries,
+    certifications: certificationOptions,
+    certificationCategories,
     sortable,
     filterable,
     perPageOptions,
@@ -116,6 +129,7 @@ export default function SuppliersIndex({
                             submit={SupplierController.store.form()}
                             statuses={statuses}
                             categories={categories}
+                            countries={countries}
                             title="New supplier"
                             description={`Added to ${company.name} — the code and name must not be used by another supplier of this company, including a deleted one.`}
                         >
@@ -246,11 +260,13 @@ export default function SuppliersIndex({
                                             Name
                                         </SortableHeader>
                                         <th>Category</th>
+                                        <th>Country</th>
                                         <th>Contact person</th>
                                         <th>Phone</th>
                                         <th>Email</th>
                                         <th>TIN</th>
                                         <th>BIN</th>
+                                        <th>Certifications</th>
                                         <th>
                                             {isDeleted ? 'Deleted' : 'Status'}
                                         </th>
@@ -298,6 +314,28 @@ export default function SuppliersIndex({
                                                 ],
                                             },
                                             {
+                                                type: 'select',
+                                                column: 'country_id',
+                                                label: 'country',
+                                                testId: 'country-filter',
+                                                options: [
+                                                    { value: '', label: 'All' },
+                                                    ...countries.map(
+                                                        ({
+                                                            value,
+                                                            label,
+                                                            hint,
+                                                        }) => ({
+                                                            value: String(
+                                                                value,
+                                                            ),
+                                                            label,
+                                                            hint,
+                                                        }),
+                                                    ),
+                                                ],
+                                            },
+                                            {
                                                 type: 'text',
                                                 column: 'contact_person',
                                                 label: 'contact person',
@@ -321,6 +359,28 @@ export default function SuppliersIndex({
                                                 type: 'text',
                                                 column: 'bin',
                                                 label: 'BIN',
+                                            },
+                                            {
+                                                type: 'select',
+                                                column: 'certification',
+                                                label: 'certification',
+                                                testId: 'certification-filter',
+                                                options: [
+                                                    { value: '', label: 'All' },
+                                                    ...certificationOptions.map(
+                                                        ({
+                                                            value,
+                                                            label,
+                                                            hint,
+                                                        }) => ({
+                                                            value: String(
+                                                                value,
+                                                            ),
+                                                            label,
+                                                            hint,
+                                                        }),
+                                                    ),
+                                                ],
                                             },
                                             isDeleted
                                                 ? { type: 'none' }
@@ -346,7 +406,7 @@ export default function SuppliersIndex({
                                         <tr>
                                             <td
                                                 colSpan={
-                                                    canBulkDelete ? 11 : 10
+                                                    canBulkDelete ? 13 : 12
                                                 }
                                                 className="text-center text-base-content/60"
                                             >
@@ -385,6 +445,10 @@ export default function SuppliersIndex({
 
                                             <td>{supplier.category_name}</td>
 
+                                            <td>
+                                                {supplier.country_name ?? '—'}
+                                            </td>
+
                                             <td>{supplier.contact_person}</td>
 
                                             <td className="whitespace-nowrap">
@@ -399,6 +463,61 @@ export default function SuppliersIndex({
 
                                             <td className="font-mono text-xs whitespace-nowrap">
                                                 {supplier.bin}
+                                            </td>
+
+                                            <td>
+                                                {supplier.certifications
+                                                    .length === 0 ? (
+                                                    <span className="text-base-content/60">
+                                                        —
+                                                    </span>
+                                                ) : (
+                                                    <SupplierCertificationsDialog
+                                                        supplier={supplier}
+                                                        canUpdate={canUpdate}
+                                                        certifications={
+                                                            certificationOptions
+                                                        }
+                                                        certificationCategories={
+                                                            certificationCategories
+                                                        }
+                                                    >
+                                                        <button
+                                                            type="button"
+                                                            aria-label={`View certifications of ${supplier.name}`}
+                                                            data-test="view-supplier-certifications"
+                                                            className="cursor-pointer text-left underline decoration-dotted underline-offset-2 hover:decoration-solid"
+                                                        >
+                                                            {supplier.certifications.map(
+                                                                (
+                                                                    certification,
+                                                                    index,
+                                                                ) => (
+                                                                    <span
+                                                                        key={
+                                                                            certification.id
+                                                                        }
+                                                                    >
+                                                                        {index >
+                                                                            0 &&
+                                                                            ', '}
+                                                                        <span
+                                                                            className={
+                                                                                certification.expired
+                                                                                    ? 'text-warning'
+                                                                                    : undefined
+                                                                            }
+                                                                        >
+                                                                            {
+                                                                                certification.code
+                                                                            }
+                                                                        </span>
+                                                                    </span>
+                                                                ),
+                                                            )}
+                                                        </button>
+                                                    </SupplierCertificationsDialog>
+                                                )}
                                             </td>
 
                                             <td>
@@ -476,6 +595,9 @@ export default function SuppliersIndex({
                                                                     }
                                                                     categories={
                                                                         categories
+                                                                    }
+                                                                    countries={
+                                                                        countries
                                                                     }
                                                                     supplier={
                                                                         supplier

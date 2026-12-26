@@ -37,6 +37,8 @@ use App\Repositories\ProjectManagement\EloquentProjectRepository;
 use App\Repositories\ProjectManagement\EloquentProjectTaskCommentRepository;
 use App\Repositories\ProjectManagement\EloquentProjectTaskRepository;
 use App\Repositories\ProjectManagement\EloquentSupplierCategoryRepository;
+use App\Repositories\ProjectManagement\EloquentSupplierCertificationFileRepository;
+use App\Repositories\ProjectManagement\EloquentSupplierCertificationRepository;
 use App\Repositories\ProjectManagement\EloquentSupplierRepository;
 use App\Repositories\ProjectManagement\EloquentTenderDocumentFileRepository;
 use App\Repositories\ProjectManagement\EloquentTenderDocumentRepository;
@@ -51,6 +53,8 @@ use App\Repositories\ProjectManagement\ProjectRepository;
 use App\Repositories\ProjectManagement\ProjectTaskCommentRepository;
 use App\Repositories\ProjectManagement\ProjectTaskRepository;
 use App\Repositories\ProjectManagement\SupplierCategoryRepository;
+use App\Repositories\ProjectManagement\SupplierCertificationFileRepository;
+use App\Repositories\ProjectManagement\SupplierCertificationRepository;
 use App\Repositories\ProjectManagement\SupplierRepository;
 use App\Repositories\ProjectManagement\TenderDocumentFileRepository;
 use App\Repositories\ProjectManagement\TenderDocumentRepository;
@@ -107,6 +111,8 @@ class RepositoryServiceProvider extends ServiceProvider
         ProductCategoryRepository::class => EloquentProductCategoryRepository::class,
         SupplierRepository::class => EloquentSupplierRepository::class,
         SupplierCategoryRepository::class => EloquentSupplierCategoryRepository::class,
+        SupplierCertificationRepository::class => EloquentSupplierCertificationRepository::class,
+        SupplierCertificationFileRepository::class => EloquentSupplierCertificationFileRepository::class,
         TenderTypeRepository::class => EloquentTenderTypeRepository::class,
         UnitRepository::class => EloquentUnitRepository::class,
         VerificationItemRepository::class => EloquentVerificationItemRepository::class,

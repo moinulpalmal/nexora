@@ -4,6 +4,7 @@ use App\Enums\RecordStatus;
 use App\Models\Admin\AuditLog;
 use App\Models\ProjectManagement\Certification;
 use App\Models\ProjectManagement\CertificationCategory;
+use App\Models\ProjectManagement\SupplierCertification;
 use Database\Seeders\ProjectManagement\CertificationCategorySeeder;
 use Database\Seeders\ProjectManagement\CertificationSeeder;
 
@@ -287,6 +288,35 @@ test('creating a certification is audited', function () {
     $audit = AuditLog::where('event', 'created')->where('auditable_type', 'certification')->sole();
 
     expect($audit->new_values['code'])->toBe('ISO9001-2015');
+});
+
+/*
+| The deletion guard
+*/
+
+test('a certification held by a supplier cannot be deleted', function () {
+    $certification = Certification::factory()->create();
+    SupplierCertification::factory()->create(['certification_id' => $certification->id]);
+
+    $this->actingAs(userWithPermissions('projects.settings.certifications.delete'));
+
+    assertToast($this->delete(route('projects.settings.certifications.destroy', $certification)), 'warning')
+        ->assertSessionHas('inertia.flash_data.toast.message', 'Held by one supplier. Remove it from that supplier, or deactivate this one instead.');
+
+    expect($certification->refresh()->trashed())->toBeFalse();
+});
+
+test('a deleted certification still held by a supplier cannot be permanently deleted', function () {
+    $certification = Certification::factory()->create();
+    SupplierCertification::factory()->create(['certification_id' => $certification->id]);
+    $certification->delete();
+
+    $this->actingAs(userWithPermissions('projects.settings.certifications.force-delete'));
+
+    assertToast($this->delete(route('projects.settings.certifications.force-delete', $certification)), 'warning')
+        ->assertSessionHas('inertia.flash_data.toast.message', 'Held by one supplier. Remove it from that supplier, or deactivate this one instead.');
+
+    expect(Certification::withTrashed()->find($certification->id))->not->toBeNull();
 });
 
 /*

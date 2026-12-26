@@ -9,13 +9,17 @@ use App\Concerns\Listable;
 use App\Contracts\Auditable;
 use App\Enums\FilterType;
 use App\Enums\RecordStatus;
+use App\Models\Admin\Country;
 use App\Observers\ActorObserver;
 use Database\Factories\ProjectManagement\SupplierFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\ObservedBy;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 
@@ -32,6 +36,7 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $company_id
  * @property int $supplier_category_id
+ * @property int|null $country_id
  * @property string $code
  * @property string $name
  * @property string|null $address
@@ -54,9 +59,11 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $updated_at
  * @property Carbon|null $deleted_at
  * @property-read SupplierCategory $category
+ * @property-read Country|null $country
+ * @property-read Collection<int, SupplierCertification> $certifications
  */
 #[Fillable([
-    'supplier_category_id', 'code', 'name', 'address', 'description', 'contact_person', 'phone', 'email',
+    'supplier_category_id', 'country_id', 'code', 'name', 'address', 'description', 'contact_person', 'phone', 'email',
     'tin', 'bin', 'trade_license_no',
     'bank_name', 'bank_branch', 'bank_account_name', 'bank_account_number', 'bank_routing_number',
     'status',
@@ -80,12 +87,14 @@ class Supplier extends Model implements Auditable
         'code' => FilterType::Prefix,
         'name' => FilterType::Contains,
         'supplier_category_id' => FilterType::Equals,
+        'country_id' => FilterType::Equals,
         'contact_person' => FilterType::Contains,
         'phone' => FilterType::Prefix,
         'email' => FilterType::Contains,
         'tin' => FilterType::Prefix,
         'bin' => FilterType::Prefix,
         'status' => FilterType::Equals,
+        'certification' => FilterType::Scope,
     ];
 
     /**
@@ -103,5 +112,49 @@ class Supplier extends Model implements Auditable
     {
         // A deleted category still names its suppliers until it is moved off.
         return $this->belongsTo(SupplierCategory::class, 'supplier_category_id')->withTrashed();
+    }
+
+    /**
+     * @return BelongsTo<Country, $this>
+     */
+    public function country(): BelongsTo
+    {
+        return $this->belongsTo(Country::class)->withTrashed();
+    }
+
+    /**
+     * The catalogue certifications this supplier holds (owner, 2026-12-26).
+     *
+     * @return HasMany<SupplierCertification, $this>
+     */
+    public function certifications(): HasMany
+    {
+        return $this->hasMany(SupplierCertification::class);
+    }
+
+    /**
+     * Same relation as {@see certifications()}, under the name Laravel's
+     * scoped route-model binding looks for — `Str::plural(Str::camel(...))`
+     * of the `{supplierCertification}` route parameter — so
+     * `routes/projects.php`'s `scopeBindings()` resolves it to this supplier
+     * without a custom binder, as `Project::tenderDocuments()` does for
+     * `{tenderDocument}`.
+     *
+     * @return HasMany<SupplierCertification, $this>
+     */
+    public function supplierCertifications(): HasMany
+    {
+        return $this->certifications();
+    }
+
+    /**
+     * Suppliers holding a given catalogue certification — the list's
+     * `certification` filter, a combobox over {@see Certification}.
+     *
+     * @param  Builder<static>  $query
+     */
+    public function scopeCertification(Builder $query, string $value): void
+    {
+        $query->whereHas('certifications', fn (Builder $certifications) => $certifications->where('certification_id', $value));
     }
 }

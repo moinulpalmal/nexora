@@ -4,6 +4,7 @@ namespace App\Repositories\Admin;
 
 use App\Data\Admin\CountryData;
 use App\Models\Admin\Country;
+use App\Queries\Admin\CountryOptionsQuery;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Collection;
 
@@ -71,4 +72,13 @@ interface CountryRepository
     public function restore(Country $country): void;
 
     public function forceDelete(Country $country): void;
+
+    /**
+     * Every country a picker may offer, inactive ones included and ordered by
+     * name — the form offers the active ones plus the row already chosen, the
+     * list filter all of them. Shaped by {@see CountryOptionsQuery}.
+     *
+     * @return Collection<int, Country>
+     */
+    public function allForOptions(): Collection;
 }

@@ -9,16 +9,23 @@ use App\Repositories\Admin\CountryRepository;
 /**
  * Soft delete a country: it moves to Deleted and keeps its values reserved.
  *
- * Nothing references the table yet, so there is no deletion guard (§9.14).
+ * Refused while any supplier still belongs to it ({@see CountryDeletionGuard}).
  */
 class DeleteCountryCommand
 {
     public function __construct(
         private readonly CountryRepository $countries,
+        private readonly CountryDeletionGuard $guard,
     ) {}
 
     public function handle(Country $country): CommandResult
     {
+        $blocker = $this->guard->blocker($country);
+
+        if ($blocker !== null) {
+            return CommandResult::refused($blocker);
+        }
+
         $this->countries->delete($country);
 
         return CommandResult::ok($country);

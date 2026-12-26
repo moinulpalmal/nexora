@@ -84,4 +84,9 @@ class EloquentCountryRepository implements CountryRepository
     {
         $country->forceDelete();
     }
+
+    public function allForOptions(): Collection
+    {
+        return Country::query()->orderBy('name')->get(['id', 'iso2', 'name', 'status']);
+    }
 }

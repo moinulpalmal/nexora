@@ -404,8 +404,13 @@ tables (Projects → Settings → Product Categories is seeded too, but per comp
   instead.
 - **List:** filters on ISO 2, ISO 3, dial code and currency (starts with), name and nationality
   (contains) and status; sorts on everything but nationality.
-- **No deletion guard yet**: nothing references a country. The first table with a `country_id` adds
-  a `CountryDeletionGuard` with its `restrictOnDelete()` foreign key (ARCHITECTURE §9.14).
+- **Deletion guard** (since Suppliers, 2026-12-26 — the first table with a `country_id`): a country a
+  supplier names, deleted suppliers included, cannot be deleted or permanently deleted — *"One
+  supplier belongs to this country. Deactivate the country instead, or move that supplier to another
+  country first."* `suppliers.country_id` is `restrictOnDelete()`, and `CountryDeletionGuard`
+  (`app/Commands/Admin/CountryDeletionGuard.php`) is injected by the delete and permanent-delete
+  commands only — the bulk commands delegate to them and need no guard of their own
+  (ARCHITECTURE §9.14). See [`projects.md` — Held certifications](projects.md#held-certifications).
 - **Currencies:** the distinct, non-empty currency codes of the **active** countries are what a
   project's *Currency* is picked from (Projects → Management, [`projects.md` §4](projects.md#projects--built);
   `CountryRepository::activeCurrencyCodes()`). Deactivating or deleting the only country that uses a code

@@ -3,7 +3,8 @@
 > **📋 Planned — built so far: Projects → Management → the six project stage lists
 > ([§4](#projects--built)), the project stage enum ([§4](#project-stages)), Clients
 > ([§4](#clients--built)), Product Categories ([§4](#product-categories--built)), Products ([§4](#products--built)), Supplier Categories ([§4](#supplier-categories--built)), Suppliers
-> ([§4](#suppliers--built)), Tender Types ([§4](#tender-types--built)), Units of Measure
+> ([§4](#suppliers--built)) with their country and held certifications ([§4](#held-certifications)),
+> Tender Types ([§4](#tender-types--built)), Units of Measure
 > ([§4](#units-of-measure--built)), Certification Categories
 > ([§4](#certification-categories--built)), Certifications ([§4](#certifications--built)) and
 > Verification Items ([§4](#verification-items--built)).** This is the agreed scope for the Project Management module (owner,
@@ -806,6 +807,7 @@ terms, payable account) when Accounting phase 2 is built ([`accounting.md`](acco
 | --- | --- |
 | `company_id` | The selected company, stamped on create; never a form field ([ARCHITECTURE §9.10](../ARCHITECTURE.md#910-multi-company)). |
 | `supplier_category_id` | **Required**, a group-wide [supplier category](#supplier-categories--built). Must be active and not deleted to be chosen; a supplier whose category was later deactivated keeps it on edit. |
+| `country_id` | **Required in the form, nullable in the database** (owner, 2026-12-26 — no backfill, so a supplier created before this field existed reads as a dash until edited). Points at Admin's group-wide [Country](admin.md#11-countries) master; must be active and not deleted to be chosen, widened to the supplier's own current country on edit, as the category above. |
 | `code`, `name`, `contact_person`, `phone`, `email`, `address`, `description`, `status` | Exactly as on a [client](#clients--built): code and name unique **within the company**, ignoring case, deleted suppliers included; the email not unique. |
 | `tin` | Optional, exactly 12 digits. **Not unique** (owner, 2026-11-02): branches of one firm may share it. |
 | `bin` | Optional VAT registration (BIN), up to 20: digits optionally joined by single `-`. Not unique. |
@@ -821,20 +823,88 @@ terms, payable account) when Accounting phase 2 is built ([`accounting.md`](acco
   selected the page shows the no-company panel and hides **New supplier**.
 - **Active / Deleted tabs**, **bulk delete** on both, a deleted supplier keeps its code and name
   reserved.
-- **The list** shows code, name, category, contact person, phone, email, TIN, BIN and status. It
-  filters by code, phone, TIN and BIN (starts with), name, contact person and email (contains),
-  category and status (dropdowns); it sorts by code and name.
-- **No deletion guard yet**: nothing points at a supplier until Accounting's bills (or Projects'
-  purchases) are built; that table adds `supplier_id` with `restrictOnDelete()` and a
-  `SupplierDeletionGuard`.
+- **The list** shows code, name, category, country, contact person, phone, email, TIN, BIN,
+  certifications and status. It filters by code, phone, TIN and BIN (starts with), name, contact
+  person and email (contains), category, country, certification and status (dropdowns); it sorts by
+  code and name.
+- **No deletion guard yet on the supplier itself**: nothing points at a supplier row until
+  Accounting's bills (or Projects' purchases) are built; that table adds `supplier_id` with
+  `restrictOnDelete()` and a `SupplierDeletionGuard`.
 - **Outward guards:** a company that still has suppliers, deleted ones included, cannot be deleted
   ([`admin.md` §10.1](admin.md#101-the-company-master--admin--companies)); a category suppliers use
-  cannot be deleted (above).
+  cannot be deleted (above); a **country** a supplier names, and a **certification** a supplier
+  holds, cannot be deleted either (below).
 - **No spreadsheet import** (owner, 2026-11-02): suppliers are entered by hand.
 - **Roles:** `project-manager` holds every `projects.settings.suppliers.*` by rule, `viewer` the `.view`; the
   `admin` role holds none.
 
-Tests: `tests/Feature/ProjectManagement/SupplierTest.php`. Guide: Projects → Settings → Suppliers.
+#### Held certifications
+
+*Built 2026-12-26 (owner's decisions of that day).* A supplier may hold any number of catalogue
+[certifications](#certifications--built) — ISO 9001, amfori BSCI, CE, the BSTI mark and the like —
+each with its own certificate number, issue and expiry dates, remarks and any number of scanned
+files. This is the table `ARCHITECTURE.md` §5 had already promised: *"a held certificate, with its
+number and expiry, will be a table of its own pointing here."*
+
+- **Managed from a Certifications dialog, not the supplier form.** The suppliers list gained a
+  **Certifications** column: the comma-separated codes a supplier holds, an expired one marked in a
+  warning tone. **The codes cell is the dialog's trigger** — a new interaction here, clicking it opens
+  the modal; a supplier holding none shows a dash instead, nothing to click. The supplier's own
+  create/edit form gained **only** the Country field (above); it carries no certification ladder —
+  one writer per table ([ARCHITECTURE §8.9](../ARCHITECTURE.md#89-a-details-page-shows-one-record-and-everything-done-to-it)).
+- **One row per certification per supplier** (`unique(supplier_id, certification_id)`): a supplier
+  cannot hold the same catalogue certification twice. Adding, editing and removing a row is a nested
+  form dialog on top of the Certifications modal, in the tender-document shape
+  ([ARCHITECTURE §8.11](../ARCHITECTURE.md#811-nested-dialogs), extended here to a nested *form*
+  dialog, not only a nested confirmation).
+- **The certification is picked in two steps**, category then certification, cascading **entirely on
+  the client** — the one deliberate departure from the usual `searchUrl` combobox
+  ([ARCHITECTURE §8.5](../ARCHITECTURE.md#85-selects-are-comboboxes)): the certification catalogue is
+  short and group-wide, and the list's own filter cell needs the whole catalogue anyway, so the page
+  ships `certificationCategories` and `certifications` as props rather than a live search endpoint.
+- **Expiry is optional** — a blank expiry date reads as "does not expire". An expired row is marked in
+  the list cell and in the dialog; **nothing is reminded or notified about it** — it is shown, not
+  chased.
+- **Files are several per row**, mirroring a tender document's own files exactly: image, PDF or DOCX,
+  up to 20 MB each, stored on the same private `local` disk
+  (`ProjectFileStorage::SUPPLIER_CERTIFICATIONS_DIRECTORY`), opened through the same gated
+  view/download routes and the same document viewer.
+- **Audit:** a held certification and its files are *part of* the supplier, not `Auditable`
+  themselves — every add, edit, removal, upload and file removal writes one
+  `certifications-changed` entry **on the supplier's own history**, naming what changed, as a
+  [project's team or tender checklist](#management--projects--built) does on the project
+  ([ARCHITECTURE §9.3](../ARCHITECTURE.md#93-audit-logging)). **Viewing or downloading a certificate
+  file is also recorded** — `supplier-certificate-viewed` / `supplier-certificate-downloaded` — the
+  **second** read the application audits (the first being a tender document's own files), because a
+  certificate is as confidential as a tender paper.
+- **Permissions:** no permission of its own. Reading needs only `projects.settings.suppliers.view`,
+  every write needs `projects.settings.suppliers.update` — holding a certification is a fact about the
+  supplier, not a separate resource.
+- **Deletion guards, both new** ([ARCHITECTURE §9.14](../ARCHITECTURE.md#914-master-data-and-deletion-guards)):
+  - A **country** a supplier names cannot be deleted or permanently deleted:
+    *"One supplier belongs to this country. Deactivate the country instead, or move that supplier to
+    another country first."* (`CountryDeletionGuard`, counted through `SupplierRepository::countInCountry()`,
+    scope removed — every company's suppliers count). See [`admin.md` §11](admin.md#11-countries).
+  - A **certification** a supplier holds cannot be deleted or permanently deleted:
+    *"Held by one supplier. Remove it from that supplier, or deactivate this one instead."*
+    (`CertificationDeletionGuard`, counted through `SupplierCertificationRepository::countForCertification()`,
+    scope removed).
+  - Both guards sit on the single-row delete and permanent-delete commands only; the matching bulk
+    commands delegate to them row by row and need no guard parameter of their own.
+- **Permanently deleting a supplier** sweeps its certificate files off disk first (their database rows
+  cascade with the supplier) — `ForceDeleteSupplierCommand` collects every path through
+  `SupplierCertificationFileRepository::pathsForSupplier()` before the row goes, the same reasoning a
+  project's force-delete already applies to its tender document files.
+- **Demo data**: the [demo seeder](#demo-data-development-only) gives each demo supplier a country
+  and two or three certifications with a mix of expiries, one deliberately lapsed, and no files.
+
+Tests: `tests/Feature/ProjectManagement/SupplierTest.php`,
+`tests/Feature/ProjectManagement/SupplierCertificationTest.php`,
+`tests/Feature/Repositories/ProjectManagement/SupplierCertificationRepositoryTest.php`,
+`tests/Unit/Commands/ProjectManagement/SupplierCertificationCommandsTest.php`,
+`tests/Unit/Commands/Admin/CountryDeletionGuardTest.php`,
+`tests/Unit/Commands/ProjectManagement/CertificationDeletionGuardTest.php`. Guide: Projects →
+Settings → Suppliers.
 
 ### Tender types — built
 
@@ -952,9 +1022,9 @@ Certification categories.
 (`projects/settings/certifications`, `projects.settings.certifications.index`, model `Certification`) is a **catalogue
 of standards** — ISO 9001, ISO 14001, amfori BSCI, OEKO-TEX, CE, the BSTI mark — that a supplier may
 hold or a tender may demand. A row is a standard, **not a certificate someone holds**: a held
-certificate, with its number, issuer and expiry, will be a table of its own pointing here, on the
-screens the owner names later. **Group-wide** (the sixth ERP exception to §9.10), shaped as Tender
-Types with a required category as Suppliers have.
+certificate, with its number, issuer and expiry, is its own table pointing here —
+[a supplier's held certifications](#held-certifications), built 2026-12-26. **Group-wide** (the
+sixth ERP exception to §9.10), shaped as Tender Types with a required category as Suppliers have.
 
 | Column | Rule |
 | --- | --- |
@@ -980,8 +1050,12 @@ Types with a required category as Suppliers have.
   14001. It skips a row whose code, or name in that version, is taken, and a row whose category code
   is gone.
 - **No spreadsheet import** (owner, 2026-11-02): standards beyond the seeded set are added by hand.
-- **No deletion guard yet**: nothing points at a certification. The first table with a
-  `certification_id` adds `restrictOnDelete()` and a `CertificationDeletionGuard`.
+- **Deletion guard** (since [Suppliers' held certifications](#held-certifications), 2026-12-26 — the
+  first table with a `certification_id`): a certification a supplier holds, deleted suppliers
+  included, cannot be deleted or permanently deleted — *"Held by one supplier. Remove it from that
+  supplier, or deactivate this one instead."* `supplier_certifications.certification_id` is
+  `restrictOnDelete()`, and `CertificationDeletionGuard` is injected by the delete and
+  permanent-delete commands only.
 - **Roles:** as tender types — `project-manager` holds `projects.settings.certifications.{view,create,update}`
   only; `viewer` the `.view`; `admin` none.
 
@@ -1031,7 +1105,9 @@ Tests: `tests/Feature/ProjectManagement/VerificationItemTest.php` (and the compa
 lists with **invented** rows so the screens can be tried: group-wide, 8 supplier categories and 6
 tender types; for **every existing company**, the 13-row product-category starter set (the same
 `AddProductCategoryStarterSetCommand`, so a company that predates it gets it back-filled), 10 clients,
-10 products spread over the starter categories, 10 suppliers spread over the supplier categories and
+10 products spread over the starter categories, 10 suppliers spread over the supplier categories —
+**each given a country and 2–3 [held certifications](#held-certifications)** with a mix of expiries,
+one deliberately lapsed, no files (owner, 2026-12-26) — and
 9 verification items, and **19 projects — three in each of the six Management lists** (Upcoming,
 Evaluation, Running, On Hold, Completed, Cancelled), plus one soft-deleted Running project for the Deleted
 tab (owner, 2026-12-22). A few rows in each list are **Inactive** (to try the status filter), and a few

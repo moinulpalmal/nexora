@@ -3,6 +3,7 @@
 use App\Enums\RecordStatus;
 use App\Models\Admin\AuditLog;
 use App\Models\Admin\Company;
+use App\Models\Admin\Country;
 use App\Models\ProjectManagement\Supplier;
 use App\Models\ProjectManagement\SupplierCategory;
 use App\Models\User;
@@ -39,6 +40,7 @@ function supplierPayload(array $overrides = []): array
 {
     return [
         'supplier_category_id' => $overrides['supplier_category_id'] ?? SupplierCategory::factory()->create()->id,
+        'country_id' => $overrides['country_id'] ?? Country::factory()->create()->id,
         'code' => 'BUILDMART',
         'name' => 'Buildmart Supplies Ltd.',
         'address' => '7 Example Lane, Chattogram',

@@ -7,7 +7,9 @@ use App\Enums\ProjectManagement\ProjectBillingMethod;
 use App\Enums\ProjectManagement\ProjectStage;
 use App\Enums\RecordStatus;
 use App\Models\Admin\Company;
+use App\Models\Admin\Country;
 use App\Models\Hrm\Employee;
+use App\Models\ProjectManagement\Certification;
 use App\Models\ProjectManagement\Client;
 use App\Models\ProjectManagement\Product;
 use App\Models\ProjectManagement\ProductCategory;
@@ -15,6 +17,7 @@ use App\Models\ProjectManagement\Project;
 use App\Models\ProjectManagement\ProjectMember;
 use App\Models\ProjectManagement\Supplier;
 use App\Models\ProjectManagement\SupplierCategory;
+use App\Models\ProjectManagement\SupplierCertification;
 use App\Models\ProjectManagement\TenderType;
 use App\Models\ProjectManagement\VerificationItem;
 use Illuminate\Database\Eloquent\Model;
@@ -196,18 +199,20 @@ class DemoProjectDataSeeder extends Seeder
         $this->insertFree(TenderType::class, self::TENDER_TYPES);
 
         $supplierCategories = SupplierCategory::query()->active()->pluck('id', 'code')->all();
+        $countries = array_values(Country::query()->active()->orderBy('id')->pluck('id')->all());
 
-        Company::query()->each(function (Company $company) use ($starterSet, $supplierCategories): void {
+        Company::query()->each(function (Company $company) use ($starterSet, $supplierCategories, $countries): void {
             $starterSet->handle($company);
 
-            $this->seedCompany($company, $supplierCategories);
+            $this->seedCompany($company, $supplierCategories, $countries);
         });
     }
 
     /**
      * @param  array<string, int>  $supplierCategories  Active supplier category ids by code.
+     * @param  list<int>  $countries  Active country ids, cycled onto each newly inserted supplier (owner, 2026-12-26).
      */
-    private function seedCompany(Company $company, array $supplierCategories): void
+    private function seedCompany(Company $company, array $supplierCategories, array $countries): void
     {
         $scope = ['company_id' => $company->id];
 
@@ -232,9 +237,12 @@ class DemoProjectDataSeeder extends Seeder
         $this->insertFree(Product::class, $products, ['description' => null], $scope);
 
         $suppliers = [];
-        foreach (self::SUPPLIERS as $supplier) {
+        foreach (self::SUPPLIERS as $index => $supplier) {
             if (isset($supplierCategories[$supplier['category']])) {
-                $suppliers[] = ['supplier_category_id' => $supplierCategories[$supplier['category']]] + $supplier;
+                $suppliers[] = [
+                    'supplier_category_id' => $supplierCategories[$supplier['category']],
+                    'country_id' => $countries === [] ? null : $countries[$index % count($countries)],
+                ] + $supplier;
             }
         }
         $this->insertFree(Supplier::class, $suppliers, [
@@ -242,6 +250,16 @@ class DemoProjectDataSeeder extends Seeder
             'tin' => null, 'bin' => null, 'trade_license_no' => null, 'bank_name' => null, 'bank_branch' => null,
             'bank_account_name' => null, 'bank_account_number' => null, 'bank_routing_number' => null,
         ], $scope);
+
+        $supplierIds = array_values(Supplier::query()
+            ->withoutGlobalScopes()
+            ->where('company_id', $company->id)
+            ->whereNull('deleted_at')
+            ->orderBy('id')
+            ->pluck('id')
+            ->map(fn (mixed $id): int => (int) $id)
+            ->all());
+        $this->seedSupplierCertifications($company, $supplierIds);
 
         $this->insertFree(VerificationItem::class, self::VERIFICATION_ITEMS, ['description' => null], $scope, hasCode: false);
 
@@ -380,6 +398,71 @@ class DemoProjectDataSeeder extends Seeder
         }
 
         ProjectMember::query()->insert($insert);
+    }
+
+    /**
+     * Give each of the company's suppliers two or three of the group-wide
+     * certifications it does not already hold (owner, 2026-12-26), cycling
+     * through the active catalogue so the mix of expiry dates varies: a third
+     * already lapsed, a third due within the year, the rest with none at all
+     * — so the supplier's details page has something of every kind to show.
+     * Certifications already held (by any earlier run) are left alone.
+     *
+     * @param  list<int>  $supplierIds  the company's suppliers, existing ones included
+     */
+    private function seedSupplierCertifications(Company $company, array $supplierIds): void
+    {
+        $certifications = array_values(Certification::query()->active()->orderBy('id')->pluck('id')->all());
+
+        if ($supplierIds === [] || $certifications === []) {
+            return;
+        }
+
+        $existing = SupplierCertification::query()
+            ->withoutGlobalScopes()
+            ->where('company_id', $company->id)
+            ->whereIn('supplier_id', $supplierIds)
+            ->get(['supplier_id', 'certification_id'])
+            ->map(fn (SupplierCertification $row): string => "{$row->supplier_id}:{$row->certification_id}")
+            ->all();
+
+        $now = now();
+        $insert = [];
+
+        foreach ($supplierIds as $index => $supplierId) {
+            $count = min(count($certifications), 2 + ($index % 2));
+
+            for ($offset = 0; $offset < $count; $offset++) {
+                $certificationId = $certifications[($index + $offset) % count($certifications)];
+                $key = "{$supplierId}:{$certificationId}";
+
+                if (in_array($key, $existing, true)) {
+                    continue;
+                }
+
+                $expiry = match (($index + $offset) % 3) {
+                    0 => $now->copy()->subMonths(2)->toDateString(), // lapsed
+                    1 => $now->copy()->addYear()->toDateString(), // due within the year
+                    default => null, // does not expire
+                };
+
+                $insert[] = [
+                    'company_id' => $company->id,
+                    'supplier_id' => $supplierId,
+                    'certification_id' => $certificationId,
+                    'certificate_no' => sprintf('CERT-%04d-%04d', $supplierId, $certificationId),
+                    'issued_on' => $expiry !== null ? $now->copy()->subYears(2)->toDateString() : null,
+                    'expiry_date' => $expiry,
+                    'remarks' => null,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
+            }
+        }
+
+        if ($insert !== []) {
+            SupplierCertification::query()->insert($insert);
+        }
     }
 
     /**

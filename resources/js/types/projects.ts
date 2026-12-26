@@ -368,6 +368,8 @@ export type SupplierListItem = {
     id: number;
     supplier_category_id: number;
     category_name: string;
+    country_id: number | null;
+    country_name: string | null;
     code: string;
     name: string;
     address: string | null;
@@ -385,8 +387,68 @@ export type SupplierListItem = {
     bank_routing_number: string | null;
     /** `App\Enums\RecordStatus` — `'A'` or `'I'`. Not a deletion. */
     status: string;
+    /** The catalogue certifications this supplier holds — always sent on this list. */
+    certifications: Array<{
+        id: number;
+        code: string;
+        expiry_date: string | null;
+        expired: boolean;
+    }>;
     created_at: string | null;
     deleted_at: string | null;
+};
+
+/** A country option a combobox offers — `App\Queries\Admin\CountryOptionsQuery`. */
+export type CountryOption = {
+    value: number;
+    label: string;
+    /** ISO 3166-1 alpha-2 code, shown after the name. */
+    hint: string;
+    status: string;
+};
+
+/**
+ * A certification option a supplier's Certifications dialog offers —
+ * `App\Queries\ProjectManagement\CertificationOptionsQuery`. One-off shape
+ * (ARCHITECTURE.md §8.5): carries its own category id so the dialog can
+ * cascade category → certification entirely on the client (no searchUrl).
+ */
+export type CertificationOption = {
+    value: number;
+    label: string;
+    hint: string;
+    certification_category_id: number;
+    status: string;
+};
+
+/** One certification a supplier holds, as the Certifications dialog reads it — `SupplierCertificationResource`. */
+export type SupplierCertification = {
+    id: number;
+    certification_id: number;
+    code: string;
+    name: string;
+    category_name: string;
+    certificate_no: string | null;
+    issued_on: string | null;
+    expiry_date: string | null;
+    expired: boolean;
+    remarks: string | null;
+    files: SupplierCertificationFile[];
+    created_at: string | null;
+    updated_at: string | null;
+    created_by: string | null;
+    updated_by: string | null;
+};
+
+/** One scanned file on a supplier's held certification — `SupplierCertificationFileResource`. */
+export type SupplierCertificationFile = {
+    id: number;
+    name: string;
+    mime: string;
+    size: number;
+    viewable: boolean;
+    uploaded_by: string | null;
+    uploaded_at: string | null;
 };
 
 export type SupplierFilters = ListFilters & {

@@ -17,6 +17,7 @@ import { useFormDialog } from '@/hooks/use-form-dialog';
 import { RECORD_STATUS } from '@/lib/enums';
 import { cn } from '@/lib/utils';
 import type {
+    CountryOption,
     StatusOption,
     SupplierCategoryOption,
     SupplierListItem,
@@ -24,12 +25,17 @@ import type {
 import type { RouteFormDefinition } from '@/wayfinder';
 
 /**
- * Only the active categories, plus the one the supplier already holds — so a
- * supplier in a category that was later deactivated still shows it, and
- * nobody newly chooses an inactive one (the server refuses that too), as
- * `hrm/employee-form-dialog.tsx`'s `choosable()`.
+ * Only the active options, plus the one the supplier already holds — so a
+ * supplier in a category (or country) that was later deactivated still shows
+ * it, and nobody newly chooses an inactive one (the server refuses that too),
+ * as `hrm/employee-form-dialog.tsx`'s `choosable()`. Typed structurally
+ * (`{value, label, hint, status}`) rather than to `SupplierCategoryOption`
+ * alone, so the same helper serves the country combobox below it.
  */
-function choosable(options: SupplierCategoryOption[], current?: number) {
+function choosable(
+    options: { value: number; label: string; hint: string; status: string }[],
+    current?: number,
+) {
     return options
         .filter(
             (option) =>
@@ -93,6 +99,7 @@ export default function SupplierFormDialog({
     submit,
     statuses,
     categories,
+    countries,
     supplier,
     title,
     description,
@@ -103,6 +110,8 @@ export default function SupplierFormDialog({
     statuses: StatusOption[];
     /** Every supplier category, inactive ones marked. */
     categories: SupplierCategoryOption[];
+    /** Every country (group-wide), inactive ones marked. */
+    countries: CountryOption[];
     supplier?: SupplierListItem;
     title: string;
     description: string;
@@ -177,6 +186,25 @@ export default function SupplierFormDialog({
                                     <InputError
                                         message={errors.supplier_category_id}
                                     />
+                                </div>
+
+                                <div className="grid content-start gap-1.5">
+                                    <Label htmlFor="country_id">Country</Label>
+                                    <Combobox
+                                        id="country_id"
+                                        name="country_id"
+                                        defaultValue={supplier?.country_id}
+                                        options={choosable(
+                                            countries,
+                                            supplier?.country_id ?? undefined,
+                                        )}
+                                        required
+                                        aria-invalid={Boolean(
+                                            errors.country_id,
+                                        )}
+                                        data-test="supplier-country"
+                                    />
+                                    <InputError message={errors.country_id} />
                                 </div>
 
                                 <div className="grid content-start gap-1.5">

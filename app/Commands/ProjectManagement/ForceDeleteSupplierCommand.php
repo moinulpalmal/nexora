@@ -5,25 +5,35 @@ namespace App\Commands\ProjectManagement;
 use App\Commands\CommandResult;
 use App\Enums\Admin\AuditEvent;
 use App\Models\ProjectManagement\Supplier;
+use App\Repositories\ProjectManagement\SupplierCertificationFileRepository;
 use App\Repositories\ProjectManagement\SupplierRepository;
 use App\Services\Admin\AuditRecorder;
+use App\Services\ProjectManagement\ProjectFileStorage;
 
 /**
  * Delete a supplier for good, recording what it was first — Eloquent cannot see
  * a force delete, so {@see AuditRecorder} writes the row (ARCHITECTURE.md
  * §9.3).
  *
- * Nothing references the table yet, so there is no deletion guard (§9.14).
+ * Nothing references the table yet, so there is no deletion guard (§9.14); its
+ * certifications are part of the supplier and go with it
+ * (`supplier_certifications.supplier_id` cascades), so the uploaded certificate
+ * files — bytes the database cannot delete — are removed from the disk once
+ * the supplier is gone.
  */
 class ForceDeleteSupplierCommand
 {
     public function __construct(
         private readonly SupplierRepository $suppliers,
+        private readonly SupplierCertificationFileRepository $certificationFiles,
+        private readonly ProjectFileStorage $storage,
         private readonly AuditRecorder $audits,
     ) {}
 
     public function handle(Supplier $supplier): CommandResult
     {
+        $paths = $this->certificationFiles->pathsForSupplier($supplier);
+
         $this->audits->record($supplier, AuditEvent::ForceDeleted, [
             'code' => $supplier->code,
             'name' => $supplier->name,
@@ -44,6 +54,7 @@ class ForceDeleteSupplierCommand
         ]);
 
         $this->suppliers->forceDelete($supplier);
+        $this->storage->delete($paths);
 
         return CommandResult::ok();
     }

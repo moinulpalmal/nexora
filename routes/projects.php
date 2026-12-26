@@ -12,6 +12,7 @@ use App\Http\Controllers\ProjectManagement\ProjectMemberController;
 use App\Http\Controllers\ProjectManagement\ProjectTaskCommentController;
 use App\Http\Controllers\ProjectManagement\ProjectTaskController;
 use App\Http\Controllers\ProjectManagement\SupplierCategoryController;
+use App\Http\Controllers\ProjectManagement\SupplierCertificationController;
 use App\Http\Controllers\ProjectManagement\SupplierController;
 use App\Http\Controllers\ProjectManagement\TenderDocumentController;
 use App\Http\Controllers\ProjectManagement\TenderProductController;
@@ -194,6 +195,52 @@ Route::middleware(['auth', 'auth.session'])
                 ->withTrashed()
                 ->middleware('permission:projects.settings.suppliers.force-delete')
                 ->name('suppliers.force-delete');
+
+            // A supplier's held certifications and their files (owner, 2026-12-26):
+            // managed from the Certifications dialog, not the supplier form. Reads
+            // work on a deleted supplier too, so the dialog opens read-only from the
+            // Deleted tab; writes need the supplier's own update permission — this is
+            // not a separate resource (§9.14 lists the new rule, not a new permission).
+            Route::prefix('suppliers/{supplier}/certifications')
+                ->name('suppliers.certifications.')->scopeBindings()->group(function (): void {
+                    Route::post('/', [SupplierCertificationController::class, 'store'])
+                        ->middleware('permission:projects.settings.suppliers.update')
+                        ->name('store');
+
+                    Route::put('{supplierCertification}', [SupplierCertificationController::class, 'update'])
+                        ->middleware('permission:projects.settings.suppliers.update')
+                        ->name('update');
+
+                    Route::delete('{supplierCertification}', [SupplierCertificationController::class, 'destroy'])
+                        ->middleware('permission:projects.settings.suppliers.update')
+                        ->name('destroy');
+
+                    Route::post('{supplierCertification}/files', [SupplierCertificationController::class, 'storeFiles'])
+                        ->middleware('permission:projects.settings.suppliers.update')
+                        ->name('files.store');
+
+                    Route::delete('{supplierCertification}/files/{file}', [SupplierCertificationController::class, 'destroyFile'])
+                        ->middleware('permission:projects.settings.suppliers.update')
+                        ->name('files.destroy');
+                });
+
+            Route::prefix('suppliers/{supplier}/certifications')
+                ->name('suppliers.certifications.')->scopeBindings()->group(function (): void {
+                    Route::get('/', [SupplierCertificationController::class, 'index'])
+                        ->withTrashed()
+                        ->middleware('permission:projects.settings.suppliers.view')
+                        ->name('index');
+
+                    Route::get('{supplierCertification}/files/{file}/view', [SupplierCertificationController::class, 'showFile'])
+                        ->withTrashed()
+                        ->middleware('permission:projects.settings.suppliers.view')
+                        ->name('files.view');
+
+                    Route::get('{supplierCertification}/files/{file}/download', [SupplierCertificationController::class, 'downloadFile'])
+                        ->withTrashed()
+                        ->middleware('permission:projects.settings.suppliers.view')
+                        ->name('files.download');
+                });
 
             // Group-wide, not the selected company's (owner, 2026-11-02): a
             // procurement method is the same for every company (§9.10).
