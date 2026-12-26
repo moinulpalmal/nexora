@@ -90,6 +90,28 @@ class UserGuards
     }
 
     /**
+     * **Only a super admin may change a super admin's account** (owner,
+     * 2026-12-26). Without this, anyone holding a user permission could set a
+     * super admin's password, or change their email and reset it, and sign in
+     * as them. Your own account is not caught by it, and a guest (the console,
+     * the forgot-password flow) has no actor to refuse.
+     */
+    public function refuseProtected(User $user): ?CommandResult
+    {
+        if (! $user->hasRole(Role::SUPER_ADMIN)) {
+            return null;
+        }
+
+        $actor = Auth::user();
+
+        if (! $actor instanceof User || $actor->getKey() === $user->getKey() || $actor->hasRole(Role::SUPER_ADMIN)) {
+            return null;
+        }
+
+        return $this->refuse(__('Only a super admin may change a super admin\'s account.'));
+    }
+
+    /**
      * Nobody re-grants their own companies — the same rule as roles (§9.10).
      */
     public function refuseCompanies(User $user): ?CommandResult
@@ -99,6 +121,12 @@ class UserGuards
         }
 
         return null;
+    }
+
+    /** {@see self::refuseProtected()}'s sentence, for `Hrm\EmployeeAccountGuard`. */
+    public function protectedBlocker(User $user): ?string
+    {
+        return $this->refuseProtected($user)?->message;
     }
 
     /**

@@ -145,7 +145,9 @@ export default function SentMailsIndex({
                                         colSpan={5}
                                         className="text-center text-base-content/60"
                                     >
-                                        No mail has been sent yet.
+                                        {hasActiveFilter
+                                            ? 'No mail matches these filters.'
+                                            : 'No mail has been sent yet.'}
                                     </td>
                                 </tr>
                             )}

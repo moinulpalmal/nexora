@@ -26,7 +26,7 @@ class UpdateUserCommand
 
     public function handle(User $user, UserData $data): CommandResult
     {
-        $refusal = $this->guards->refuseStatus($user, $data->status);
+        $refusal = $this->guards->refuseProtected($user) ?? $this->guards->refuseStatus($user, $data->status);
 
         if ($refusal !== null) {
             return $refusal;

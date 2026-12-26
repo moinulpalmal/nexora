@@ -102,8 +102,8 @@ export default function SecurityGuide() {
                 <Fields>
                     <Field
                         label="New password"
-                        en="Must meet every rule in the checklist under it; each line ticks as you type. A password known from public data breaches is refused too."
-                        bn="নিচের চেকলিস্টের প্রতিটি নিয়ম পূরণ করতে হবে; টাইপ করার সাথে সাথে প্রতিটি শর্ত টিক হয়ে যায়। প্রকাশ্য ডেটা ফাঁসে পাওয়া কোনো পাসওয়ার্ডও গ্রহণ করা হয় না।"
+                        en="Must meet every rule in the checklist under it; each line ticks as you type. A password known from public data breaches is refused too, and so is the one you have now."
+                        bn="নিচের চেকলিস্টের প্রতিটি নিয়ম পূরণ করতে হবে; টাইপ করার সাথে সাথে প্রতিটি শর্ত টিক হয়ে যায়। প্রকাশ্য ডেটা ফাঁসে পাওয়া কোনো পাসওয়ার্ডও গ্রহণ করা হয় না, বর্তমানটিও না।"
                     />
                 </Fields>
             </GuideSection>
@@ -116,8 +116,13 @@ export default function SecurityGuide() {
                 />
                 <Message
                     text="Password updated."
-                    en="Saved. Use the new password from your next sign-in."
-                    bn="সেভ হয়েছে। পরের সাইন-ইন থেকে নতুন পাসওয়ার্ডটি ব্যবহার করুন।"
+                    en="Saved. You stay signed in; use the new password from your next sign-in."
+                    bn="সেভ হয়েছে। আপনি সাইন ইন অবস্থাতেই থাকেন; পরের সাইন-ইন থেকে নতুন পাসওয়ার্ডটি ব্যবহার করুন।"
+                />
+                <Message
+                    text="Choose a password different from your current one."
+                    en="The new password is the same as the current one. A temporary password someone gave you has to be replaced, not repeated."
+                    bn="নতুন পাসওয়ার্ডটি বর্তমানটির মতোই। অন্য কারো দেওয়া অস্থায়ী পাসওয়ার্ড বদলাতে হবে, একই রাখা যাবে না।"
                 />
             </GuideSection>
 

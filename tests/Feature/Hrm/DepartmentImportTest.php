@@ -213,7 +213,10 @@ test('a file staged for one company is not confirmed while working in another', 
 
     assertToast($this->post(route('hrm.departments.import.confirm', $sheetImport), departmentMapping()), 'warning');
 
-    $this->postJson(route('hrm.departments.import.review', $sheetImport), departmentMapping())->assertStatus(422);
+    // As field errors too: that is what the mapping dialog shows.
+    $this->postJson(route('hrm.departments.import.review', $sheetImport), departmentMapping())
+        ->assertStatus(422)
+        ->assertJsonValidationErrors('map');
 
     expect(Department::withoutGlobalScopes()->count())->toBe(0);
 });

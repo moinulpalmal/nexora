@@ -28,6 +28,9 @@ import type { RouteFormDefinition } from '@/wayfinder';
 /** The `errors` bag a Wayfinder `<Form>` hands its children. */
 type FormErrors = Record<string, string>;
 
+const REVIEW_FAILED =
+    'The mapping could not be reviewed. Check every required field has a column.';
+
 /** What the review endpoint reads — the confirm form less its extra fields. */
 type ReviewPayload = {
     map: Record<string, Record<string, string>>;
@@ -401,12 +404,13 @@ function MappingStep({
         http.transform(() => mappingPayload(new FormData(form)));
         http.post(reviewUrl(pendingImport.id), {
             onSuccess: (response) => setReview(response),
+            // A refusal with no field errors must still say something.
             onError: (errors) =>
-                setReviewError(Object.values(errors).join(' ')),
-            onHttpException: () => {
                 setReviewError(
-                    'The mapping could not be reviewed. Check every required field has a column.',
-                );
+                    Object.values(errors).join(' ') || REVIEW_FAILED,
+                ),
+            onHttpException: () => {
+                setReviewError(REVIEW_FAILED);
 
                 return false;
             },
@@ -585,9 +589,7 @@ function MappingStep({
                             >
                                 {processing
                                     ? 'Importing…'
-                                    : review
-                                      ? `Import ${review.created + review.updated} row${review.created + review.updated === 1 ? '' : 's'}`
-                                      : 'Import'}
+                                    : confirmLabel(review)}
                             </Button>
                         </DialogFooter>
                     </>
@@ -595,6 +597,25 @@ function MappingStep({
             </Form>
         </>
     );
+}
+
+/**
+ * The confirm button's words. A review that would write nothing is still worth
+ * confirming — that is what produces the rejected-rows file — so the button
+ * says so rather than offering to import 0 rows.
+ */
+function confirmLabel(review: ImportReview | null): string {
+    if (review === null) {
+        return 'Import';
+    }
+
+    const writes = review.created + review.updated;
+
+    if (writes === 0) {
+        return review.rejected > 0 ? 'Finish with rejected rows' : 'Finish';
+    }
+
+    return `Import ${writes} row${writes === 1 ? '' : 's'}`;
 }
 
 /**

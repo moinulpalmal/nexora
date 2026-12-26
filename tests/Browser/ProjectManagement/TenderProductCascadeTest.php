@@ -84,11 +84,13 @@ test('changing the category clears the product already chosen', function () {
     expect((string) $page->script('(() => document.querySelector("form [name=\'product_id\']")?.value ?? "")();'))
         ->not->toBe('');
 
+    // `script()` does not retry, so wait for the box to empty before reading it.
     $page->click('[data-test="tender-product-category"]')
-        ->click('li[role="option"]:has-text("Cables")');
+        ->click('li[role="option"]:has-text("Cables")')
+        ->assertSee('Choose a product');
 
     expect((string) $page->script('(() => document.querySelector("form [name=\'product_id\']")?.value ?? "")();'))
         ->toBe('');
 
-    $page->assertSee('Choose a product')->assertNoJavaScriptErrors();
+    $page->assertNoJavaScriptErrors();
 });

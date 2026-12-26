@@ -47,11 +47,18 @@ export function CompanySwitcher() {
                     data-test="company-switcher"
                 >
                     <Building2 className="size-4" />
-                    <span className="max-w-40 truncate">
+                    {/* On a phone the short code stands in for the name. */}
+                    <span
+                        className={
+                            company === null
+                                ? 'max-w-40 truncate'
+                                : 'hidden max-w-40 truncate sm:inline'
+                        }
+                    >
                         {company === null ? 'Select a company' : company.name}
                     </span>
                     {company !== null && (
-                        <span className="badge hidden badge-ghost font-mono badge-sm sm:inline-flex">
+                        <span className="badge badge-ghost font-mono badge-sm">
                             {company.short_code}
                         </span>
                     )}

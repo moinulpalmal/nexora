@@ -53,6 +53,16 @@ test('super-admin holds the whole catalogue', function () {
     expect(Role::findByName(Role::SUPER_ADMIN)->permissions)->toHaveCount(count(RolePermissionSeeder::names()));
 });
 
+test('project-member holds exactly the three things a team member does', function () {
+    $this->seed(RolePermissionSeeder::class);
+
+    expect(Role::findByName('project-member')->permissions->pluck('name')->sort()->values()->all())->toBe([
+        'projects.management.projects.view',
+        'projects.management.tasks.report',
+        'projects.management.tender-documents.upload',
+    ]);
+});
+
 test('admin holds the admin module except the super-admin-only permissions', function () {
     $this->seed(RolePermissionSeeder::class);
 

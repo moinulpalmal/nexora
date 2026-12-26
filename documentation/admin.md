@@ -71,8 +71,8 @@ create ──► active ──(edit status)──► inactive ──► active
   and employee code stay reserved.
 - **Restore** brings them back with their old password.
 - **Force delete** removes the row and the photo for good. The audit trail keeps a
-  `force-deleted` row naming who they were, and every row they ever wrote keeps their name
-  (`actor_name` is stamped at write time).
+  `force-deleted` row naming who they were (and no second `deleted` row), and every row they ever
+  wrote keeps their name (`actor_name` is stamped at write time).
 
 ### 2.3 Guards — what is refused and why
 
@@ -88,6 +88,7 @@ These live in `Commands\Admin\UserGuards`, injected by every user command, not i
 | Revoke `super-admin` | the actor is not a super admin | only a super admin may take it away |
 | Revoke `super-admin` | the user is the last active super admin | as above |
 | Grant `super-admin` | the actor is not a super admin | `RoleAssignmentRules` refuses it at validation |
+| **Any change to a super admin's account** — edit, set password, delete, restore, force delete, companies | the actor is neither a super admin nor that user | setting their password, or changing their email and resetting it, would be signing in as them (owner, 2026-12-26). The row's buttons are disabled for such an actor |
 
 "Last *active* super admin" counts only active, non-deleted holders: an inactive super admin cannot
 sign in, so it does not count as a way back in.
@@ -154,7 +155,7 @@ its sentence, and the code that checks it — `PermissionDescriptionsTest` fails
 | `project-manager` | every `projects.*` except `projects.settings.tender-types.{delete,restore,force-delete}` `projects.settings.units.{delete,restore,force-delete}`, `projects.settings.certification-categories.{delete,restore,force-delete}` and `projects.settings.certifications.{delete,restore,force-delete}` | the Projects module; tender types, units of measure, certifications and certification categories are shared by every company, so their removal stays with super-admin (`ROLE_EXCLUSIONS`, [`projects.md` §4](projects.md#tender-types--built)) |
 | `accountant` | every `accounting.*` | the Accounting module (menu: Accounts) |
 | `hr-officer` | every `hrm.*` except `hrm.designations.{delete,restore,force-delete}` | the HRM module; designations are shared by every company, so their removal stays with super-admin (`ROLE_EXCLUSIONS`, [`hrm.md` §4.2](hrm.md#42-designations--built)) |
-| `project-member` | exactly `projects.management.projects.view` and `projects.management.tasks.report` | the narrowest seeded role (owner, 2026-12-26): an employee's own sign-in account, granted by an administrator — opening the account itself (`hrm.employees.create-account`) still gives no role. Can open the projects they manage or are an active team member of, and file their own task reports; nothing else |
+| `project-member` | exactly `projects.management.projects.view`, `projects.management.tasks.report` and `projects.management.tender-documents.upload` | the narrowest seeded role (owner, 2026-12-26): an employee's own sign-in account, granted by an administrator — opening the account itself (`hrm.employees.create-account`) still gives no role. Can open the projects they manage or are an active team member of, file their own task reports, and upload or remove the files of a tender document they are responsible for (or of one with nobody assigned, on a project they are on); nothing else |
 
 Each non-super role has a demo account outside production (`admin`, `viewer`, `pm`, `accountant`,
 `hr`, `member`, password `password`), offered by Quick Login. `member` is not linked to an HRM

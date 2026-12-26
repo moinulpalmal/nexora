@@ -23,7 +23,7 @@ class DeleteUserCommand
 
     public function handle(User $user): CommandResult
     {
-        $refusal = $this->guards->refuseDelete($user);
+        $refusal = $this->guards->refuseProtected($user) ?? $this->guards->refuseDelete($user);
 
         if ($refusal !== null) {
             return $refusal;

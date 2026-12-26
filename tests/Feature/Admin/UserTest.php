@@ -2,6 +2,7 @@
 
 use App\Enums\RecordStatus;
 use App\Models\Admin\AuditLog;
+use App\Models\Admin\Company;
 use App\Models\Admin\Role;
 use App\Models\User;
 use Illuminate\Http\UploadedFile;
@@ -88,7 +89,6 @@ test('each write is refused without its own permission', function (string $metho
     'restore' => ['put', 'admin.users.restore', true],
     'force delete' => ['delete', 'admin.users.force-delete', true],
     'password' => ['put', 'admin.users.password', false],
-    'roles' => ['put', 'admin.users.roles', false],
 ]);
 
 test('creating is refused without the create permission', function () {
@@ -287,12 +287,60 @@ test('the last active super admin cannot be deactivated', function () {
 
 test('a super admin can be deactivated while another active one remains', function () {
     $one = superAdmin();
-    superAdmin();
+    $two = superAdmin();
 
-    $this->actingAs(userWithPermissions('admin.users.update'))
+    $this->actingAs($two)
         ->put(route('admin.users.update', $one), editUserPayload($one, ['status' => 'I']));
 
     expect($one->refresh()->isActive())->toBeFalse();
+});
+
+/*
+| A super admin's account is a super admin's to change
+*/
+
+test('someone who is not a super admin cannot change a super admin\'s account, by any route', function (string $method, string $route, Closure $payload, bool $trashed) {
+    $target = superAdmin();
+    superAdmin();
+
+    if ($trashed) {
+        $target->delete();
+    }
+
+    $actor = userWithPermissions(
+        'admin.users.update', 'admin.users.reset-password', 'admin.users.delete', 'admin.users.restore',
+        'admin.users.force-delete', 'admin.users.assign-companies',
+    );
+    $before = $target->fresh()->only(['email', 'password', 'status', 'deleted_at']);
+
+    $response = $this->actingAs($actor)->{$method}(route($route, $target), $payload($target));
+
+    assertToast($response, 'error');
+    $response->assertSessionHas('inertia.flash_data.toast.message', 'Only a super admin may change a super admin\'s account.');
+
+    $after = User::withTrashed()->findOrFail($target->id);
+    expect($after->only(['email', 'password', 'status', 'deleted_at']))->toEqual($before)
+        ->and($after->hasRole(Role::SUPER_ADMIN))->toBeTrue()
+        ->and($after->companies()->count())->toBe(0);
+})->with([
+    'set password' => ['put', 'admin.users.password', fn () => ['password' => compliantPassword(), 'password_confirmation' => compliantPassword()], false],
+    'change email' => ['put', 'admin.users.update', fn (User $user) => editUserPayload($user, ['email' => 'mine@example.com']), false],
+    'delete' => ['delete', 'admin.users.destroy', fn () => [], false],
+    'restore' => ['put', 'admin.users.restore', fn () => [], true],
+    'delete for good' => ['delete', 'admin.users.force-delete', fn () => [], true],
+    'companies' => ['put', 'admin.users.companies', fn () => ['companies' => [Company::factory()->create()->id]], false],
+]);
+
+test('the users list marks a super admin\'s row as protected from everyone else', function () {
+    superAdmin()->forceFill(['name' => 'Aaa Root'])->saveQuietly();
+
+    $this->actingAs(userWithPermissions('admin.users.view'))
+        ->get(route('admin.users.index', ['sort' => 'name']))
+        ->assertInertia(fn ($page) => $page->where('users.data.0.is_protected', true));
+
+    $this->actingAs(superAdmin())
+        ->get(route('admin.users.index', ['sort' => 'name']))
+        ->assertInertia(fn ($page) => $page->where('users.data.0.is_protected', false));
 });
 
 /*
@@ -341,7 +389,9 @@ test('force delete removes the row and the avatar and records who it was', funct
 
     expect(User::withTrashed()->find($user->id))->toBeNull();
     Storage::disk('public')->assertMissing('avatars/x.png');
-    expect(AuditLog::where('event', 'force-deleted')->sole()->old_values['username'])->toBe('leaver');
+    expect(AuditLog::where('event', 'force-deleted')->sole()->old_values['username'])->toBe('leaver')
+        // One line for one act: the model's own `deleted` is not written too.
+        ->and(AuditLog::where('event', 'deleted')->where('auditable_type', 'user')->where('auditable_id', $user->id)->count())->toBe(0);
 });
 
 /*

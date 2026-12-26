@@ -48,6 +48,23 @@ function tdActor(Company $company, array $actions = [], ?Employee $employee = nu
     return $user;
 }
 
+/**
+ * An account holding the seeded `project-member` role and nothing else, linked
+ * to the employee — what a team member really signs in with.
+ */
+function tdProjectMember(Company $company, Employee $employee): User
+{
+    test()->seed(RolePermissionSeeder::class);
+
+    $user = User::factory()->create();
+    $user->assignRole('project-member');
+    $user->companies()->attach($company);
+    $user->forceFill(['selected_company_id' => $company->id])->saveQuietly();
+    $employee->forceFill(['user_id' => $user->id])->saveQuietly();
+
+    return $user;
+}
+
 function tdRoute(ProjectStage $stage, string $verb, Project $project, ?TenderDocument $document = null, ?TenderDocumentFile $file = null): string
 {
     return route("projects.management.{$stage->value}.tender-documents.{$verb}", array_filter([$project, $document, $file]));
@@ -267,6 +284,23 @@ test('only the responsible member or the manager may upload to an assigned docum
     'an employee outside the team' => ['outsider', false],
     'an account with no employee' => ['no employee', false],
 ]);
+
+test('the project-member role uploads the document it is responsible for, and no one else\'s', function () {
+    $member = ProjectMember::factory()->for($this->project)->create();
+    $teammate = ProjectMember::factory()->for($this->project)->create();
+    $mine = TenderDocument::factory()->for($this->project)->create(['project_member_id' => $member->id]);
+    $theirs = TenderDocument::factory()->for($this->project)->create(['project_member_id' => $teammate->id]);
+
+    $this->actingAs(tdProjectMember($this->company, $member->employee));
+
+    assertToast($this->post(tdRoute(ProjectStage::Upcoming, 'files.store', $this->project, $mine), ['files' => [tdPdf()]]), 'success');
+    assertToast($this->post(tdRoute(ProjectStage::Upcoming, 'files.store', $this->project, $theirs), ['files' => [tdPdf()]]), 'warning');
+
+    expect(TenderDocumentFile::query()->pluck('tender_document_id')->all())->toBe([$mine->id]);
+
+    // Uploading is all it gains: the checklist itself is still not theirs to write.
+    $this->post(tdRoute(ProjectStage::Upcoming, 'store', $this->project), tdPayload())->assertForbidden();
+});
 
 test('with nobody responsible, the manager or any member may upload', function (string $who, bool $allowed) {
     $teammate = ProjectMember::factory()->for($this->project)->create();

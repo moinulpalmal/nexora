@@ -16,15 +16,25 @@ export function Breadcrumbs({
     return (
         <>
             {breadcrumbs.length > 0 && (
-                <Breadcrumb>
-                    <BreadcrumbList>
+                // On a phone the one crumb left is cut short with an ellipsis
+                // rather than scrolled.
+                <Breadcrumb className="min-w-0 max-sm:overflow-hidden">
+                    <BreadcrumbList className="max-sm:w-full">
                         {breadcrumbs.map((item, index) => {
                             const isLast = index === breadcrumbs.length - 1;
 
                             return (
-                                <BreadcrumbItem key={index}>
+                                // A phone has room for the current page only.
+                                <BreadcrumbItem
+                                    key={index}
+                                    className={
+                                        isLast
+                                            ? 'min-w-0 max-sm:before:hidden!'
+                                            : 'max-sm:hidden'
+                                    }
+                                >
                                     {isLast ? (
-                                        <BreadcrumbPage>
+                                        <BreadcrumbPage className="block truncate">
                                             {item.title}
                                         </BreadcrumbPage>
                                     ) : (

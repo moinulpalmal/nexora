@@ -5,6 +5,7 @@ use App\Mail\Admin\UserPasswordResetMail;
 use App\Mail\Admin\UserWelcomeMail;
 use App\Models\Admin\AuditLog;
 use App\Models\Admin\Company;
+use App\Models\Admin\Role;
 use App\Models\Hrm\Department;
 use App\Models\Hrm\Designation;
 use App\Models\Hrm\Employee;
@@ -409,6 +410,27 @@ test('the account of the last active super admin cannot be closed from HRM', fun
     assertToast($response, 'warning');
     expect($employee->fresh()->trashed())->toBeFalse()
         ->and($admin->fresh()->isActive())->toBeTrue();
+});
+
+test('only a super admin changes a super admin\'s account through the employee record', function () {
+    $company = Company::factory()->create();
+    $employee = Employee::factory()->for($company)->withAccount()->create();
+    $account = $employee->user;
+    $account->assignRole(Role::findOrCreate(Role::SUPER_ADMIN, 'web'));
+    superAdmin();
+    $email = $account->email;
+
+    // A new email would be copied onto the account, then reset by "forgot password".
+    $this->actingAs(employeeActor($company, ...ACCOUNT_MANAGER));
+
+    assertToast($this->put(route('hrm.employees.update', $employee), editPayload($employee, ['email' => 'mine@example.com', 'is_application_user' => '1'])), 'warning');
+    expect($account->fresh()->email)->toBe($email)
+        ->and($employee->fresh()->email)->toBe($email);
+
+    // What does not reach the account is still HR's to edit.
+    $department = Department::factory()->for($company)->create();
+    assertToast($this->put(route('hrm.employees.update', $employee), editPayload($employee->fresh(), ['department_id' => $department->id, 'is_application_user' => '1'])), 'success');
+    expect($employee->fresh()->department_id)->toBe($department->id);
 });
 
 test('force deleting keeps the account in Admin, inactive', function () {

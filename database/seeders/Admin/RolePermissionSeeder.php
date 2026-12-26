@@ -187,11 +187,12 @@ class RolePermissionSeeder extends Seeder
         'accountant' => ['accounting.'],
         'hr-officer' => ['hrm.'],
         // The narrowest seeded role (owner, 2026-12-26): an employee's account granted this role can
-        // open the projects they manage or are an active member of, and report on their own tasks —
-        // nothing else. The rules are suffix-anchored on the full resource *and* action so neither
-        // collides with a similarly-named sibling (`.view` would not stop at `.view-all`, so the project
-        // segment is spelled out instead of relying on a prefix).
-        'project-member' => ['.management.projects.view', '.management.tasks.report'],
+        // open the projects they manage or are an active member of, report on their own tasks, and
+        // upload the tender papers they are responsible for — nothing else. `upload` is only the route's
+        // lock: `TenderDocumentUploadGuard` still asks whose document it is. The rules are suffix-anchored
+        // on the full resource *and* action so none collides with a similarly-named sibling (`.view` would
+        // not stop at `.view-all`, so the project segment is spelled out instead of relying on a prefix).
+        'project-member' => ['.management.projects.view', '.management.tasks.report', '.management.tender-documents.upload'],
     ];
 
     /**

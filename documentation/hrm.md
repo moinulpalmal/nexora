@@ -132,7 +132,8 @@ company-scoped master table, and the reference surface for the command/query/rep
   its code, name and status. Rejected, with the reason: a row whose code and name match two different
   departments, a row matching a deleted department, a name or code repeated in the file, an unknown
   status. A file uploaded for one company cannot be reviewed or confirmed while the uploader works in
-  another.
+  another. A review that cannot run — a required column unmatched — says why under the mapping; a
+  review that would write nothing offers **Finish with rejected rows**, which produces the file.
 - Roles by rule: `hr-officer` receives every `hrm.departments.*`, `viewer` the `.view`.
 
 ### 4.2 Designations — built
@@ -220,6 +221,11 @@ account is left as it is):
 - **Guard** — closing the account of the actor themselves, or of the last active super admin, is
   refused with `UserGuards`' own sentence, which `Commands\Hrm\EmployeeAccountGuard::blocker()`
   defers to so the two screens cannot disagree.
+- **A super admin's account** (owner, 2026-12-26) — only a super admin may write an employee in a way
+  that touches it: opening or closing it, or changing the name, email, official mobile or employee ID
+  it copies. Anyone else is refused (form, delete and import row alike); the rest of the record —
+  department, designation, salary, joining date — stays editable. Without this, an HR user could give
+  the account a new email and reset its password.
 
 - **Deletion guard** (since projects, 2026-12-22): an employee who is the **project manager** of any
   project — a deleted project included — cannot be deleted or permanently deleted, singly or in bulk:

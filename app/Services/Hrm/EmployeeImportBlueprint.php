@@ -269,7 +269,7 @@ class EmployeeImportBlueprint implements ImportBlueprint, ImportRowWriter
                 } else {
                     $employee = Employee::withoutGlobalScopes()->with('user')->findOrFail($match['id']);
                     $keepsAccountOpen = ($attributes['status'] ?? $employee->status->value) === RecordStatus::Active->value && $employee->isApplicationUser();
-                    $blocker = $this->accounts->blocker($employee, $keepsAccountOpen);
+                    $blocker = $this->accounts->blocker($employee, $keepsAccountOpen, $attributes);
 
                     if ($blocker !== null) {
                         $reject($blocker);

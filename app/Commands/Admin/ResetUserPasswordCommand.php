@@ -31,6 +31,12 @@ class ResetUserPasswordCommand
 
     public function handle(User $user, string $password, bool $notify = false, ?User $actor = null): CommandResult
     {
+        $refusal = $this->guards->refuseProtected($user);
+
+        if ($refusal !== null) {
+            return $refusal;
+        }
+
         $this->users->setPassword($user, $password, mustChange: ! $this->guards->isActor($user));
 
         $this->audits->record($user, AuditEvent::PasswordReset);

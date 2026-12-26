@@ -62,7 +62,7 @@ class EmployeeAccount
             return $open && $password !== null ? $this->open($employee, $password) : null;
         }
 
-        $this->users->updateDetails($user, $this->accountAttributes($employee));
+        $this->users->updateDetails($user, self::accountAttributes($employee));
 
         $canSignIn = $user->isActive() && ! $user->trashed();
 
@@ -169,11 +169,13 @@ class EmployeeAccount
     }
 
     /**
-     * What the account copies from the employee on every save.
+     * What the account copies from the employee on every save. Public for
+     * {@see EmployeeAccountGuard}, which asks whether a write would change any
+     * of it.
      *
      * @return array{name: string, username: string, email: string, phone: string|null, employee_code: string}
      */
-    private function accountAttributes(Employee $employee): array
+    public static function accountAttributes(Employee $employee): array
     {
         return [
             'name' => $employee->name,

@@ -205,3 +205,11 @@ beside the bell in `app-sidebar-header.tsx`). A guide uses the vocabulary and no
 - Never edit `resources/js/actions|routes|wayfinder` or `lib/enums.ts` — they are generated.
 - A changed screen means a changed guide: read its guide in `components/training/guides/` against
   the new behaviour, and recapture its screenshots ([`training.md`](training.md) §6).
+
+## Two rules learnt from the screens (2026-12-26)
+
+- **A form dialog never passes `preserveState: false`.** Discarding the page's state remounts it under
+  the open dialog: "Save & add another" closes, and the dialog reports itself as a vanished row.
+- **The app header must fit a phone.** The breadcrumbs shrink (`min-w-0`) and show only the current
+  page below `sm`; the company switcher shows the short code; the controls on the right never move off
+  screen.

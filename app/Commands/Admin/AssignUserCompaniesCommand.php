@@ -26,7 +26,7 @@ class AssignUserCompaniesCommand
      */
     public function handle(User $user, array $companyIds): CommandResult
     {
-        $refusal = $this->guards->refuseCompanies($user);
+        $refusal = $this->guards->refuseCompanies($user) ?? $this->guards->refuseProtected($user);
 
         if ($refusal !== null) {
             return $refusal;

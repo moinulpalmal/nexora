@@ -44,6 +44,23 @@ trait Audited
 {
     use Auditable {
         getAuditExclude as packageAuditExclude;
+        readyForAuditing as packageReadyForAuditing;
+    }
+
+    /**
+     * A permanent delete is not also a `deleted`.
+     *
+     * Each force-delete command records its own `force-deleted` entry, naming
+     * what was destroyed; the model's `deleted` event, which fires again while
+     * it is force-deleting, would only add a second line saying less.
+     */
+    public function readyForAuditing(): bool
+    {
+        if ($this->auditEvent === 'deleted' && method_exists($this, 'isForceDeleting') && $this->isForceDeleting()) {
+            return false;
+        }
+
+        return $this->packageReadyForAuditing();
     }
 
     /**

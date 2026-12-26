@@ -92,7 +92,8 @@ app/
                               same page);
                               Hrm/ also Department, DepartmentImport, Designation, DesignationImport,
                               Employee, EmployeeImport
-  Http/Middleware/            EnsureUserIsActive, EnsurePasswordIsChanged, HandleAppearance, HandleInertiaRequests
+  Http/Middleware/            KeepFlashForBackgroundRequests, EnsureUserIsActive, EnsurePasswordIsChanged,
+                              HandleAppearance, HandleInertiaRequests
   Http/Resources/{Module}/    One JsonResource per listed model — the row shape a query returns (§7)
   Http/Requests/              ListRequest, BulkRequest (module-less) + Admin/, Settings/, Hrm/,
                               ProjectManagement/,
@@ -694,6 +695,10 @@ keeps its 18rem. **A nav label that is still clipped carries a tooltip**, and on
   the bell's list) is a plain `fetch` with an `AbortController` and the
   `X-Requested-With: XMLHttpRequest` header — without it `StartSession` records the JSON URL as the
   "previous URL" and a later `back()` lands there.
+- **A background read never uses up flash data** (owner, 2026-12-26). Laravel drops errors and toasts
+  at the end of the next request, and a `fetch` landing between a form post and its redirect swallowed
+  them. `KeepFlashForBackgroundRequests` (web group) re-flashes for any non-Inertia XHR or JSON
+  request and the websocket handshake; a new background endpoint needs nothing of its own.
 - Forms use `<Form {...Controller.action.form()}>` with uncontrolled fields (`name`/`defaultValue`).
   A form with a file goes multipart automatically; Wayfinder spoofs `PUT` as `POST` + `_method`.
 
@@ -819,11 +824,13 @@ A confirmation raised from inside another dialog closes its parent through `onSu
   catches the other's sibling action — e.g. `.view` never matches `…view-all`), and one business role
   per ERP module — `project-manager` (`projects.`), `accountant` (`accounting.`), `hr-officer` (`hrm.`)
   (owner, 2026-10-28). **`project-member`** (owner, 2026-12-26) is the narrowest seeded role: exactly
-  `projects.management.projects.view` and `projects.management.tasks.report`, granted to an employee's
-  own sign-in account by an administrator — `Commands\Hrm\EmployeeAccount` still opens that account
-  with no role (§5). Its two rules are suffix-anchored on the full resource *and* action
-  (`.management.projects.view`, `.management.tasks.report`) rather than a prefix, for the same
-  anchoring reason. `admin` is the system-administration role and gets no module prefix. Each seeded
+  `projects.management.projects.view`, `projects.management.tasks.report` and
+  `projects.management.tender-documents.upload` — the last so that a member made responsible for a
+  tender document can upload it, `TenderDocumentUploadGuard` still deciding whose — granted to an
+  employee's own sign-in account by an administrator; `Commands\Hrm\EmployeeAccount` still opens that
+  account with no role (§5). Its three rules are suffix-anchored on the full resource *and* action
+  (`.management.projects.view`, `.management.tasks.report`, `.management.tender-documents.upload`)
+  rather than a prefix, for the same anchoring reason. `admin` is the system-administration role and gets no module prefix. Each seeded
   role has a demo account (`DemoUserSeeder`: `admin`, `viewer`, `pm`, `accountant`, `hr`, `member`
   — the last not linked to an `Employee`, so every team-lock guard refuses it; `project-member` is in
   practice granted to a real HRM employee's account) outside production. `SUPER_ADMIN_ONLY` keeps the
@@ -849,6 +856,10 @@ A confirmation raised from inside another dialog closes its parent through `onSu
   `employees.user_id`). **A super admin passes it** (owner, 2026-12-23: the first answer had it bind a
   super admin too and was reversed), so it is the one guard that does *not* bind a super admin; the
   Upcoming-only guard beside it still does.
+- **Only a super admin changes a super admin's account** (owner, 2026-12-26):
+  `UserGuards::refuseProtected()` sits in front of every user write (edit, password, delete, restore,
+  force delete, companies), and `Hrm\EmployeeAccountGuard` applies it to an employee write that would
+  open, close or re-copy that account. A permission alone must never be a way to sign in as one.
 - Shared to the frontend as `auth.permissions` (names, or `['*']` for a super admin); read with
   `useCan()` from `hooks/use-can.ts`.
 - The morph map is **enforced** (`Relation::enforceMorphMap(AppServiceProvider::MORPH_MAP)`), so
@@ -861,6 +872,10 @@ A confirmation raised from inside another dialog closes its parent through `onSu
   mutators *and* normalised before validation in `ProfileValidationRules::prepareForValidation()`).
 - A deactivated account is refused with its own message **only after the password matched**; trashed
   users never match. `EnsureUserIsActive` signs out a user deactivated mid-session.
+- **Every route group a signed-in user writes a password from carries `auth.session`**, settings
+  included: without it the next module page sees a stale hash and signs them out. A new password must
+  differ from the current one. Asking for a reset link answers the same for an unknown address as for a
+  known one (owner, 2026-12-26).
 - `Fortify::confirmPasswordsUsing()` is set because the default re-runs the guard with the virtual
   `login` field.
 - **Password policy** is `config/auth.php → password_policy`, the same in every environment, applied
@@ -881,6 +896,8 @@ A confirmation raised from inside another dialog closes its parent through `onSu
 - A model opts in with `implements App\Contracts\Auditable` + `use App\Concerns\Audited` and a morph
   alias. `Audited` stamps `actor_name` / `actor_username` at write time (so a deleted user's history
   stays readable) and always excludes `inserted_by` / `last_updated_by`.
+- **A permanent delete writes one entry**: the command's `force-deleted`. `Concerns\Audited` drops the
+  model's own `deleted` event while it is force-deleting.
 - **Secrets are excluded per model** (`$auditExclude`): strict mode is off, so `$hidden` is not
   honoured. `User` excludes `password`, `remember_token`, and the sign-in stamps.
 - **`Services\Admin\AuditRecorder` is the only writer** for what Eloquent cannot see: role and

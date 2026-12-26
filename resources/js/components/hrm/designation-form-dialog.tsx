@@ -94,10 +94,10 @@ export default function DesignationFormDialog({
                         onCreated?.(code.current.trim().toUpperCase());
                         formProps.onSuccess();
                     }}
-                    options={{
-                        preserveScroll: true,
-                        preserveState: onCreated !== undefined,
-                    }}
+                    // Page state is kept (the default): discarding it remounts
+                    // the page under this dialog, which loses "Save & add
+                    // another" and reports the panel as a vanished row.
+                    options={{ preserveScroll: true }}
                     className="mt-4 space-y-4"
                 >
                     {({ processing, errors }) => (

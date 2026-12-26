@@ -41,6 +41,9 @@ class UserListQuery
                 ...UserResource::make($user)->toArray($this->request),
                 'is_self' => $this->guards->isActor($user),
                 'is_last_super_admin' => $this->users->isLastSuperAdmin($user),
+                // A super admin's row, seen by someone who is not one: the
+                // commands refuse every change, so the screen offers none.
+                'is_protected' => $this->guards->refuseProtected($user) !== null,
             ]);
     }
 }

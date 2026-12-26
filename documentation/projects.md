@@ -565,7 +565,7 @@ tender products. It has no screen of its own — it is the *Tasks* tab of
 - **Permissions** — `projects.management.tasks.{create,update,delete,restore,force-delete,report,review}`;
   **seeing** the tab needs only `projects.management.projects.view`. The project-manager role holds all
   seven through its `projects.` rule; the narrow **`project-member`** role ([`admin.md`](admin.md)) holds
-  only `report`, for an employee's own account.
+  only `report` of these, for an employee's own account (with `tender-documents.upload` beside it).
 - **Deleting is restorable**, as the project itself: *Delete* moves a task to its Deleted view, which
   offers *Restore* or *Delete permanently*; a permanent delete removes its thread's files from disk. A
   task has no deletion guard of its own — it is *part of* its project and cascades with it.
@@ -1151,7 +1151,7 @@ and `PermissionDescriptions` when its screen is built.
 | `projects.management.members.deactivate` | **Built** (owner, 2026-12-26, replacing `.delete`). Deactivate a member, transferring any open task or tender-document responsibility to a chosen successor |
 | `projects.management.members.activate` | **Built** (owner, 2026-12-26). Bring a deactivated member back |
 | `projects.management.tender-documents.{create,update,delete}` | **Built.** Add, edit and remove the papers on a project's tender checklist (Upcoming only) |
-| `projects.management.tender-documents.upload` | **Built.** Add and remove a document's files — also needs to be the responsible member or the manager |
+| `projects.management.tender-documents.upload` | **Built.** Add and remove a document's files — also needs to be the responsible member or the manager. Held by `project-member` too (owner, 2026-12-26), so the person made responsible can upload |
 | `projects.management.tender-products.{create,update,delete}` | **Built.** Add, edit and remove the lines of a project's tender product list (Upcoming only) — also needs to be the project manager or a team member (a super admin passes) |
 | `projects.management.tasks.{create,update,delete,restore,force-delete}` | **Built** (owner, 2026-12-26). Add, edit, delete and restore tasks — every stage but Completed or Cancelled |
 | `projects.management.tasks.report` | **Built.** File a task's report — the assignee, or the manager on their behalf |

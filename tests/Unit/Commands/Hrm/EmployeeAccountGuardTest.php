@@ -41,7 +41,9 @@ function employeeDouble(?User $user, bool $deleted = false): Employee
  */
 function accountDouble(int $id, string $status = 'A'): User
 {
-    return (new User)->forceFill(['id' => $id, 'status' => $status]);
+    // No roles: the guard asks whether the account is a super admin's, and
+    // there is no database to answer from.
+    return (new User)->forceFill(['id' => $id, 'status' => $status])->setRelation('roles', collect());
 }
 
 test('a write that keeps the account open is never refused', function () {

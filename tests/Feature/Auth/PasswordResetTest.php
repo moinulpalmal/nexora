@@ -76,3 +76,18 @@ test('password cannot be reset with invalid token', function () {
 
     $response->assertSessionHasErrors('email');
 });
+
+test('asking for a link for an unknown address answers as for a known one', function () {
+    Notification::fake();
+    $user = User::factory()->create();
+
+    $known = $this->from(route('password.request'))->post(route('password.email'), ['email' => $user->email]);
+    $knownStatus = session('status');
+
+    $unknown = $this->from(route('password.request'))->post(route('password.email'), ['email' => 'nobody@example.com']);
+
+    $unknown->assertSessionHasNoErrors()->assertRedirect(route('password.request'));
+    $known->assertSessionHasNoErrors();
+    expect(session('status'))->toBe($knownStatus)->not->toBeNull();
+    Notification::assertCount(1);
+});

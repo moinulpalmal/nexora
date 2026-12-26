@@ -61,9 +61,12 @@ export default function ProjectDetailsGuide() {
                             which also requires you to be the person responsible
                             for the document or the project manager (or, when
                             nobody is responsible, any member of the team). A
-                            super admin may upload to any document. The Tender
-                            products tab is read by everyone who can open the
-                            page, prices included; changing its list needs{' '}
+                            super admin may upload to any document. The
+                            project-member role holds upload, so a team member
+                            given that role can add the papers they are
+                            responsible for. The Tender products tab is read by
+                            everyone who can open the page, prices included;
+                            changing its list needs{' '}
                             <Ui>projects.management.tender-products.create</Ui>,{' '}
                             <Ui>…update</Ui> or <Ui>…delete</Ui> and you must
                             also be the project manager or a member of the team
@@ -99,8 +102,10 @@ export default function ProjectDetailsGuide() {
                             দায়িত্বপ্রাপ্ত ব্যক্তি বা প্রকল্প ম্যানেজার হতে হবে
                             (কেউ দায়িত্বে না থাকলে টিমের যেকোনো সদস্য)। সুপার
                             অ্যাডমিন যেকোনো ডকুমেন্টে ফাইল আপলোড করতে পারেন।
-                            Tender products ট্যাব পেজটি যিনি খুলতে পারেন তিনিই
-                            পড়তে পারেন, দামসহ; তালিকা বদলাতে লাগে{' '}
+                            project-member রোলে upload আছে, তাই এই রোলের টিম
+                            সদস্য তাঁর দায়িত্বের কাগজ আপলোড করতে পারেন। Tender
+                            products ট্যাব পেজটি যিনি খুলতে পারেন তিনিই পড়তে
+                            পারেন, দামসহ; তালিকা বদলাতে লাগে{' '}
                             <Ui>projects.management.tender-products.create</Ui>,{' '}
                             <Ui>…update</Ui> বা <Ui>…delete</Ui>, সাথে আপনাকে
                             প্রকল্প ম্যানেজার বা টিমের সদস্য হতে হবে (সুপার

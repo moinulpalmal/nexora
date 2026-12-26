@@ -21,6 +21,8 @@ export type UserListItem = {
     is_self: boolean;
     /** The only active super admin — the guards refuse to remove them. */
     is_last_super_admin: boolean;
+    /** A super admin, seen by someone who is not one — nothing may be changed. */
+    is_protected: boolean;
 };
 
 export type UserFilters = ListFilters & {

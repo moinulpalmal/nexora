@@ -152,8 +152,8 @@ export default function DepartmentsGuide() {
                         bn="কোন কলাম থেকে Code, Name ও Status আসবে তা মিলিয়ে নিন, আর আগে থেকে থাকা কোনো বিভাগের সাথে মিলে যাওয়া সারির কী হবে তা বেছে নিন: বাদ দেওয়া হবে, নাকি হালনাগাদ করা হবে। কোনো সারির কোড বা নাম আগে থেকেই ব্যবহৃত থাকলে সেটিকে মিল হিসেবে ধরা হয়।"
                     />
                     <Step
-                        en="Review shows what Import would create, update, skip and reject before anything is written. Import writes the good rows; rejected rows are listed with the reason and can be downloaded, corrected and uploaded again."
-                        bn="কিছু লেখার আগেই Review দেখায় Import কী তৈরি, হালনাগাদ, বাদ ও প্রত্যাখ্যান করবে। Import ঠিক সারিগুলো লেখে; প্রত্যাখ্যাত সারিগুলো কারণসহ তালিকায় দেখায়, সেগুলো ডাউনলোড করে ঠিক করে আবার আপলোড করা যায়।"
+                        en="Review shows what Import would create, update, skip and reject before anything is written. Import writes the good rows; rejected rows are listed with the reason and can be downloaded, corrected and uploaded again. If every row is rejected the button reads Finish with rejected rows."
+                        bn="কিছু লেখার আগেই Review দেখায় Import কী তৈরি, হালনাগাদ, বাদ ও প্রত্যাখ্যান করবে। Import ঠিক সারিগুলো লেখে; প্রত্যাখ্যাত সারিগুলো কারণসহ তালিকায় দেখায়, সেগুলো ডাউনলোড করে ঠিক করে আবার আপলোড করা যায়। সব সারি প্রত্যাখ্যাত হলে বোতামে লেখা থাকে Finish with rejected rows।"
                     />
                 </Steps>
             </GuideSection>

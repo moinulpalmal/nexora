@@ -13,7 +13,12 @@ use Illuminate\Support\Facades\Route;
 | their own profile, password and theme. There is no self-delete — accounts are
 | retired by administrators.
 */
-Route::middleware(['auth'])->group(function () {
+/*
+| `auth.session` here as on the modules: it is what stores the new password's
+| hash in this session after a change. Without it the next module page sees a
+| stale hash and signs the user out.
+*/
+Route::middleware(['auth', 'auth.session'])->group(function () {
     Route::redirect('settings', '/settings/profile');
 
     Route::get('settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');

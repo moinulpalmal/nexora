@@ -383,10 +383,16 @@ export default function UsersIndex({
                                                             description="They move back to Active and can sign in again with their old password."
                                                             confirmLabel="Restore"
                                                             testId="restore-user"
+                                                            disabled={
+                                                                user.is_protected
+                                                            }
                                                         >
                                                             <Button
                                                                 variant="ghost"
                                                                 size="icon"
+                                                                disabled={
+                                                                    user.is_protected
+                                                                }
                                                                 aria-label={`Restore ${user.name}`}
                                                                 data-test="restore-user"
                                                             >
@@ -405,7 +411,8 @@ export default function UsersIndex({
                                                             confirmLabel="Delete permanently"
                                                             disabled={
                                                                 user.is_self ||
-                                                                user.is_last_super_admin
+                                                                user.is_last_super_admin ||
+                                                                user.is_protected
                                                             }
                                                             testId="force-delete-user"
                                                         >
@@ -414,7 +421,8 @@ export default function UsersIndex({
                                                                 size="icon"
                                                                 disabled={
                                                                     user.is_self ||
-                                                                    user.is_last_super_admin
+                                                                    user.is_last_super_admin ||
+                                                                    user.is_protected
                                                                 }
                                                                 aria-label={`Permanently delete ${user.name}`}
                                                                 data-test="force-delete-user"
@@ -439,6 +447,9 @@ export default function UsersIndex({
                                                             <Button
                                                                 variant="ghost"
                                                                 size="icon"
+                                                                disabled={
+                                                                    user.is_protected
+                                                                }
                                                                 aria-label={`Edit ${user.name}`}
                                                                 data-test="edit-user"
                                                             >
@@ -459,7 +470,8 @@ export default function UsersIndex({
                                                                 variant="ghost"
                                                                 size="icon"
                                                                 disabled={
-                                                                    user.is_self
+                                                                    user.is_self ||
+                                                                    user.is_protected
                                                                 }
                                                                 aria-label={`Roles for ${user.name}`}
                                                                 data-test="user-roles"
@@ -483,7 +495,8 @@ export default function UsersIndex({
                                                                 variant="ghost"
                                                                 size="icon"
                                                                 disabled={
-                                                                    user.is_self
+                                                                    user.is_self ||
+                                                                    user.is_protected
                                                                 }
                                                                 aria-label={`Companies for ${user.name}`}
                                                                 data-test="user-companies"
@@ -503,6 +516,9 @@ export default function UsersIndex({
                                                             <Button
                                                                 variant="ghost"
                                                                 size="icon"
+                                                                disabled={
+                                                                    user.is_protected
+                                                                }
                                                                 aria-label={`Set password for ${user.name}`}
                                                                 data-test="user-password"
                                                             >
@@ -521,7 +537,8 @@ export default function UsersIndex({
                                                             confirmLabel="Delete"
                                                             disabled={
                                                                 user.is_self ||
-                                                                user.is_last_super_admin
+                                                                user.is_last_super_admin ||
+                                                                user.is_protected
                                                             }
                                                             testId="delete-user"
                                                         >
@@ -530,7 +547,8 @@ export default function UsersIndex({
                                                                 size="icon"
                                                                 disabled={
                                                                     user.is_self ||
-                                                                    user.is_last_super_admin
+                                                                    user.is_last_super_admin ||
+                                                                    user.is_protected
                                                                 }
                                                                 aria-label={`Delete ${user.name}`}
                                                                 data-test="delete-user"

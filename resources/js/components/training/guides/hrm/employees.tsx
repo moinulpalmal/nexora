@@ -234,8 +234,8 @@ export default function EmployeesGuide() {
                         bn="কোন কলাম থেকে কোন ঘরের মান আসবে তা মিলিয়ে নিন, আর যে সারির এমপ্লয়ি আইডি আগে থেকেই আছে তার কী হবে তা বেছে নিন: বাদ দেওয়া হবে, নাকি হালনাগাদ করা হবে।"
                     />
                     <Step
-                        en="Review shows what Import would create, update, skip and reject before anything is written. Import writes the good rows; rejected rows are listed with the reason and can be downloaded, corrected and uploaded again. An import never opens sign-in accounts."
-                        bn="কিছু লেখার আগেই Review দেখায় Import কী তৈরি, হালনাগাদ, বাদ ও প্রত্যাখ্যান করবে। Import ঠিক সারিগুলো লেখে; প্রত্যাখ্যাত সারিগুলো কারণসহ তালিকায় দেখায়, সেগুলো ডাউনলোড করে ঠিক করে আবার আপলোড করা যায়। ইমপোর্ট কখনো সাইন-ইন অ্যাকাউন্ট খোলে না।"
+                        en="Review shows what Import would create, update, skip and reject before anything is written. Import writes the good rows; rejected rows are listed with the reason and can be downloaded, corrected and uploaded again. If every row is rejected the button reads Finish with rejected rows. An import never opens sign-in accounts."
+                        bn="কিছু লেখার আগেই Review দেখায় Import কী তৈরি, হালনাগাদ, বাদ ও প্রত্যাখ্যান করবে। Import ঠিক সারিগুলো লেখে; প্রত্যাখ্যাত সারিগুলো কারণসহ তালিকায় দেখায়, সেগুলো ডাউনলোড করে ঠিক করে আবার আপলোড করা যায়। সব সারি প্রত্যাখ্যাত হলে বোতামে লেখা থাকে Finish with rejected rows। ইমপোর্ট কখনো সাইন-ইন অ্যাকাউন্ট খোলে না।"
                     />
                 </Steps>
             </GuideSection>
@@ -323,6 +323,11 @@ export default function EmployeesGuide() {
                     text="Employee created. Their sign-in details are being emailed to rafiq.islam@example.com."
                     en="Saved, and the account was opened. The welcome mail with the temporary password is on its way."
                     bn="সেভ হয়েছে এবং অ্যাকাউন্ট খোলা হয়েছে। অস্থায়ী পাসওয়ার্ডসহ স্বাগত ইমেইলটি পাঠানো হচ্ছে।"
+                />
+                <Message
+                    text="Only a super admin may change a super admin's account."
+                    en="This employee signs in as a super admin. Their name, email, official mobile, employee ID, status and Application user box are a super admin's to change, and so is deleting them; department, designation and salary stay yours."
+                    bn="এই কর্মচারী সুপার অ্যাডমিন হিসেবে সাইন ইন করেন। তাঁর নাম, ইমেইল, অফিসিয়াল মোবাইল, এমপ্লয়ি আইডি, স্ট্যাটাস ও Application user ঘর কেবল সুপার অ্যাডমিন বদলাতে পারেন, মুছতেও পারেন কেবল তিনি; বিভাগ, পদবি ও বেতন আপনি বদলাতে পারেন।"
                 />
                 <Message
                     text='The employee ID "E1001" is already taken.'

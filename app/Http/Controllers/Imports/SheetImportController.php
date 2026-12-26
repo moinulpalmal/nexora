@@ -176,6 +176,18 @@ abstract class SheetImportController extends Controller
     }
 
     /**
+     * A review that cannot run, said as a field error as well as a message:
+     * `errors` is what the mapping dialog reads.
+     */
+    protected function reviewRefusal(string $message): JsonResponse
+    {
+        return response()->json([
+            'message' => $message,
+            'errors' => ['map' => [$message]],
+        ], 422);
+    }
+
+    /**
      * What Import would do with this mapping — counts, the rows it would
      * reject and why, and any notes — without writing anything. Only an
      * {@see ImportRowWriter} has a review step; any other importer 404s.
@@ -191,7 +203,7 @@ abstract class SheetImportController extends Controller
         try {
             $outcome = $this->imports->review($sheetImport, $request->workbookMap(), $request->duplicateAction());
         } catch (SheetImportException $exception) {
-            return response()->json(['message' => $exception->getMessage()], 422);
+            return $this->reviewRefusal($exception->getMessage());
         }
 
         return response()->json([

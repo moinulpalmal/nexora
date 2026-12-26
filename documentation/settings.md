@@ -28,8 +28,10 @@ value (`ProfileUpdateRequest::changesSignInIdentity()` is the server's rule). Ch
 
 Change your password: current password + new password (+ confirmation), throttled to 6 attempts a
 minute, and the page itself asks you to confirm your password if you have not recently
-(`RequirePassword`). The new password follows the password policy, with the live checklist. There is
-no two-factor authentication (owner, 2026-10-26).
+(`RequirePassword`). The new password follows the password policy, with the live checklist, and
+**must differ from the current one** — so a temporary password cannot be "changed" to itself. You stay
+signed in after changing it: the settings routes carry `auth.session`, which stores the new hash.
+There is no two-factor authentication (owner, 2026-10-26).
 
 **A temporary password must be replaced** (owner, 2026-10-29; [`ARCHITECTURE.md`
 §9.2](../ARCHITECTURE.md#92-authentication--password-policy)). While `users.must_change_password` is

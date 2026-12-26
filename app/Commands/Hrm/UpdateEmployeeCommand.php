@@ -29,7 +29,7 @@ class UpdateEmployeeCommand
         $applicationUser ??= $employee->isApplicationUser();
         $keepsAccountOpen = $applicationUser && $data->status === RecordStatus::Active;
 
-        $blocker = $this->guard->blocker($employee, $keepsAccountOpen);
+        $blocker = $this->guard->blocker($employee, $keepsAccountOpen, $data->attributes());
 
         if ($blocker !== null) {
             return CommandResult::refused($blocker);

@@ -44,7 +44,7 @@ class EmployeeImportController extends SheetImportController
     public function review(ImportConfirmRequest $request, SheetImport $sheetImport, ImportRegistry $registry): JsonResponse
     {
         if (! $this->isForSelectedCompany($sheetImport)) {
-            return response()->json(['message' => $this->otherCompanyMessage()], 422);
+            return $this->reviewRefusal($this->otherCompanyMessage());
         }
 
         return parent::review($request, $sheetImport, $registry);

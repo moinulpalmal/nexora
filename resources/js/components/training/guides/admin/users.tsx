@@ -364,6 +364,11 @@ export default function UsersGuide() {
                     bn="কেবল একজন সুপার অ্যাডমিনই super-admin রোল দিতে বা সরিয়ে নিতে পারেন (“Only a super admin may revoke the super-admin role.”)।"
                 />
                 <Message
+                    text="Only a super admin may change a super admin's account."
+                    en="A super admin's row has every button disabled unless you are a super admin yourself: whoever can set their password or change their email can sign in as them."
+                    bn="আপনি নিজে সুপার অ্যাডমিন না হলে কোনো সুপার অ্যাডমিনের সারির সব বোতাম নিষ্ক্রিয় থাকে: যিনি তাঁর পাসওয়ার্ড দিতে বা ইমেইল বদলাতে পারেন, তিনি তাঁর হয়ে সাইন ইন করতে পারেন।"
+                />
+                <Message
                     text="This account has been deactivated. Contact an administrator."
                     en="What an Inactive user sees on the sign-in page, once their password has matched."
                     bn="একজন Inactive ব্যবহারকারী পাসওয়ার্ড মিলে যাওয়ার পর সাইন-ইন পাতায় এই বার্তাটি দেখেন।"
